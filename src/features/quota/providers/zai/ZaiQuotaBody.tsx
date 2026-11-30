@@ -83,7 +83,7 @@ export function ZaiQuotaBody({
                 label: rowLabel,
                 remaining: percentLabel,
                 resetAbsolute: resetDisplay?.absolute,
-                resetRelative: resetDisplay?.relative,
+                resetRelative: resetDisplay?.relativeFull,
                 resetAtMs: row.resetAtMs,
                 plan: level,
                 hint: [

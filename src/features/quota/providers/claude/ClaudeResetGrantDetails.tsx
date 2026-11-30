@@ -37,7 +37,7 @@ export function ClaudeResetGrantDetails({ grants, classes }: ClaudeResetGrantDet
   const title = remaining
     .map(({ grant, display }) => {
       const timing = display
-        ? [display.absolute, display.relative].filter(Boolean).join(' · ')
+        ? [display.absolute, display.relativeFull].filter(Boolean).join(' · ')
         : t('claude_reset.expiry_unknown');
       const head = `${t(`claude_reset.kind_${resetGrantKind(grant)}`)} · ${grant.resetsLeft}/${grant.resetsTotal}: ${timing}`;
       return grant.label ? `${head}\n${grant.label}` : head;

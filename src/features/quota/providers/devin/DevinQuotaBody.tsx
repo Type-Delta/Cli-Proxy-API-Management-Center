@@ -50,7 +50,7 @@ export function DevinQuotaBody({ quota, classes, credential }: QuotaBodyProps<De
                     ? t('devin_quota.unavailable')
                     : `${window.remainingPercent}%`,
                 resetAbsolute: reset?.absolute,
-                resetRelative: reset?.relative,
+                resetRelative: reset?.relativeFull,
                 resetAtMs: window.resetAtMs,
                 plan: quota.plan,
                 hint: soon ? t('quota_management.soonest_row_hint') : undefined,

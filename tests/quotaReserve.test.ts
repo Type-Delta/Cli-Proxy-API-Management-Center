@@ -18,6 +18,8 @@ import {
   quotaReserveProviderType,
   quotaReserveTooltip,
 } from '@/features/quota/quotaReserve';
+import { withLockedReserves } from '@/features/quota/windowGating';
+import { buildAntigravityQuotaWindows } from '@/features/quota/providers/antigravity/data';
 
 const t = (key: string, options?: Record<string, string | number>) => {
   const suffix = options
@@ -269,8 +271,85 @@ describe('auth-file quota reserve patch', () => {
 describe('quota reserve bypassability', () => {
   test('reads the entry-level flag beside the held state', () => {
     const state = { hits: [{ bar_id: 'weekly', reserve_percent: 30 }] };
-    expect(readQuotaReserveState({ quota_reserve_state: state, quota_reserve_bypassable: false })?.bypassable).toBe(false);
-    expect(readQuotaReserveState({ quota_reserve_state: state, quota_reserve_bypassable: true })?.bypassable).toBe(true);
+    expect(
+      readQuotaReserveState({ quota_reserve_state: state, quota_reserve_bypassable: false })
+        ?.bypassable
+    ).toBe(false);
+    expect(
+      readQuotaReserveState({ quota_reserve_state: state, quota_reserve_bypassable: true })
+        ?.bypassable
+    ).toBe(true);
     expect(readQuotaReserveState({ quota_reserve_state: state })).not.toHaveProperty('bypassable');
+  });
+});
+
+describe('Antigravity quota reserve bars', () => {
+  const groups = [
+    {
+      id: 'gemini-models',
+      label: 'Gemini Models',
+      buckets: [
+        {
+          id: 'gemini-5h',
+          label: 'Five Hour Limit Remaining',
+          window: '5h',
+          remainingFraction: 0.4,
+        },
+        {
+          id: 'gemini-weekly',
+          label: 'Weekly Limit Remaining',
+          window: 'weekly',
+          remainingFraction: 0.9,
+        },
+      ],
+    },
+    {
+      id: 'claude-and-gpt-models',
+      label: 'Claude and GPT models',
+      buckets: [
+        { id: '3p-5h', label: 'Five Hour Limit Remaining', window: '5h', remainingFraction: 1 },
+      ],
+    },
+  ];
+
+  test('uses the upstream bucket ids CPA evaluates, labelled with their group', () => {
+    expect(quotaReserveProviderType('antigravity')).toBe('antigravity');
+    const bars = extractQuotaCapBars(
+      'antigravity',
+      { windows: buildAntigravityQuotaWindows(groups) },
+      t
+    );
+    expect(bars.map((bar) => [bar.id, bar.label, bar.remainingPercent])).toEqual([
+      [
+        'gemini-5h',
+        'antigravity_quota.five_hour_limit · antigravity_quota.group_gemini_models_short',
+        40,
+      ],
+      [
+        'gemini-weekly',
+        'antigravity_quota.weekly_limit · antigravity_quota.group_gemini_models_short',
+        90,
+      ],
+      [
+        '3p-5h',
+        'antigravity_quota.five_hour_limit · antigravity_quota.group_claude_gpt_models_short',
+        100,
+      ],
+    ]);
+  });
+
+  test('a locked reserve disables only the buckets in its own group', () => {
+    const quota = { windows: buildAntigravityQuotaWindows(groups) };
+    const locked = withLockedReserves(quota, {
+      bypassable: false,
+      hits: [{ barId: 'gemini-5h', reservePercent: 50, remainingPercent: 40, resetAtMs: null }],
+    });
+    expect(
+      locked.windows.map((window) => [window.id, window.disabled ?? false, window.reserveLocked])
+    ).toEqual([
+      ['gemini-5h', true, true],
+      ['gemini-weekly', true, undefined],
+      ['3p-5h', false, undefined],
+    ]);
   });
 });

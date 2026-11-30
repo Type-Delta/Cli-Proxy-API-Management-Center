@@ -274,10 +274,30 @@ export interface AntigravityQuotaBucket {
   periodHours?: number | null;
 }
 
+/**
+ * One Antigravity bucket flattened into the shared quota-row model, so the card,
+ * reserve stripes and gating follow the Claude/Codex rows. The id is the upstream
+ * bucketId (`gemini-5h`, `3p-weekly`), which CPA's reserve probe also uses.
+ */
+export interface AntigravityQuotaWindow extends QuotaWindowGate {
+  id: string;
+  label: string;
+  /** `antigravity_quota.*` key for the bucket window, when recognized. */
+  labelKey?: string;
+  groupLabel: string;
+  groupLabelKey?: string;
+  /** Upstream group description, e.g. "Models within this group: ...". */
+  groupDescription?: string;
+  usedPercent: number;
+  resetAtMs: number | null;
+}
+
 export interface AntigravityQuotaState {
   validation?: { url?: string };
   status: 'idle' | 'loading' | 'success' | 'error';
   groups: AntigravityQuotaGroup[];
+  /** Derived from `groups`; absent on plugin states and older cached entries. */
+  windows?: AntigravityQuotaWindow[];
   subscription?: AntigravityQuotaSubscription | null;
   serverTimeOffsetMs?: number | null;
   error?: string;

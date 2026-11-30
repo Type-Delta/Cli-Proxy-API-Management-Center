@@ -220,7 +220,7 @@ export function XaiQuotaBody({ quota, classes, credential }: QuotaBodyProps<XaiQ
               label: t('xai_quota.weekly_limit'),
               remaining: formatXaiPercent(weeklyRemaining),
               resetAbsolute: weeklyResetDisplay?.absolute,
-              resetRelative: weeklyResetDisplay?.relative,
+              resetRelative: weeklyResetDisplay?.relativeFull,
               resetAtMs: billing.resetAtMs,
               plan: subscriptionLabel,
               hint: weeklySoon ? t('quota_management.soonest_row_hint') : undefined,
@@ -289,7 +289,7 @@ export function XaiQuotaBody({ quota, classes, credential }: QuotaBodyProps<XaiQ
               label: t('xai_quota.monthly_credits'),
               remaining: percentLabel,
               resetAbsolute: monthlyResetDisplay?.absolute,
-              resetRelative: monthlyResetDisplay?.relative,
+              resetRelative: monthlyResetDisplay?.relativeFull,
               resetAtMs: monthlyResetAtMs,
               plan: subscriptionLabel,
             })}

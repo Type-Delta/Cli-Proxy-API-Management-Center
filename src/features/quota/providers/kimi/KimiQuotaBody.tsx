@@ -68,7 +68,7 @@ export function KimiQuotaBody({ quota, classes, credential }: QuotaBodyProps<Kim
                 label: rowLabel,
                 remaining: percentLabel,
                 resetAbsolute: resetDisplay?.absolute,
-                resetRelative: resetDisplay?.relative,
+                resetRelative: resetDisplay?.relativeFull,
                 resetAtMs: row.resetAtMs,
                 hint: soon ? t('quota_management.soonest_row_hint') : undefined,
               })}

@@ -96,7 +96,7 @@ export function KiroQuotaBody({
                   label: `${label}${resourceType}`,
                   remaining: `${amount}${overage}`,
                   resetAbsolute: reset?.absolute,
-                  resetRelative: reset?.relative,
+                  resetRelative: reset?.relativeFull,
                   resetAtMs: window.resetAtMs,
                   plan: quota.subscription?.title,
                   hint: quotaWindowTitle(t, {

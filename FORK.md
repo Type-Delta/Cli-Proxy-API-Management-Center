@@ -1197,7 +1197,7 @@ The Model Rules workspace applies `oauthCredentialProviders` to both provider ra
 ### DL055 — Quota reserves and bypass keys
 
 Credentials can keep part of a supported quota bar in reserve: Claude, Codex, Z.AI, OpenCode Go,
-and Kiro. Each reserve is a minimum remaining percentage per bar. On the quota page and auth-file
+Kiro, and Antigravity (see DL092). Each reserve is a minimum remaining percentage per bar. On the quota page and auth-file
 cards, the part of a bar's fill that lies inside the reserve is candy-striped in the bar's own
 health colour and the usable remainder stays solid, so a level below the reserve reads fully
 striped. Provider summary cards stripe each credential's segment the same way. Row and segment
@@ -2036,6 +2036,41 @@ confirmed the picker order, the heatmap columns updating as the visible keys cha
 heatmap empty state.
 
 **Last updated:** 2026-11-26
+
+### DL092 — Antigravity quota rows match Claude and Codex; compact reset countdowns
+
+Antigravity cards drop the per-group headings. Each bucket is a flat row in the shared Claude/Codex
+markup, labelled by window and group (`5-hour limit · Gemini`, `Weekly limit · Claude & GPT`), with
+a plain remaining percentage and the shared absolute-plus-countdown reset label. Rows without a
+reset instant show no reset line, and the group's model list moves into the row tooltip. The
+upstream bucket IDs become row IDs (`gemini-5h`, `3p-weekly`), the same IDs CPA's reserve probe
+uses. The plan chip follows the card tier: Ultra is liquid platinum, Ultra Lite is gold.
+
+The two buckets of a group gate each other. Once either is spent, the other is grayed out, matching
+upstream's note that the weekly limit does not apply while the 5-hour limit is exhausted. Reserves
+stripe and lock these rows, and the reserve editor lists them like other providers' bars. A spent
+or locked bucket blocks only its own group.
+
+Every quota reset countdown now shows its two most significant units, truncated, with a zero second
+unit dropped: `in 6h 23m`, `in 2d 5h`, `in 23m`. Units come from `Intl.NumberFormat` narrow unit
+style, and new `quota_management.relative_future` / `relative_past` strings supply the `in …` / `… ago`
+wrapper in all seven locales. Row, summary, timeline and reset-credit tooltips spell the units out
+(`in 2 hours 23 minutes`). Quota row labels ellipsize beside their percentage instead of pushing it
+onto a separate line. Antigravity's own countdown timer and its duration strings were removed.
+
+**Implementation evidence:** `src/features/quota/providers/antigravity/{AntigravityQuotaBody.tsx,data.ts,labels.ts}`,
+`src/features/quota/quotaReserve.ts`, `src/utils/quota/relativeTime.ts`,
+`src/features/quota/components/{QuotaBody.module.scss,QuotaSummary.tsx,QuotaTimeline.tsx}`,
+`src/types/quota.ts`; tests: `tests/quotaBodyRendering.test.ts`, `tests/quotaReserve.test.ts`,
+`tests/quotaRelativeTime.test.ts`.
+
+**Recorded validation:** On 2026-11-30, `bun run verify` passed. Isolated Chrome checks covered the
+dev tier preview at 1440 and 390 px (no horizontal overflow) and the full-unit row tooltip. They
+also covered a local CPA build serving this panel with a live Antigravity credential: the Gemini
+weekly row was grayed out behind its spent 5-hour row and an 80% reserve, and the Claude & GPT rows
+stayed usable.
+
+**Last updated:** 2026-11-30
 
 ## Merge History
 

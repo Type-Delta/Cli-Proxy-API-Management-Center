@@ -137,7 +137,7 @@ export function CodexQuotaBody({
               const allCreditsTitle = orderedCredits
                 .map(({ credit }, index) => {
                   const display = creditDisplay(credit.expiresAt);
-                  return `${t('codex_quota.reset_credit_number', { index: index + 1 })}: ${display?.absolute ?? credit.expiresAt}${display?.relative ? ` · ${display.relative}` : ''}`;
+                  return `${t('codex_quota.reset_credit_number', { index: index + 1 })}: ${display?.absolute ?? credit.expiresAt}${display?.relativeFull ? ` · ${display.relativeFull}` : ''}`;
                 })
                 .join('\n');
               const { credit, originalIndex } = orderedCredits[0];
@@ -171,7 +171,7 @@ export function CodexQuotaBody({
                       : buildQuotaRowTitle(credential, {
                           label: t('codex_quota.reset_credit_number', { index: 1 }),
                           resetAbsolute: expiresDisplay?.absolute,
-                          resetRelative: expiresDisplay?.relative,
+                          resetRelative: expiresDisplay?.relativeFull,
                           plan: planLabel,
                           hint: [soonHint, allCreditsTitle].filter(Boolean).join('\n'),
                         })
@@ -218,7 +218,7 @@ export function CodexQuotaBody({
                   label: windowLabel,
                   remaining: percentLabel,
                   resetAbsolute: resetDisplay?.absolute,
-                  resetRelative: resetDisplay?.relative,
+                  resetRelative: resetDisplay?.relativeFull,
                   resetAtMs: window.resetAtMs,
                   plan: planLabel,
                   hint: quotaWindowTitle(t, {

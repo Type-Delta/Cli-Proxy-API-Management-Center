@@ -91,7 +91,7 @@ export function PluginQuotaBody({
                       label: bucket.label,
                       remaining: `${percent}%`,
                       resetAbsolute: resetDisplay?.absolute,
-                      resetRelative: resetDisplay?.relative,
+                      resetRelative: resetDisplay?.relativeFull,
                       resetAtMs,
                       plan,
                       hint: soon ? t('quota_management.soonest_row_hint') : bucket.description,

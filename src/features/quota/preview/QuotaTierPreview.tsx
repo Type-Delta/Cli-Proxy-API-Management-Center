@@ -11,6 +11,7 @@
 import { useState } from 'react';
 import { useThemeStore } from '@/stores';
 import type {
+  AntigravityQuotaGroup,
   AntigravityQuotaState,
   AuthFileItem,
   ClaudeQuotaState,
@@ -23,6 +24,7 @@ import type {
 } from '@/types';
 import { HOUR_MS, DAY_MS } from '@/utils/time/durations';
 import { QuotaCard } from '../components/QuotaCard';
+import { buildAntigravityQuotaWindows } from '../providers/antigravity/data';
 import type { QuotaFileEntry } from '../logic';
 import type { QuotaCardState } from '../providers';
 import pageStyles from '../QuotaPage.module.scss';
@@ -96,36 +98,48 @@ const xaiBilling = (
   billingPeriodEnd: new Date(Date.now() + 6 * DAY_MS).toISOString(),
 });
 
-const antigravityQuota = (plan: string, remaining: [number, number]): AntigravityQuotaState => ({
-  status: 'success',
-  subscription: { plan, tierName: null, tierId: null },
-  groups: [
-    {
-      id: 'gemini',
-      label: 'Gemini 3 Pro',
-      buckets: [
-        {
-          id: 'gemini',
-          label: 'Gemini 3 Pro',
-          remainingFraction: remaining[0],
-          resetTime: new Date(Date.now() + 6 * HOUR_MS).toISOString(),
-        },
-      ],
-    },
-    {
-      id: 'claude',
-      label: 'Claude Sonnet',
-      buckets: [
-        {
-          id: 'claude',
-          label: 'Claude Sonnet',
-          remainingFraction: remaining[1],
-          resetTime: new Date(Date.now() + 6 * HOUR_MS).toISOString(),
-        },
-      ],
-    },
-  ],
+const antigravityBucket = (
+  id: string,
+  window: string,
+  remainingFraction: number,
+  resetInMs?: number
+) => ({
+  id,
+  label: window === '5h' ? 'Five Hour Limit Remaining' : 'Weekly Limit Remaining',
+  window,
+  remainingFraction,
+  resetAtMs: resetInMs === undefined ? null : Date.now() + resetInMs,
 });
+
+/** Real retrieveUserQuotaSummary shape: a spent 5-hour bucket blocks its group's weekly one. */
+const antigravityQuota = (plan: string, remaining: [number, number]): AntigravityQuotaState => {
+  const groups: AntigravityQuotaGroup[] = [
+    {
+      id: 'gemini-models',
+      label: 'Gemini Models',
+      description: 'Models within this group: Gemini Pro, Gemini Flash',
+      buckets: [
+        antigravityBucket('gemini-5h', '5h', remaining[0], 6 * HOUR_MS + 23 * 60_000),
+        antigravityBucket('gemini-weekly', 'weekly', 0.72, 6 * DAY_MS),
+      ],
+    },
+    {
+      id: 'claude-and-gpt-models',
+      label: 'Claude and GPT models',
+      description: 'Models within this group: Claude Opus, Claude Sonnet, GPT-OSS',
+      buckets: [
+        antigravityBucket('3p-5h', '5h', remaining[1], 0.5 * HOUR_MS),
+        antigravityBucket('3p-weekly', 'weekly', 1),
+      ],
+    },
+  ];
+  return {
+    status: 'success',
+    subscription: { plan, tierName: null, tierId: null },
+    groups,
+    windows: buildAntigravityQuotaWindows(groups),
+  };
+};
 
 const claudeQuota = (planType: string, used: [number, number]): ClaudeQuotaState => ({
   status: 'success',
@@ -187,7 +201,7 @@ const buildAccounts = (): MockAccount[] => [
   },
   {
     entry: { type: 'antigravity', file: file('antigravity-ultra.json', 'antigravity') },
-    quota: antigravityQuota('ultra', [0.91, 0.27]),
+    quota: antigravityQuota('ultra', [0, 0.27]),
   },
   {
     entry: { type: 'codex', file: file('codex-pro200.json', 'codex') },
@@ -209,7 +223,12 @@ const buildAccounts = (): MockAccount[] => [
     quota: claudeQuota('plan_max5', [12, 40]),
   },
   {
-    entry: { type: 'antigravity', file: file('antigravity-ultra-lite.json', 'antigravity') },
+    entry: {
+      type: 'antigravity',
+      file: file('antigravity-ultra-lite.json', 'antigravity', {
+        quotaReserves: { 'gemini-weekly': 80 },
+      }),
+    },
     quota: antigravityQuota('ultra-lite', [0.64, 0.12]),
   },
   {

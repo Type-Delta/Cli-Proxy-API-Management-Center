@@ -146,7 +146,7 @@ export const windowsFor = (
 ): QuotaSummaryWindow[] => {
   if (quota.status !== 'success') return [];
   const state = quota as QuotaCardState & Record<string, unknown>;
-  if (type === 'claude' || type === 'codex') {
+  if (type === 'claude' || type === 'codex' || type === 'antigravity') {
     const windows = Array.isArray(state.windows) ? state.windows : [];
     return windows.flatMap((item): QuotaSummaryWindow[] => {
       const row = asRecord(item);
@@ -164,8 +164,8 @@ export const windowsFor = (
       ];
     });
   }
-  // Plugin quota reuses the Antigravity group/bucket shape.
-  if (type === 'antigravity' || type === 'plugin') {
+  // Plugin quota uses Antigravity's raw group/bucket shape.
+  if (type === 'plugin') {
     const groups = Array.isArray(state.groups) ? state.groups : [];
     return groups.flatMap((group): QuotaSummaryWindow[] => {
       const groupRecord = asRecord(group);

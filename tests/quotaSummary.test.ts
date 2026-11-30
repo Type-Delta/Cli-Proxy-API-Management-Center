@@ -8,10 +8,12 @@ import {
   selectClaudePrimaryWindow,
   selectLongestRecoveryWindow,
   type QuotaSummaryWindow,
+  windowsFor,
 } from '@/features/quota/quotaSummary';
 import { parseKiroQuotaPayload } from '@/services/api/kiroQuota';
 import { KIRO_POWER_QUOTA_PAYLOAD } from './fixtures/kiroQuotaPayload';
 import type { QuotaFileEntry } from '@/features/quota/logic';
+import { buildAntigravityQuotaWindows } from '@/features/quota/providers/antigravity/data';
 
 const window = (id: string, remainingPercent: number): QuotaSummaryWindow => ({
   id,
@@ -401,11 +403,31 @@ describe('quota summary selection', () => {
         },
       ],
     };
-    const [antigravity] = aggregateQuotaSummaries(
-      [entry('b.json', 'antigravity')],
+    const [plugin] = aggregateQuotaSummaries(
+      [entry('b.json', 'plugin')],
       () => independent as never
     );
-    expect(antigravity.unblockAtMs).toBe(1_700_000_000_000);
+    expect(plugin.unblockAtMs).toBe(1_700_000_000_000);
+  });
+
+  test('reads Antigravity rows from the gated windows, not the raw buckets', () => {
+    const groups = [
+      {
+        id: 'gemini-models',
+        label: 'Gemini Models',
+        buckets: [
+          { id: 'gemini-5h', label: '5h', remainingFraction: 0, resetAtMs: 1000 },
+          { id: 'gemini-weekly', label: 'Weekly', remainingFraction: 0.72, resetAtMs: 9000 },
+        ],
+      },
+    ];
+    const quota = {
+      status: 'success' as const,
+      groups,
+      windows: buildAntigravityQuotaWindows(groups),
+    };
+    const weekly = windowsFor('antigravity', quota).find((row) => row.id === 'gemini-weekly');
+    expect(weekly).toMatchObject({ remainingPercent: 72, disabled: true });
   });
 });
 

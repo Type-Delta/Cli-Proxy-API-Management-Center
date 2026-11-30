@@ -200,7 +200,7 @@ export function ClaudeQuotaBody({
                   label: windowLabel,
                   remaining: percentLabel,
                   resetAbsolute: resetDisplay?.absolute,
-                  resetRelative: resetDisplay?.relative,
+                  resetRelative: resetDisplay?.relativeFull,
                   resetAtMs: window.resetAtMs,
                   plan: planType ? t(`claude_quota.${planType}`) : null,
                   hint: quotaWindowTitle(t, {

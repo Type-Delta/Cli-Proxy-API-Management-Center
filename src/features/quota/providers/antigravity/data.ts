@@ -7,6 +7,7 @@ import type { TFunction } from 'i18next';
 import { useAuthStore } from '@/stores/useAuthStore';
 import type {
   AntigravityQuotaGroup,
+  AntigravityQuotaWindow,
   AntigravityQuotaSubscription,
   AntigravityQuotaSummaryPayload,
   AntigravityQuotaState,
@@ -37,12 +38,45 @@ import {
 } from '@/services/api/antigravityValidation';
 import { normalizeAuthIndex } from '@/utils/authIndex';
 import type { QuotaProviderData } from '../types';
+import { gateQuotaWindows } from '../../windowGating';
+import { resolveAntigravityBucketLabelKey, resolveAntigravityGroupLabelKey } from './labels';
 
 export type AntigravityQuotaData = {
   groups: AntigravityQuotaGroup[];
+  windows: AntigravityQuotaWindow[];
   subscription: AntigravityQuotaSubscription | null;
   serverTimeOffsetMs: number | null;
 };
+
+/**
+ * Flattens groups into quota rows. Within a group the 5-hour and weekly buckets gate each
+ * other: once either is spent the group's models are unusable, and upstream reports the other
+ * bucket's remaining share as not currently applying.
+ */
+export function buildAntigravityQuotaWindows(
+  groups: readonly AntigravityQuotaGroup[]
+): AntigravityQuotaWindow[] {
+  const windows = groups.flatMap((group) => {
+    const groupLabelKey = resolveAntigravityGroupLabelKey(group.label) ?? undefined;
+    return group.buckets.map((bucket): AntigravityQuotaWindow => ({
+      id: bucket.id,
+      label: bucket.label,
+      labelKey: resolveAntigravityBucketLabelKey(bucket.label, bucket.window) ?? undefined,
+      groupLabel: group.label,
+      groupLabelKey,
+      groupDescription: group.description,
+      usedPercent: Math.max(0, Math.min(100, 100 - bucket.remainingFraction * 100)),
+      resetAtMs: bucket.resetAtMs ?? null,
+    }));
+  });
+  return gateQuotaWindows(
+    windows,
+    groups.map((group) => {
+      const ids = group.buckets.map((bucket) => bucket.id);
+      return { blockers: ids, members: ids };
+    })
+  );
+}
 
 const resolveAntigravityProjectId = async (file: AuthFileItem): Promise<string> => {
   const directProjectId = normalizeStringValue(file.project_id ?? file.projectId);
@@ -226,8 +260,10 @@ const fetchAntigravityQuota = async (
   if (validationError && collectedGroups.size === 0) throw validationError;
 
   if (hadSuccess) {
+    const groups = Array.from(collectedGroups.values());
     return {
-      groups: Array.from(collectedGroups.values()),
+      groups,
+      windows: buildAntigravityQuotaWindows(groups),
       subscription: await subscriptionPromise,
       serverTimeOffsetMs,
     };
@@ -252,6 +288,7 @@ export const ANTIGRAVITY_CONFIG: QuotaProviderData<AntigravityQuotaState, Antigr
   buildSuccessState: (data) => ({
     status: 'success',
     groups: data.groups,
+    windows: data.windows,
     subscription: data.subscription,
     serverTimeOffsetMs: data.serverTimeOffsetMs,
   }),

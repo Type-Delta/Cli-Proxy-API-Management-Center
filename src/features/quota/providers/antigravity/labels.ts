@@ -1,8 +1,8 @@
 /**
- * Antigravity 额度标签 → i18n key 解析（纯函数，便于测试）。
+ * Resolves Antigravity quota labels to i18n keys (pure functions, easy to test).
  *
- * 上游 displayName 会随版本变化（如 "Five Hour Limit Remaining"），因此先按
- * 归一化后的文案匹配，匹配不到再回落到结构化的 `window` 字段。
+ * Upstream display names change between versions (e.g. "Five Hour Limit Remaining"), so the
+ * normalized text is matched first, falling back to the structured `window` field.
  */
 
 const GROUP_LABEL_KEYS = new Map<string, string>([
@@ -33,7 +33,8 @@ const BUCKET_WINDOW_KEYS = new Map<string, string>([
 ]);
 
 /**
- * 上游分组描述未列出、但实际共享该分组额度的模型，追加到「此分组包含」列表末尾。
+ * Models that share a group's quota but are missing from the upstream group description;
+ * appended to the end of the group's model list.
  */
 const GROUP_EXTRA_MODELS = new Map<string, readonly string[]>([
   ['group_gemini_models', ['Gemini Argon']],
@@ -43,7 +44,7 @@ const GROUP_MODELS_PATTERN = /^models within this group:\s*(.+)$/i;
 
 const normalizeText = (value: string): string => value.trim().toLowerCase().replace(/\s+/g, ' ');
 
-/** 去掉上游常见的 "Remaining" 后缀，如 "Weekly Limit Remaining" → "weekly limit"。 */
+/** Strips the upstream "Remaining" suffix, e.g. "Weekly Limit Remaining" → "weekly limit". */
 const stripRemainingSuffix = (value: string): string =>
   value.replace(/\s*(?:-|:)?\s*remaining$/, '').trim();
 
@@ -52,8 +53,9 @@ export function resolveAntigravityGroupLabelKey(label: string): string | null {
 }
 
 /**
- * 解析分组描述中的模型列表，并追加该分组的补充模型（大小写不敏感去重）。
- * 描述不是「Models within this group: ...」格式时返回 null，由调用方显示原文。
+ * Parses the model list from a group description and appends the group's extra models
+ * (deduplicated case-insensitively). Returns null when the description is not in the
+ * "Models within this group: ..." format, so the caller shows the raw text.
  */
 export function resolveAntigravityGroupModels(
   label: string,
@@ -89,27 +91,21 @@ export function resolveAntigravityBucketLabelKey(
   return BUCKET_WINDOW_KEYS.get(normalizeText(window)) ?? null;
 }
 
-interface AntigravityBucketLike {
+interface AntigravityWindowLabelLike {
   label: string;
-  window?: string;
-  remainingFraction: number;
+  labelKey?: string;
+  groupLabel: string;
+  groupLabelKey?: string;
 }
 
-/**
- * 满额桶是否显示「额度可用」。同组周限额已耗尽时，5 小时限额即使满额也不可用
- * （上游会把它标为 disabled 且 remainingFraction 仍为 1），此时不显示「额度可用」。
- */
-export function shouldShowAntigravityQuotaAvailable(
-  bucket: AntigravityBucketLike,
-  groupBuckets: readonly AntigravityBucketLike[]
-): boolean {
-  if (bucket.remainingFraction !== 1) return false;
-  if (resolveAntigravityBucketLabelKey(bucket.label, bucket.window) !== 'five_hour_limit') {
-    return true;
-  }
-  return !groupBuckets.some(
-    (item) =>
-      resolveAntigravityBucketLabelKey(item.label, item.window) === 'weekly_limit' &&
-      item.remainingFraction <= 0
-  );
+/** Row label shared by the card and the reserve editor, e.g. `5-hour limit · Gemini`. */
+export function antigravityWindowLabel(
+  t: (key: string) => string,
+  window: AntigravityWindowLabelLike
+): string {
+  const bucket = window.labelKey ? t(`antigravity_quota.${window.labelKey}`) : window.label;
+  const group = window.groupLabelKey
+    ? t(`antigravity_quota.${window.groupLabelKey}_short`)
+    : window.groupLabel;
+  return [bucket, group].filter(Boolean).join(' · ');
 }

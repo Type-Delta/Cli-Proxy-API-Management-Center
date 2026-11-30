@@ -3,7 +3,7 @@
  *
  * A quota card used to say `08-13 14:30` and leave the arithmetic to the
  * reader. The absolute instant is what you need to plan around; the relative
- * one ("in 11 days") is what you need to *react* to. Showing both costs one
+ * one ("in 11d 4h") is what you need to *react* to. Showing both costs one
  * short span and removes the mental subtraction, so every date on a card now
  * carries its own countdown.
  *
@@ -11,66 +11,92 @@
  * testable and the caller decides how often it ticks (see `useNow`).
  */
 
+import i18n from '@/i18n';
 import { DAY_MS, HOUR_MS, MINUTE_MS } from '@/utils/time/durations';
 
-export interface RelativeTimeParts {
-  /** Signed magnitude: positive is future, negative is past. */
+export interface RelativeDurationUnit {
   value: number;
   unit: 'day' | 'hour' | 'minute';
 }
 
-/**
- * Coarsest unit that still describes the gap, with a signed magnitude.
- *
- * Signed on purpose: the earlier timeline-local version clamped with
- * `Math.max(0, …)`, so a credit that expired last week read "in 1 minute" —
- * technically monotonic, actively misleading.
- *
- * Truncated, not rounded up, for two reasons. It is the ordinary countdown
- * convention ("2 hours left" holds from 2:59 down to 2:00), and rounding up
- * crosses the unit thresholds: `DAY_MS - 1` picks the hour unit and then
- * ceils to "24 hours", `HOUR_MS - 1` to "60 minutes". For a deadline it also
- * errs in the safe direction — never claiming more time than remains.
- *
- * Sub-minute gaps floor to a magnitude of 1 so nothing renders "in 0 minutes".
- */
-export function relativeTimeParts(targetMs: number, nowMs: number): RelativeTimeParts {
-  const delta = targetMs - nowMs;
-  const sign = delta < 0 ? -1 : 1;
-  const abs = Math.abs(delta);
-
-  if (abs >= DAY_MS) return { value: sign * Math.floor(abs / DAY_MS), unit: 'day' };
-  if (abs >= HOUR_MS) return { value: sign * Math.floor(abs / HOUR_MS), unit: 'hour' };
-  return { value: sign * Math.max(1, Math.floor(abs / MINUTE_MS)), unit: 'minute' };
+export interface RelativeDuration {
+  past: boolean;
+  /** The two most significant non-zero units, largest first (`6h 23m`, `2d 5h`, `23m`). */
+  units: RelativeDurationUnit[];
 }
 
 /**
- * Formatters are cached per locale: this runs once per quota row per minute,
- * and constructing an Intl formatter is the expensive part.
+ * The gap split into its two most significant units, each truncated.
+ *
+ * Truncation is the ordinary countdown convention ("6h 23m left" holds until the
+ * next minute ticks off) and errs in the safe direction for a deadline: it never
+ * claims more time than remains. A zero second unit is dropped (`in 6h`, not
+ * `in 6h 0m`), and sub-minute gaps floor to one minute so nothing reads "in 0m".
  */
-const relativeFormatters = new Map<string, Intl.RelativeTimeFormat>();
+export function relativeDuration(targetMs: number, nowMs: number): RelativeDuration {
+  const delta = targetMs - nowMs;
+  const totalMinutes = Math.max(1, Math.floor(Math.abs(delta) / MINUTE_MS));
+  const days = Math.floor(totalMinutes / (DAY_MS / MINUTE_MS));
+  const hours = Math.floor((totalMinutes % (DAY_MS / MINUTE_MS)) / (HOUR_MS / MINUTE_MS));
+  const minutes = totalMinutes % (HOUR_MS / MINUTE_MS);
+  const all: RelativeDurationUnit[] = [
+    { value: days, unit: 'day' },
+    { value: hours, unit: 'hour' },
+    { value: minutes, unit: 'minute' },
+  ];
+  const first = all.findIndex((part) => part.value > 0);
+  return {
+    past: delta < 0,
+    units: all.slice(first, first + 2).filter((part) => part.value > 0),
+  };
+}
 
-function getRelativeFormatter(locale?: string): Intl.RelativeTimeFormat {
-  const key = locale ?? '';
-  const cached = relativeFormatters.get(key);
+export type RelativeTimeStyle = 'narrow' | 'long';
+
+/**
+ * Unit formatters are cached per locale and style: this runs once per quota row
+ * per minute, and constructing an Intl formatter is the expensive part.
+ */
+const unitFormatters = new Map<string, Intl.NumberFormat>();
+
+function getUnitFormatter(
+  locale: string | undefined,
+  unit: RelativeDurationUnit['unit'],
+  style: RelativeTimeStyle
+): Intl.NumberFormat {
+  const key = `${locale ?? ''}|${unit}|${style}`;
+  const cached = unitFormatters.get(key);
   if (cached) return cached;
 
-  let formatter: Intl.RelativeTimeFormat;
+  const options: Intl.NumberFormatOptions = { style: 'unit', unit, unitDisplay: style };
+  let formatter: Intl.NumberFormat;
   try {
-    formatter = new Intl.RelativeTimeFormat(locale, { numeric: 'always' });
+    formatter = new Intl.NumberFormat(locale, options);
   } catch {
     // An unexpected `resolvedLanguage` throws RangeError rather than falling
     // back on its own. A countdown in the wrong language beats no card at all.
-    formatter = new Intl.RelativeTimeFormat(undefined, { numeric: 'always' });
+    formatter = new Intl.NumberFormat(undefined, options);
   }
-  relativeFormatters.set(key, formatter);
+  unitFormatters.set(key, formatter);
   return formatter;
 }
 
-/** Localized relative phrase, e.g. `in 11 days` / `11 天后` / `11 days ago`. */
-export function formatRelativeInstant(targetMs: number, nowMs: number, locale?: string): string {
-  const { value, unit } = relativeTimeParts(targetMs, nowMs);
-  return getRelativeFormatter(locale).format(value, unit);
+/**
+ * Localized relative phrase. `narrow` is the card label (`in 6h 23m`, `6小时 23分钟后`);
+ * `long` spells the units out for tooltips (`in 6 hours 23 minutes`).
+ */
+export function formatRelativeInstant(
+  targetMs: number,
+  nowMs: number,
+  locale?: string,
+  style: RelativeTimeStyle = 'narrow'
+): string {
+  const { past, units } = relativeDuration(targetMs, nowMs);
+  const duration = units
+    .map(({ value, unit }) => getUnitFormatter(locale, unit, style).format(value))
+    .join(' ');
+  const key = past ? 'quota_management.relative_past' : 'quota_management.relative_future';
+  return locale ? i18n.getFixedT(locale)(key, { duration }) : i18n.t(key, { duration });
 }
 
 /**
@@ -148,6 +174,8 @@ export interface ResetDisplay {
   absolute: string;
   /** Null when no usable instant was available — render the absolute half alone. */
   relative: string | null;
+  /** `relative` with units spelled out, for tooltips. */
+  relativeFull: string | null;
 }
 
 /**
@@ -177,5 +205,6 @@ export function buildResetDisplay(
   return {
     absolute: usableMs === null ? (baked as string) : formatResetInstant(usableMs, nowMs, locale),
     relative: usableMs === null ? null : formatRelativeInstant(usableMs, nowMs, locale),
+    relativeFull: usableMs === null ? null : formatRelativeInstant(usableMs, nowMs, locale, 'long'),
   };
 }

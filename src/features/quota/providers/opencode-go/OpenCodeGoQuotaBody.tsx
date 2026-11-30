@@ -61,7 +61,7 @@ export function OpenCodeGoQuotaBody({
                 label: t(row.labelKey),
                 remaining: percentLabel,
                 resetAbsolute: resetDisplay?.absolute,
-                resetRelative: resetDisplay?.relative,
+                resetRelative: resetDisplay?.relativeFull,
                 resetAtMs: row.resetAtMs,
                 plan: t('opencode_go_quota.plan_value'),
                 hint: quotaWindowTitle(t, {

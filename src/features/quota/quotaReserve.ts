@@ -1,4 +1,5 @@
 import type {
+  AntigravityQuotaState,
   ClaudeQuotaState,
   CodexQuotaState,
   KiroQuotaState,
@@ -6,8 +7,10 @@ import type {
   ZaiQuotaState,
 } from '@/types';
 import { isRecord } from '@/utils/helpers';
+import { antigravityWindowLabel } from './providers/antigravity/labels';
 
-export type QuotaReserveProviderType = 'claude' | 'codex' | 'zai' | 'opencode-go' | 'kiro';
+export type QuotaReserveProviderType =
+  'claude' | 'codex' | 'zai' | 'opencode-go' | 'kiro' | 'antigravity';
 
 export type QuotaReserves = Record<string, number>;
 export type QuotaReserveHit = {
@@ -210,6 +213,22 @@ export const extractQuotaCapBars = (
         },
       ];
     }
+    if (providerType === 'antigravity') {
+      const used = typeof rawWindow.usedPercent === 'number' ? rawWindow.usedPercent : null;
+      return [
+        {
+          id,
+          label: antigravityWindowLabel(t, {
+            label: readOptionalText(rawWindow.label) ?? id,
+            labelKey: readOptionalText(rawWindow.labelKey),
+            groupLabel: readOptionalText(rawWindow.groupLabel) ?? '',
+            groupLabelKey: readOptionalText(rawWindow.groupLabelKey),
+          }),
+          remainingPercent: used === null ? null : Math.max(0, Math.min(100, 100 - used)),
+          resetAtMs: typeof rawWindow.resetAtMs === 'number' ? rawWindow.resetAtMs : null,
+        },
+      ];
+    }
     if (providerType === 'zai' || providerType === 'opencode-go') {
       const used = typeof rawWindow.usedPercent === 'number' ? rawWindow.usedPercent : null;
       return [
@@ -304,7 +323,12 @@ export const quotaReserveHitForBar = (
 ): QuotaReserveHit | undefined => state?.hits.find((hit) => hit.barId === barId);
 
 export type SupportedQuotaState =
-  ClaudeQuotaState | CodexQuotaState | ZaiQuotaState | OpenCodeGoQuotaState | KiroQuotaState;
+  | ClaudeQuotaState
+  | CodexQuotaState
+  | ZaiQuotaState
+  | OpenCodeGoQuotaState
+  | KiroQuotaState
+  | AntigravityQuotaState;
 
 export const extractSupportedQuotaCapBars = (
   providerType: QuotaReserveProviderType,
@@ -320,6 +344,7 @@ export const quotaReserveProviderType = (providerKey: string): QuotaReserveProvi
     'zai',
     'opencode-go',
     'kiro',
+    'antigravity',
   ];
   return supported.find((type) => type === normalized) ?? null;
 };

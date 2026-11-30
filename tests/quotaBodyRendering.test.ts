@@ -18,6 +18,7 @@ import { KiroQuotaBody } from '@/features/quota/providers/kiro/KiroQuotaBody';
 import { OpenCodeGoQuotaBody } from '@/features/quota/providers/opencode-go/OpenCodeGoQuotaBody';
 import { ZaiQuotaBody } from '@/features/quota/providers/zai/ZaiQuotaBody';
 import { AntigravityQuotaBody } from '@/features/quota/providers/antigravity/AntigravityQuotaBody';
+import { buildAntigravityQuotaWindows } from '@/features/quota/providers/antigravity/data';
 import { PluginQuotaBody } from '@/features/quota/providers/plugin/PluginQuotaBody';
 import { QUOTA_CLASS_KEYS, bindQuotaClasses } from '@/features/quota/types';
 import { formatQuotaPercent } from '@/features/quota/quotaSummary';
@@ -550,38 +551,108 @@ describe('ClaudeQuotaBody', () => {
   });
 });
 
+describe('AntigravityQuotaBody', () => {
+  // Shape of a real retrieveUserQuotaSummary response: the Gemini 5-hour bucket is spent,
+  // which upstream says makes the weekly bucket inapplicable until it refreshes.
+  const quota: AntigravityQuotaState = {
+    status: 'success',
+    subscription: { plan: 'ultra', tierName: null, tierId: null },
+    groups: [
+      {
+        id: 'gemini-models',
+        label: 'Gemini Models',
+        description: 'Models within this group: Gemini Pro, Gemini Flash',
+        buckets: [
+          {
+            id: 'gemini-weekly',
+            label: 'Weekly Limit Remaining',
+            window: 'weekly',
+            remainingFraction: 0.72,
+            resetAtMs: now + 6 * DAY_MS,
+          },
+          {
+            id: 'gemini-5h',
+            label: 'Five Hour Limit Remaining',
+            window: '5h',
+            remainingFraction: 0,
+            resetAtMs: now + 6 * HOUR_MS + 23 * 60_000 + 30_000,
+          },
+        ],
+      },
+      {
+        id: 'claude-and-gpt-models',
+        label: 'Claude and GPT models',
+        buckets: [
+          {
+            id: '3p-weekly',
+            label: 'Weekly Limit Remaining',
+            window: 'weekly',
+            remainingFraction: 1,
+          },
+        ],
+      },
+    ],
+  };
+  quota.windows = buildAntigravityQuotaWindows(quota.groups ?? []);
+  const render = (extra: Record<string, unknown> = {}) =>
+    renderToStaticMarkup(
+      createElement(AntigravityQuotaBody, {
+        quota,
+        classes,
+        credential: { displayName: 'Google' },
+        ...extra,
+      })
+    );
+  const row = (markup: string, id: string) => {
+    const label = {
+      'gemini-weekly': 'Weekly limit · Gemini',
+      'gemini-5h': '5-hour limit · Gemini',
+      '3p-weekly': 'Weekly limit · Claude &amp; GPT',
+    }[id];
+    const start = markup.indexOf(`<span class="quotaModel">${label}</span>`);
+    expect(start).toBeGreaterThan(-1);
+    return markup.slice(start, markup.indexOf('quotaBar"', start) + 200);
+  };
+
+  test('renders flat rows with percent and the shared reset label', () => {
+    const markup = render();
+    expect(markup).not.toContain('antigravityQuotaGroup');
+    expect(markup).toContain('<span class="quotaPercent">72%</span>');
+    expect(markup).toContain('<span class="quotaResetRelative">in 6h 23m</span>');
+    expect(markup).toContain(
+      `<span class="quotaReset">${formatResetInstant(now + 6 * DAY_MS, now, 'en')}</span>`
+    );
+    // A bucket without a reset instant renders no reset label at all.
+    expect(row(markup, '3p-weekly')).not.toContain('quotaResetLabel');
+  });
+
+  test('spells the countdown out and lists the group models in the row tooltip', () => {
+    const markup = render();
+    expect(markup).toContain('in 6 hours 23 minutes');
+    expect(markup).toContain('Models in this group: Gemini Pro, Gemini Flash, Gemini Argon');
+  });
+
+  test('grays out the bucket a spent sibling in the same group blocks', () => {
+    const markup = render();
+    expect(row(markup, 'gemini-weekly')).toContain('quotaBarFillDisabled');
+    expect(row(markup, '3p-weekly')).not.toContain('quotaBarFillDisabled');
+  });
+
+  test('stripes a configured reserve on its bar', () => {
+    const markup = render({ quotaReserves: { '3p-weekly': 40 } });
+    expect(row(markup, '3p-weekly')).toContain('quotaBarFillReserved');
+    expect(markup).toContain(i18n.t('quota_management.quota_reserve_reserved', { percent: 40 }));
+  });
+
+  test('styles the plan chip by card tier', () => {
+    expect(render()).toContain('<span class="elitePlanValue">');
+    const lite = { ...quota, subscription: { plan: 'ultra-lite', tierName: null, tierId: null } };
+    expect(render({ quota: lite })).toContain('<span class="premiumPlanValue">');
+  });
+});
+
 describe('quota group notes', () => {
   const bucket = { id: 'b1', label: 'Daily', remainingFraction: 0.6 };
-
-  test('Antigravity puts "models in this group" behind an InfoTip after the group title', () => {
-    const quota: AntigravityQuotaState = {
-      status: 'success',
-      groups: [
-        {
-          id: 'g1',
-          label: 'Custom group',
-          description: 'Models within this group: model-a, model-b',
-          buckets: [bucket],
-        },
-        { id: 'g2', label: 'Bare group', buckets: [{ ...bucket, id: 'b2' }] },
-      ],
-    };
-    const markup = renderToStaticMarkup(createElement(AntigravityQuotaBody, { quota, classes }));
-    const note = i18n.t('antigravity_quota.group_models_description', {
-      models: 'model-a, model-b',
-    });
-    // Title, then the InfoTip as its sibling; no visible description line under the title.
-    expect(markup).toContain(
-      '<span class="antigravityQuotaGroupTitle">Custom group</span><button type="button" data-info-tip=""'
-    );
-    expect(markup).toContain(
-      `aria-label="${i18n.t('common.more_info_about', { label: 'Custom group' })}"`
-    );
-    expect(markup).toContain(`hidden="">${note}</span>`);
-    expect(markup).not.toContain('antigravityQuotaGroupDescription');
-    // A group without a description gets no icon.
-    expect(markup.match(/data-info-tip=""/g)).toHaveLength(1);
-  });
 
   test('plugin groups carry their description the same way', () => {
     const quota: PluginQuotaState = {

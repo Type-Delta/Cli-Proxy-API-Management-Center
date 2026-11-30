@@ -473,7 +473,7 @@ function Lane({ lane, span, now, mode, cells, nowPercent, resolvedTheme }: LaneP
               ? `${grantedLabel}: ${formatDay(credit.grantedAtMs)} ${formatTime(credit.grantedAtMs)}`
               : null,
             `${expiresLabel}: ${formatDay(credit.expiresAtMs)} ${formatTime(credit.expiresAtMs)}`,
-            formatRelativeInstant(credit.expiresAtMs, now, i18n.resolvedLanguage),
+            formatRelativeInstant(credit.expiresAtMs, now, i18n.resolvedLanguage, 'long'),
           ]
             .filter((line): line is string => line !== null)
             .join('\n');

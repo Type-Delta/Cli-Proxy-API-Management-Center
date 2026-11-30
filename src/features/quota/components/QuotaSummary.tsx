@@ -45,7 +45,7 @@ const formatReset = (
     ? t('quota_management.summary_reset_unknown', { defaultValue: 'reset unknown' })
     : t('quota_management.summary_resets', {
         absolute: formatResetInstant(value, now, locale),
-        relative: formatRelativeInstant(value, now, locale),
+        relative: formatRelativeInstant(value, now, locale, 'long'),
         defaultValue: 'resets {{absolute}} ({{relative}})',
       });
 
@@ -214,7 +214,9 @@ function SummaryCard({
           {unblockDisplay && (
             <span
               className={styles.unblock}
-              title={[unblockDisplay.absolute, unblockDisplay.relative].filter(Boolean).join(' · ')}
+              title={[unblockDisplay.absolute, unblockDisplay.relativeFull]
+                .filter(Boolean)
+                .join(' · ')}
             >
               {t('quota_management.summary_unblock')}{' '}
               <span className={quotaClasses.quotaResetRelative}>{unblockDisplay.relative}</span>
