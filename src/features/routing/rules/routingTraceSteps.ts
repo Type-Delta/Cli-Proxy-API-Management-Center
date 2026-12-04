@@ -115,6 +115,7 @@ export function buildRoutingTraceSteps(
     title: t('config_management.visual.routing_trace.affinity_layer'),
     detail: [
       affinity ? t(`config_management.visual.routing_trace.affinity_${affinity.state}`) : '',
+      affinity?.absolute ? t('config_management.visual.routing_trace.affinity_absolute') : '',
       bound
         ? t('config_management.visual.routing_trace.affinity_bound', { credential: bound })
         : '',

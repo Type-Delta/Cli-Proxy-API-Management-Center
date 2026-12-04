@@ -174,6 +174,12 @@ export function RoutingDecision({ trace: traceInput }: { trace: RoutingTrace | n
                 'The previous session binding was broken and the session rebound to the routed credential.',
             })
           : '',
+    trace.affinity?.absolute
+      ? t('analytics.routing_decision.explanation_absolute_affinity', {
+          defaultValue:
+            'Absolute session affinity governed this request. The OAuth Antigravity binding has no TTL and cannot fail over.',
+        })
+      : '',
     trace.decided_by === 'strategy'
       ? t('analytics.routing_decision.explanation_strategy', {
           strategy: strategyLabel(trace.strategy, t),

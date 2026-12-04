@@ -12,6 +12,11 @@ import { readConfigBoolean } from './visualConfigBoolean';
 // under upstream.*/client.codex; only OAuth-only provider paths keep oauth.providers.*.
 export const ADDITION_FIELDS = [
   {
+    key: 'routingAbsoluteSessionAffinity',
+    path: 'routing.absolute-session-affinity'.split('.'),
+    kind: 'boolean',
+  },
+  {
     key: 'routingSessionAffinitySubagents',
     path: 'routing.session-affinity-subagents'.split('.'),
     kind: 'boolean',

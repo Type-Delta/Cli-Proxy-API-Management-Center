@@ -288,6 +288,19 @@ export function SectionRouting({
                     disabled={disabled}
                     onChange={(routingSessionAffinity) => onChange({ routingSessionAffinity })}
                   />
+                  <ToggleSetting
+                    fieldId="routingAbsoluteSessionAffinity"
+                    label={t('config_management.visual.sections.routing.absolute_affinity')}
+                    keepDescriptionVisible
+                    description={t(
+                      'config_management.visual.sections.routing.absolute_affinity_hint'
+                    )}
+                    checked={values.routingAbsoluteSessionAffinity}
+                    disabled={disabled}
+                    onChange={(routingAbsoluteSessionAffinity) =>
+                      onChange({ routingAbsoluteSessionAffinity })
+                    }
+                  />
                   <TextSetting
                     fieldId="routingSessionAffinityTTL"
                     size="sm"

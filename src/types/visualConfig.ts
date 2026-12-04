@@ -57,6 +57,7 @@ export type VisualConfigFieldPath =
   | 'logsMaxTotalSizeMb'
   | 'redisUsageQueueRetentionSeconds'
   | 'routingRules'
+  | 'routingAbsoluteSessionAffinity'
   | 'requestRetry'
   | 'maxRetryCredentials'
   | 'maxRetryInterval'
@@ -273,6 +274,7 @@ export type VisualConfigValues = {
   antigravityOauthSafeguardClientIdentities: string[];
   routingStrategy: RoutingStrategy;
   routingSessionAffinity: boolean;
+  routingAbsoluteSessionAffinity: boolean;
   routingSessionAffinityTTL: string;
   /** routing.session-affinity-rebind-on: `any` or `quota`; unknown values pass through. */
   sessionAffinityRebindOn: string;
@@ -412,6 +414,7 @@ export const DEFAULT_VISUAL_VALUES: VisualConfigValues = {
   antigravityOauthSafeguardClientIdentities: [],
   routingStrategy: 'round-robin',
   routingSessionAffinity: false,
+  routingAbsoluteSessionAffinity: true,
   routingSessionAffinityTTL: '',
   sessionAffinityRebindOn: 'any',
   routingRules: [],

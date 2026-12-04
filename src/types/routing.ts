@@ -280,6 +280,7 @@ export type RoutingTrace = {
 
 export type RoutingAffinityStep = {
   state: RoutingAffinityState;
+  absolute?: boolean;
   /** Previously bound candidate, or -1. */
   bound: number;
   age_ms?: number;

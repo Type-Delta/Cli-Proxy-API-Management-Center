@@ -2205,6 +2205,7 @@ function getNextDirtyFields(
       'antigravityOauthSafeguardAllowGeminiSdk',
       'routingStrategy',
       'routingSessionAffinity',
+      'routingAbsoluteSessionAffinity',
       'routingSessionAffinityTTL',
       'sessionAffinityRebindOn',
     ] as Array<keyof VisualConfigValues>
@@ -2580,6 +2581,7 @@ function parseVisualValuesFromYaml(yamlContent: string): VisualConfigValues {
 
     routingStrategy: parseRoutingStrategy(routing?.strategy),
     routingSessionAffinity: Boolean(routing?.['session-affinity']),
+    routingAbsoluteSessionAffinity: routing?.['absolute-session-affinity'] !== false,
     routingSessionAffinityTTL:
       typeof routing?.['session-affinity-ttl'] === 'string' ? routing['session-affinity-ttl'] : '',
     sessionAffinityRebindOn: parseSessionAffinityRebindOn(routing?.['session-affinity-rebind-on']),
@@ -2773,6 +2775,7 @@ export function useVisualConfig() {
             'disableCooling',
             'routingStrategy',
             'routingSessionAffinity',
+            'routingAbsoluteSessionAffinity',
             'routingSessionAffinityTTL',
             'sessionAffinityRebindOn',
             'routingRules',
@@ -3266,6 +3269,7 @@ export function useVisualConfig() {
         const routingDirty =
           dirtyFields.has('routingStrategy') ||
           dirtyFields.has('routingSessionAffinity') ||
+          dirtyFields.has('routingAbsoluteSessionAffinity') ||
           dirtyFields.has('routingSessionAffinityTTL') ||
           dirtyFields.has('sessionAffinityRebindOn') ||
           dirtyFields.has('routingRules');
@@ -3276,6 +3280,13 @@ export function useVisualConfig() {
           }
           if (dirtyFields.has('routingSessionAffinity')) {
             setBooleanInDoc(doc, ['routing', 'session-affinity'], values.routingSessionAffinity);
+          }
+          if (dirtyFields.has('routingAbsoluteSessionAffinity')) {
+            setBooleanInDoc(
+              doc,
+              ['routing', 'absolute-session-affinity'],
+              values.routingAbsoluteSessionAffinity
+            );
           }
           if (dirtyFields.has('routingSessionAffinityTTL')) {
             setStringInDoc(
