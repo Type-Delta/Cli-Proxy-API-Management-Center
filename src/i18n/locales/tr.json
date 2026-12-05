@@ -297,6 +297,7 @@
       "tier_multiplier_output": "×{{multiplier}} çıktı",
       "disconnect_reason": "Bağlantıyı kesme nedeni",
       "session_not_sent": "Müşteri tarafından gönderilmedi",
+      "session_derived": "CPA tarafından konuşmadan türetildi",
       "pricing": "Fiyatlandırma",
       "component": "Bileşen",
       "rate_per_million": "Oran / 1M",

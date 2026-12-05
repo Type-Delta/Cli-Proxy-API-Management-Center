@@ -462,6 +462,13 @@
   padding: 7px 0 6px;
 }
 
+.factNote {
+  display: block;
+  color: var(--text-tertiary);
+  font-family: $font-family;
+  font-size: 11px;
+}
+
 .factWide {
   grid-column: 1 / -1;
 }

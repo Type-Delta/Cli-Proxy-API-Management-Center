@@ -297,6 +297,7 @@
       "tier_multiplier_output": "×{{multiplier}} вывод",
       "disconnect_reason": "Причина отключения",
       "session_not_sent": "Не передан клиентом",
+      "session_derived": "Сформирован CPA по диалогу",
       "pricing": "Расчёт стоимости",
       "component": "Компонент",
       "rate_per_million": "Тариф / 1 млн",

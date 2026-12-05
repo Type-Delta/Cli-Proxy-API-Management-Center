@@ -15,7 +15,7 @@ import {
 } from '../../components/analyticsFormatting';
 import { deriveUnclassifiedTokens } from '../analysis/analysisModel';
 import { shortIdentifier } from './eventColumns';
-import { clientSessionId } from './sessionIdentity';
+import { sessionIdentity } from './sessionIdentity';
 import styles from './EventDetail.module.scss';
 import { CopyButton, Fact, PricingBreakdown, RawPayload, StatusPill } from './EventDetailParts';
 import {
@@ -99,6 +99,7 @@ export function EventDetailSheet({
   // GSR "recovers in" is relative to when the request was routed, not to now.
   const eventTime = event ? Date.parse(event.requested_at) || 0 : 0;
 
+  const session = event ? sessionIdentity(event) : null;
   const notRecorded = t('analytics.event_detail.not_recorded', { defaultValue: 'Not recorded' });
   const formatRate = (value: number) =>
     t('analytics.tokens_per_second', {
@@ -677,16 +678,28 @@ export function EventDetailSheet({
               <Fact
                 label={t('analytics.event_detail.session_id', { defaultValue: 'Session ID' })}
                 value={
-                  clientSessionId(event) ??
-                  (event.session_captured || event.session_id
-                    ? t('analytics.event_detail.session_not_sent', {
-                        defaultValue: 'Not sent by client',
-                      })
-                    : notRecorded)
+                  session ? (
+                    <>
+                      {session.id}
+                      {session.derived ? (
+                        <span className={styles.factNote}>
+                          {t('analytics.event_detail.session_derived', {
+                            defaultValue: 'Derived by CPA from the conversation',
+                          })}
+                        </span>
+                      ) : null}
+                    </>
+                  ) : event.session_captured ? (
+                    t('analytics.event_detail.session_not_sent', {
+                      defaultValue: 'Not sent by client',
+                    })
+                  ) : (
+                    notRecorded
+                  )
                 }
-                mono={Boolean(clientSessionId(event))}
-                muted={!clientSessionId(event)}
-                copyValue={clientSessionId(event)}
+                mono={Boolean(session)}
+                muted={!session}
+                copyValue={session?.id}
               />
               <Fact
                 label={t('analytics.event_detail.received_at', { defaultValue: 'Received at' })}

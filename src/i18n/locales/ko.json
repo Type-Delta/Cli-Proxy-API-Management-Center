@@ -297,6 +297,7 @@
       "tier_multiplier_output": "출력 ×{{multiplier}}",
       "disconnect_reason": "연결 해제 이유",
       "session_not_sent": "클라이언트가 보내지 않음",
+      "session_derived": "CPA가 대화에서 생성함",
       "pricing": "요금",
       "component": "항목",
       "rate_per_million": "요금 / 100만",

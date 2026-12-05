@@ -297,6 +297,7 @@
       "tier_multiplier_output": "×{{multiplier}} output",
       "disconnect_reason": "Disconnect reason",
       "session_not_sent": "Not sent by client",
+      "session_derived": "Derived by CPA from the conversation",
       "pricing": "Pricing",
       "component": "Component",
       "rate_per_million": "Rate / 1M",

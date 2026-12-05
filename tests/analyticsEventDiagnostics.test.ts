@@ -964,12 +964,13 @@ test('event details keep one precise cost total for token, credit and historic p
   }
 });
 
-test('event details do not present an internal digest as a client session ID', () => {
+test('event details show a derived session ID with its provenance', () => {
   const html = renderDetail(
     fullyInstrumented({ session_id: 'derived:ctx:v1:internal-digest', session_source: 'derived' })
   );
-  expect(html).toContain('Not sent by client');
-  expect(html).not.toContain('>derived:ctx:v1:internal-digest<');
+  expect(html).toContain('derived:ctx:v1:internal-digest<span');
+  expect(html).toContain('Derived by CPA from the conversation');
+  expect(html).not.toContain('Not sent by client');
 });
 
 test('client disconnect preserves the observed provider hop', () => {
@@ -991,14 +992,9 @@ test('client disconnect preserves the observed provider hop', () => {
 });
 
 test('absent client sessions distinguish captured and historical events', () => {
-  for (const extra of [
-    { session_id: null, session_captured: true },
-    { session_id: 'derived:ctx:v1:internal', session_source: 'derived' },
-  ]) {
-    const html = renderDetail(fullyInstrumented(extra));
-    expect(html).toContain('Not sent by client');
-    expect(html).not.toMatch(/class="[^"\n]*mono[^"\n]*"[^>]*>Not sent by client/);
-  }
+  const captured = renderDetail(fullyInstrumented({ session_id: null, session_captured: true }));
+  expect(captured).toContain('Not sent by client');
+  expect(captured).not.toMatch(/class="[^"\n]*mono[^"\n]*"[^>]*>Not sent by client/);
   const historic = renderDetail(fullyInstrumented({ session_id: null, session_captured: false }));
   expect(historic).not.toContain('Not sent by client');
 });

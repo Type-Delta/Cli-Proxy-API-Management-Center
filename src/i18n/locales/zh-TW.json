@@ -297,6 +297,7 @@
       "tier_multiplier_output": "輸出 ×{{multiplier}}",
       "disconnect_reason": "中斷原因",
       "session_not_sent": "用戶端未傳送",
+      "session_derived": "由 CPA 根據對話產生",
       "pricing": "計費",
       "component": "項目",
       "rate_per_million": "費率 / 百萬",

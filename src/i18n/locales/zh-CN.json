@@ -297,6 +297,7 @@
       "tier_multiplier_output": "输出 ×{{multiplier}}",
       "disconnect_reason": "断开原因",
       "session_not_sent": "客户端未发送",
+      "session_derived": "由 CPA 根据对话生成",
       "pricing": "计费",
       "component": "项目",
       "rate_per_million": "费率 / 百万",

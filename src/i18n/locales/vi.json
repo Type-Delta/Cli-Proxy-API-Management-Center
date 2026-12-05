@@ -297,6 +297,7 @@
       "tier_multiplier_output": "×{{multiplier}} đầu ra",
       "disconnect_reason": "Lý do ngắt kết nối",
       "session_not_sent": "Ứng dụng khách không gửi",
+      "session_derived": "CPA suy ra từ cuộc hội thoại",
       "pricing": "Tính phí",
       "component": "Thành phần",
       "rate_per_million": "Giá / 1 triệu",

@@ -5,7 +5,7 @@ import { I18nextProvider } from 'react-i18next';
 import i18n from '@/i18n';
 import type { AnalyticsEvent } from '@/types';
 import { errorPayloadFormat } from '@/features/analytics/views/events/eventDiagnostics';
-import { clientSessionId } from '@/features/analytics/views/events/sessionIdentity';
+import { sessionIdentity } from '@/features/analytics/views/events/sessionIdentity';
 import { PricingBreakdown } from '@/features/analytics/views/events/EventDetailParts';
 import { parseAnalyticsUrlState, serializeAnalyticsUrlState } from '@/features/analytics/query';
 import { analyticsQueryTransport, encodeAnalyticsQuery } from '@/services/api/analytics';
@@ -94,18 +94,22 @@ test('session filter round trips and serializes into the backend event query', (
   expect(JSON.parse(atob(encoded)).filters).toEqual({ session_id: ['b2-session'] });
 });
 
-test('client session display omits internal derived identities', () => {
+test('session display marks identities CPA derived', () => {
   for (const session_id of ['derived:ctx:v1:digest', 'ctx:v1:digest', 'lcp:v1:digest']) {
-    expect(clientSessionId({ session_id })).toBeNull();
-    expect(clientSessionId({ session_id, session_source: 'derived' })).toBeNull();
+    expect(sessionIdentity({ session_id })).toEqual({ id: session_id, derived: true });
+    expect(sessionIdentity({ session_id, session_source: 'derived' })).toEqual({
+      id: session_id,
+      derived: true,
+    });
   }
-  expect(clientSessionId({ session_id: 'client-uuid', session_source: 'codex' })).toBe(
-    'client-uuid'
-  );
+  expect(sessionIdentity({ session_id: 'client-uuid', session_source: 'codex' })).toEqual({
+    id: 'client-uuid',
+    derived: false,
+  });
   expect(
-    clientSessionId({ session_id: 'derived:ctx:v1:client-literal', session_source: 'header' })
-  ).toBe('derived:ctx:v1:client-literal');
-  expect(clientSessionId({})).toBeNull();
+    sessionIdentity({ session_id: 'derived:ctx:v1:client-literal', session_source: 'header' })
+  ).toEqual({ id: 'derived:ctx:v1:client-literal', derived: false });
+  expect(sessionIdentity({})).toBeNull();
 });
 
 test('zero-token pricing components show empty costs, not fake zero-dollar charges', () => {
