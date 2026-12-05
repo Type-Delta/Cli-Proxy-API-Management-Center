@@ -214,6 +214,31 @@ describe('Routing Rules tab', () => {
     );
   });
 
+  test('moves an ASA-governed request below the gate and drops session affinity', () => {
+    const trace = {
+      version: 1 as const,
+      mode: 'dry_run' as const,
+      retry_round: 0,
+      selection: 0,
+      strategy: 'round-robin',
+      decided_by: 'affinity' as const,
+      candidates: [{ id: 'a', label: 'a', priority: 0 }],
+      tier: { priority: 0, pool: [0] },
+      affinity: { state: 'kept' as const, bound: 0, absolute: true },
+      pick: 0,
+      pick_predicted: true,
+    };
+    const steps = buildRoutingTraceSteps(trace, () => 'a', translations.t);
+    expect(steps.map((step: { key: string }) => step.key)).toEqual([
+      'rules-none',
+      'strategy',
+      'gate',
+      'absolute',
+    ]);
+    expect(steps.at(-1)).toMatchObject({ tone: 'match', title: 'Absolute session affinity' });
+    expect(steps.at(-1)?.detail).toContain('permanent binding kept');
+  });
+
   test('treats a wire trace without pick_predicted as an unpredicted strategy pick', () => {
     // Exact dry-run wire shape: Go omits pick_predicted when it is false.
     const wireTrace = JSON.parse(

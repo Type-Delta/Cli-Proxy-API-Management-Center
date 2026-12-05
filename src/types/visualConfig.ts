@@ -58,6 +58,7 @@ export type VisualConfigFieldPath =
   | 'redisUsageQueueRetentionSeconds'
   | 'routingRules'
   | 'routingAbsoluteSessionAffinity'
+  | 'routingAbsoluteSessionAffinityTargets'
   | 'requestRetry'
   | 'maxRetryCredentials'
   | 'maxRetryInterval'
@@ -275,6 +276,8 @@ export type VisualConfigValues = {
   routingStrategy: RoutingStrategy;
   routingSessionAffinity: boolean;
   routingAbsoluteSessionAffinity: boolean;
+  /** routing.absolute-session-affinity-targets: `<kind>-<provider>` credential types, e.g. `oauth-antigravity`. */
+  routingAbsoluteSessionAffinityTargets: string[];
   routingSessionAffinityTTL: string;
   /** routing.session-affinity-rebind-on: `any` or `quota`; unknown values pass through. */
   sessionAffinityRebindOn: string;
@@ -415,6 +418,7 @@ export const DEFAULT_VISUAL_VALUES: VisualConfigValues = {
   routingStrategy: 'round-robin',
   routingSessionAffinity: false,
   routingAbsoluteSessionAffinity: true,
+  routingAbsoluteSessionAffinityTargets: ['oauth-antigravity'],
   routingSessionAffinityTTL: '',
   sessionAffinityRebindOn: 'any',
   routingRules: [],

@@ -217,7 +217,8 @@ export type RoutingGateReason =
 
 export type RoutingRuleStatus = 'applied' | 'overridden' | 'fell_through';
 
-export type RoutingAffinityState = 'off' | 'none' | 'new' | 'kept' | 'broken' | 'held';
+/** `refused`: an absolute (ASA) binding exists but its credential cannot serve; no failover. */
+export type RoutingAffinityState = 'off' | 'none' | 'new' | 'kept' | 'broken' | 'held' | 'refused';
 
 export type RoutingDecidedBy =
   'strategy' | 'affinity' | 'pin' | 'plugin' | 'credits' | 'home' | 'none';
@@ -280,6 +281,7 @@ export type RoutingTrace = {
 
 export type RoutingAffinityStep = {
   state: RoutingAffinityState;
+  /** Absolute session affinity (ASA) governed the request in place of session affinity. */
   absolute?: boolean;
   /** Previously bound candidate, or -1. */
   bound: number;

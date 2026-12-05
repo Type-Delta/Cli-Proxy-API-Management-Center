@@ -1378,13 +1378,15 @@
         "plugin": "Plugin",
         "credits": "Paid credits",
         "home": "Home",
-        "none": "None"
+        "none": "None",
+        "absolute": "Absolute session affinity"
       },
       "layers": {
         "rules": "Custom rules",
         "strategy": "Strategy",
         "affinity": "Session affinity",
-        "gate": "Routing gate"
+        "gate": "Routing gate",
+        "absolute": "Absolute session affinity"
       },
       "states": {
         "off": "off",
@@ -1392,7 +1394,8 @@
         "new": "new · bound",
         "kept": "kept",
         "broken": "broken",
-        "held": "held"
+        "held": "held",
+        "refused": "refused"
       },
       "strategies": {
         "round_robin": "Round-robin",
@@ -1408,7 +1411,8 @@
         "strategy_skipped": "The strategy did not run.",
         "affinity_inactive": "Session affinity did not participate.",
         "affinity_state": "Session affinity state: {{state}}.",
-        "gate": "{{blocked}} of {{total}} candidates were blocked by the routing gate."
+        "gate": "{{blocked}} of {{total}} candidates were blocked by the routing gate.",
+        "absolute_state": "Absolute session affinity: {{state}}. A bound session never routes to another credential."
       },
       "cell": {
         "rules": {
@@ -1433,6 +1437,12 @@
           "pass": "{{credential}} — {{layer}}: passed.",
           "blocked": "{{credential}} — {{layer}}: {{reason}}",
           "collapsed": "{{layer}}: {{count}} gate-blocked candidates — {{credentials}}."
+        },
+        "absolute": {
+          "none": "{{credential}} — {{layer}}: no opinion.",
+          "bound": "{{credential}} — permanently bound to this session.",
+          "kept": "{{credential}} — permanent binding kept.",
+          "broken": "{{credential}} — permanently bound but unavailable; failover refused."
         }
       },
       "reason": {
@@ -1462,8 +1472,10 @@
       "explanation_fell_through": "{{rule}} matched ({{condition}}), but none of its targets could serve the request, so it fell through.",
       "explanation_no_rule": "No custom routing rule applied.",
       "explanation_affinity_kept": "An existing session binding decided the credential.",
-      "explanation_absolute_affinity": "Absolute session affinity governed this request. The OAuth Antigravity binding has no TTL and cannot fail over.",
       "explanation_affinity_broken": "The previous session binding was broken and the session rebound to the routed credential.",
+      "explanation_absolute_new": "Absolute session affinity permanently bound this session to {{credential}}; it will never route to another credential.",
+      "explanation_absolute_kept": "Absolute session affinity kept this session on its permanent credential, {{credential}}.",
+      "explanation_absolute_refused": "Absolute session affinity refused failover: the session is permanently bound to {{credential}}, which could not serve this request.",
       "explanation_strategy": "Picked by {{strategy}}.",
       "explanation_gate": "{{count}} candidate(s) were blocked by the routing gate.",
       "explanation_error": "Selection error: {{error}}",
@@ -1490,6 +1502,12 @@
         "weighted_round_robin": "WRR",
         "fill_first": "Fill-first",
         "greedy_soonest_recovery": "GSR"
+      },
+      "absolute_chip": "ASA",
+      "absolute_states": {
+        "new": "permanently bound",
+        "kept": "permanent binding kept",
+        "refused": "failover refused"
       }
     },
     "events.proxy_request_filter": "Request {{id}}",
@@ -3166,10 +3184,15 @@
           "strategy_note": "Custom rules use equal configured weights for their eligible targets.",
           "base_lock": "Base",
           "affinity_title": "Session affinity",
-          "absolute_affinity": "Absolute session affinity (ASA)",
-          "absolute_affinity_hint": "Enabled by default for OAuth Antigravity. The binding has no TTL and never fails over. Target: OAuth Antigravity.",
           "affinity_description": "Keeps a session on the credential it first used. While the bound credential is still routable, this overrides the custom rules above.",
           "affinity_ttl_hint": "How long an idle binding is kept.",
+          "absolute_title": "Absolute session affinity",
+          "absolute_description": "Binds each session on a target credential type to the first credential it uses, permanently. A bound session never routes to another credential: if that credential is blocked by the gate above, the request fails instead. For target credentials this replaces session affinity and custom rules.",
+          "absolute_affinity": "Enable absolute session affinity (ASA)",
+          "absolute_targets": "Target credential types",
+          "absolute_targets_hint": "Sessions routed to these credential types are bound permanently. At least one type stays selected.",
+          "absolute_kind_oauth": "OAuth",
+          "absolute_kind_api_key": "API key",
           "rebind_on": "Rebind on",
           "rebind_on_hint": "Transient errors fail over for one request only.",
           "rebind_any": "Any credential failure",
@@ -3477,7 +3500,6 @@
         "strategy_no_pick": "no routable credential left",
         "affinity_layer": "Session affinity",
         "affinity_off": "off",
-        "affinity_absolute": "ASA: permanent binding, no failover",
         "affinity_none": "no binding",
         "affinity_new": "new session",
         "affinity_kept": "binding kept",
@@ -3485,6 +3507,10 @@
         "affinity_held": "binding held",
         "affinity_bound": "bound to {{credential}}",
         "affinity_age": "{{age}} old",
+        "absolute_layer": "Absolute session affinity",
+        "absolute_new": "new permanent binding",
+        "absolute_kept": "permanent binding kept",
+        "absolute_refused": "bound credential unavailable, failover refused",
         "gate_layer": "Routing gate",
         "gate_layer_blocked": "Routing gate · {{count}} blocked",
         "gate_ok": "All candidates passed.",
@@ -3503,6 +3529,7 @@
         "reason_gone": "credential removed",
         "decided_strategy": "Picked by the routing strategy",
         "decided_affinity": "Kept by session affinity",
+        "decided_absolute": "Kept by absolute session affinity",
         "decided_pin": "Pinned",
         "decided_plugin": "Picked by a plugin",
         "decided_credits": "Paid-credits fallback",

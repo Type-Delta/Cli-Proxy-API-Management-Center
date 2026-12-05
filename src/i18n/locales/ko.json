@@ -1378,13 +1378,15 @@
         "plugin": "플러그인",
         "credits": "유료 크레딧",
         "home": "Home",
-        "none": "없음"
+        "none": "없음",
+        "absolute": "절대 세션 고정"
       },
       "layers": {
         "rules": "사용자 규칙",
         "strategy": "전략",
         "affinity": "세션 선호",
-        "gate": "라우팅 게이트"
+        "gate": "라우팅 게이트",
+        "absolute": "절대 세션 고정"
       },
       "states": {
         "off": "꺼짐",
@@ -1392,7 +1394,8 @@
         "new": "새로움 · 바인딩됨",
         "kept": "유지됨",
         "broken": "끊어짐",
-        "held": "임시 유지"
+        "held": "임시 유지",
+        "refused": "거부됨"
       },
       "strategies": {
         "round_robin": "라운드 로빈",
@@ -1408,7 +1411,8 @@
         "strategy_skipped": "전략이 실행되지 않았습니다.",
         "affinity_inactive": "세션 선호가 참여하지 않았습니다.",
         "affinity_state": "세션 선호 상태: {{state}}.",
-        "gate": "총 {{total}}개 후보 중 {{blocked}}개가 라우팅 게이트에서 차단되었습니다."
+        "gate": "총 {{total}}개 후보 중 {{blocked}}개가 라우팅 게이트에서 차단되었습니다.",
+        "absolute_state": "절대 세션 고정: {{state}}. 바인딩된 세션은 다른 자격 증명으로 라우팅되지 않습니다."
       },
       "cell": {
         "rules": {
@@ -1433,6 +1437,12 @@
           "pass": "{{credential}} — {{layer}}: passed.",
           "blocked": "{{credential}} — {{layer}}: {{reason}}",
           "collapsed": "{{layer}}: 게이트에서 차단된 후보 {{count}}개 — {{credentials}}."
+        },
+        "absolute": {
+          "none": "{{credential}} — {{layer}}: 의견 없음.",
+          "bound": "{{credential}} — 이 세션에 영구적으로 바인딩됨.",
+          "kept": "{{credential}} — 영구 바인딩 유지.",
+          "broken": "{{credential}} — 영구적으로 바인딩되었지만 사용 불가, 장애 조치 거부."
         }
       },
       "reason": {
@@ -1462,8 +1472,10 @@
       "explanation_fell_through": "{{rule}}이(가) 일치했지만({{condition}}) 대상이 요청을 처리할 수 없어 통과하지 못했습니다.",
       "explanation_no_rule": "적용된 사용자 라우팅 규칙이 없습니다.",
       "explanation_affinity_kept": "기존 세션 바인딩이 자격 증명을 결정했습니다.",
-      "explanation_absolute_affinity": "절대 세션 고정이 이 요청을 제어합니다. OAuth Antigravity 바인딩에는 TTL이 없고 장애 조치를 허용하지 않습니다.",
       "explanation_affinity_broken": "이전 세션 바인딩이 끊어졌고 세션은 라우팅된 자격 증명으로 다시 바인딩되었습니다.",
+      "explanation_absolute_new": "절대 세션 고정이 이 세션을 {{credential}}에 영구적으로 바인딩했습니다. 다른 자격 증명으로는 절대 라우팅되지 않습니다.",
+      "explanation_absolute_kept": "절대 세션 고정이 이 세션을 영구 자격 증명 {{credential}}에 유지했습니다.",
+      "explanation_absolute_refused": "절대 세션 고정이 장애 조치를 거부했습니다. 이 세션은 {{credential}}에 영구적으로 바인딩되어 있으며, 해당 자격 증명이 이 요청을 처리할 수 없었습니다.",
       "explanation_strategy": "최종 선택: {{strategy}}.",
       "explanation_gate": "{{count}}개 후보가 라우팅 게이트에서 차단되었습니다.",
       "explanation_error": "선택 오류: {{error}}",
@@ -1490,6 +1502,12 @@
         "weighted_round_robin": "WRR",
         "fill_first": "채우기 우선",
         "greedy_soonest_recovery": "GSR"
+      },
+      "absolute_chip": "ASA",
+      "absolute_states": {
+        "new": "영구 바인딩됨",
+        "kept": "영구 바인딩 유지",
+        "refused": "장애 조치 거부"
       }
     },
     "events.proxy_request_filter": "요청 {{id}}",
@@ -3166,10 +3184,15 @@
           "strategy_note": "사용자 지정 규칙을 적용할 때는 사용 가능한 대상에 동일한 가중치를 사용합니다.",
           "base_lock": "기본",
           "affinity_title": "세션 고정",
-          "absolute_affinity": "절대 세션 고정(ASA)",
-          "absolute_affinity_hint": "OAuth Antigravity에 기본 활성화됩니다. 바인딩에 TTL이 없으며 장애 조치하지 않습니다. 대상: OAuth Antigravity.",
           "affinity_description": "세션이 처음 사용한 자격 증명에 머무르게 합니다. 바인딩된 자격 증명이 아직 라우팅 가능하면 이 계층이 위의 사용자 지정 규칙을 덮어씁니다.",
           "affinity_ttl_hint": "사용하지 않는 바인딩을 유지하는 시간입니다.",
+          "absolute_title": "절대 세션 고정",
+          "absolute_description": "대상 자격 증명 유형의 각 세션을 처음 사용한 자격 증명에 영구적으로 고정합니다. 고정된 세션은 다른 자격 증명으로 라우팅되지 않습니다. 해당 자격 증명이 위의 라우팅 게이트에서 차단되면 요청은 실패합니다. 대상 자격 증명에서는 세션 고정과 사용자 지정 규칙을 대체합니다.",
+          "absolute_affinity": "절대 세션 고정(ASA) 사용",
+          "absolute_targets": "대상 자격 증명 유형",
+          "absolute_targets_hint": "이 자격 증명 유형으로 라우팅된 세션은 영구적으로 고정됩니다. 최소 한 가지 유형은 선택된 상태로 유지됩니다.",
+          "absolute_kind_oauth": "OAuth",
+          "absolute_kind_api_key": "API 키",
           "rebind_on": "재바인딩 시점",
           "rebind_on_hint": "일시적 오류는 한 번의 요청에만 다른 자격 증명으로 넘어갑니다.",
           "rebind_any": "모든 자격 증명 오류",
@@ -3477,7 +3500,6 @@
         "strategy_no_pick": "라우팅 가능한 자격 증명이 남지 않음",
         "affinity_layer": "세션 고정",
         "affinity_off": "꺼짐",
-        "affinity_absolute": "ASA: permanent binding, no failover",
         "affinity_none": "바인딩 없음",
         "affinity_new": "새 세션",
         "affinity_kept": "바인딩 유지",
@@ -3485,6 +3507,10 @@
         "affinity_held": "바인딩 고정",
         "affinity_bound": "{{credential}}에 바인딩",
         "affinity_age": "경과 {{age}}",
+        "absolute_layer": "절대 세션 고정",
+        "absolute_new": "새 영구 바인딩",
+        "absolute_kept": "영구 바인딩 유지",
+        "absolute_refused": "바인딩된 자격 증명 사용 불가, 장애 조치 거부",
         "gate_layer": "라우팅 게이트",
         "gate_layer_blocked": "라우팅 게이트 · {{count}}개 차단",
         "gate_ok": "모든 후보가 통과했습니다.",
@@ -3503,6 +3529,7 @@
         "reason_gone": "자격 증명이 삭제됨",
         "decided_strategy": "라우팅 전략이 선택",
         "decided_affinity": "세션 고정이 유지",
+        "decided_absolute": "절대 세션 고정으로 유지",
         "decided_pin": "고정됨",
         "decided_plugin": "플러그인이 선택",
         "decided_credits": "유료 크레딧 대체",

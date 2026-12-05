@@ -24,6 +24,7 @@ import type {
   PayloadParamValidationErrorCode,
 } from '@/types/visualConfig';
 import { DEFAULT_VISUAL_VALUES, isPayloadReplaceRole } from '@/types/visualConfig';
+import { readConfigBoolean } from '@/features/config/visualConfigBoolean';
 import {
   alignRoutingRules,
   areRoutingRulesEqual,
@@ -2221,6 +2222,16 @@ function getNextDirtyFields(
     );
   }
 
+  if (Object.prototype.hasOwnProperty.call(patch, 'routingAbsoluteSessionAffinityTargets')) {
+    updateDirty(
+      'routingAbsoluteSessionAffinityTargets',
+      areStringArraysEqual(
+        nextValues.routingAbsoluteSessionAffinityTargets,
+        baselineValues.routingAbsoluteSessionAffinityTargets
+      )
+    );
+  }
+
   if (Object.prototype.hasOwnProperty.call(patch, 'apiKeyLabels')) {
     updateDirty(
       'apiKeyLabels',
@@ -2581,7 +2592,13 @@ function parseVisualValuesFromYaml(yamlContent: string): VisualConfigValues {
 
     routingStrategy: parseRoutingStrategy(routing?.strategy),
     routingSessionAffinity: Boolean(routing?.['session-affinity']),
-    routingAbsoluteSessionAffinity: routing?.['absolute-session-affinity'] !== false,
+    routingAbsoluteSessionAffinity: readConfigBoolean(routing?.['absolute-session-affinity'], true),
+    // An unset or empty list means the backend default target.
+    routingAbsoluteSessionAffinityTargets: [
+      ...(parseStringList(routing?.['absolute-session-affinity-targets']).length
+        ? parseStringList(routing?.['absolute-session-affinity-targets'])
+        : DEFAULT_VISUAL_VALUES.routingAbsoluteSessionAffinityTargets),
+    ],
     routingSessionAffinityTTL:
       typeof routing?.['session-affinity-ttl'] === 'string' ? routing['session-affinity-ttl'] : '',
     sessionAffinityRebindOn: parseSessionAffinityRebindOn(routing?.['session-affinity-rebind-on']),
@@ -2776,6 +2793,7 @@ export function useVisualConfig() {
             'routingStrategy',
             'routingSessionAffinity',
             'routingAbsoluteSessionAffinity',
+            'routingAbsoluteSessionAffinityTargets',
             'routingSessionAffinityTTL',
             'sessionAffinityRebindOn',
             'routingRules',
@@ -3270,6 +3288,7 @@ export function useVisualConfig() {
           dirtyFields.has('routingStrategy') ||
           dirtyFields.has('routingSessionAffinity') ||
           dirtyFields.has('routingAbsoluteSessionAffinity') ||
+          dirtyFields.has('routingAbsoluteSessionAffinityTargets') ||
           dirtyFields.has('routingSessionAffinityTTL') ||
           dirtyFields.has('sessionAffinityRebindOn') ||
           dirtyFields.has('routingRules');
@@ -3286,6 +3305,13 @@ export function useVisualConfig() {
               doc,
               ['routing', 'absolute-session-affinity'],
               values.routingAbsoluteSessionAffinity
+            );
+          }
+          if (dirtyFields.has('routingAbsoluteSessionAffinityTargets')) {
+            setStringListInDoc(
+              doc,
+              ['routing', 'absolute-session-affinity-targets'],
+              values.routingAbsoluteSessionAffinityTargets
             );
           }
           if (dirtyFields.has('routingSessionAffinityTTL')) {

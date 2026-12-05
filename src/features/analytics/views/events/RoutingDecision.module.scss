@@ -47,6 +47,15 @@
   white-space: nowrap;
 }
 
+.viaAbsolute {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
 .viaLabel {
   color: var(--text-tertiary);
 }

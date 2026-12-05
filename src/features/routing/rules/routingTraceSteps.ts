@@ -109,21 +109,26 @@ export function buildRoutingTraceSteps(
   const affinity = trace.affinity;
   const bound = affinity && affinity.bound >= 0 ? labelOf(trace.candidates[affinity.bound]) : '';
   const age = formatAge(affinity?.age_ms);
-  steps.push({
-    key: 'affinity',
-    tone: affinity?.state === 'kept' ? 'match' : affinity?.state === 'broken' ? 'veto' : 'skip',
-    title: t('config_management.visual.routing_trace.affinity_layer'),
-    detail: [
-      affinity ? t(`config_management.visual.routing_trace.affinity_${affinity.state}`) : '',
-      affinity?.absolute ? t('config_management.visual.routing_trace.affinity_absolute') : '',
+  const affinityDetail = (prefix: string) =>
+    [
+      affinity ? t(`config_management.visual.routing_trace.${prefix}_${affinity.state}`) : '',
       bound
         ? t('config_management.visual.routing_trace.affinity_bound', { credential: bound })
         : '',
       age ? t('config_management.visual.routing_trace.affinity_age', { age }) : '',
     ]
       .filter(Boolean)
-      .join(' · '),
-  });
+      .join(' · ');
+  // ASA replaces session affinity for the request and sits below the routing gate.
+  const absolute = Boolean(affinity?.absolute);
+  if (!absolute) {
+    steps.push({
+      key: 'affinity',
+      tone: affinity?.state === 'kept' ? 'match' : affinity?.state === 'broken' ? 'veto' : 'skip',
+      title: t('config_management.visual.routing_trace.affinity_layer'),
+      detail: affinityDetail('affinity'),
+    });
+  }
 
   const blocked = trace.candidates
     .map((candidate, index) => ({ candidate, index }))
@@ -153,6 +158,15 @@ export function buildRoutingTraceSteps(
           }),
     detail: blockedText,
   });
+
+  if (absolute) {
+    steps.push({
+      key: 'absolute',
+      tone: affinity?.state === 'kept' ? 'match' : affinity?.state === 'refused' ? 'veto' : 'info',
+      title: t('config_management.visual.routing_trace.absolute_layer'),
+      detail: affinityDetail('absolute'),
+    });
+  }
 
   return steps;
 }

@@ -138,9 +138,14 @@ export function RoutingTraceResult({
               <div>
                 <div className={styles.winnerName}>{pickLabel}</div>
                 <div className={styles.winnerWhy}>
-                  {t(`config_management.visual.routing_trace.decided_${trace.decided_by}`, {
-                    defaultValue: trace.decided_by,
-                  })}
+                  {t(
+                    `config_management.visual.routing_trace.decided_${
+                      trace.decided_by === 'affinity' && trace.affinity?.absolute
+                        ? 'absolute'
+                        : trace.decided_by
+                    }`,
+                    { defaultValue: trace.decided_by }
+                  )}
                   {pickWasPredicted
                     ? ''
                     : ` · ${t(

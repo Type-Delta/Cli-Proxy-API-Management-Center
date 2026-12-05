@@ -1378,13 +1378,15 @@
         "plugin": "外挂",
         "credits": "付費额度",
         "home": "Home",
-        "none": "无"
+        "none": "无",
+        "absolute": "绝对会话亲和"
       },
       "layers": {
         "rules": "自订规則",
         "strategy": "策略",
         "affinity": "工作阶段亲和",
-        "gate": "路由闸门"
+        "gate": "路由闸门",
+        "absolute": "绝对会话亲和"
       },
       "states": {
         "off": "关闭",
@@ -1392,7 +1394,8 @@
         "new": "新建 · 已绑定",
         "kept": "已保留",
         "broken": "已中断",
-        "held": "暫时保持"
+        "held": "暫时保持",
+        "refused": "已拒绝"
       },
       "strategies": {
         "round_robin": "轮询",
@@ -1408,7 +1411,8 @@
         "strategy_skipped": "策略未执行。",
         "affinity_inactive": "工作阶段亲和未参与。",
         "affinity_state": "工作阶段亲和状态：{{state}}。",
-        "gate": "{{total}}个候选中有{{blocked}}个被路由闸门阻止。"
+        "gate": "{{total}}个候选中有{{blocked}}个被路由闸门阻止。",
+        "absolute_state": "绝对会话亲和：{{state}}。已绑定的会话永远不会路由到其他凭证。"
       },
       "cell": {
         "rules": {
@@ -1433,6 +1437,12 @@
           "pass": "{{credential}} — {{layer}}: passed.",
           "blocked": "{{credential}} — {{layer}}: {{reason}}",
           "collapsed": "{{layer}}：{{count}}个被闸门阻止的候选 — {{credentials}}。"
+        },
+        "absolute": {
+          "none": "{{credential}} — {{layer}}：无意见。",
+          "bound": "{{credential}} — 已永久绑定到此会话。",
+          "kept": "{{credential}} — 保持永久绑定。",
+          "broken": "{{credential}} — 已永久绑定但不可用；拒绝故障转移。"
         }
       },
       "reason": {
@@ -1462,8 +1472,10 @@
       "explanation_fell_through": "{{rule}}已相符（{{condition}}），但其目标都无法服务请求，因此已略过。",
       "explanation_no_rule": "没有自订路由规則生效。",
       "explanation_affinity_kept": "现有工作阶段绑定决定了所选凭证。",
-      "explanation_absolute_affinity": "绝对会话亲和控制了此请求。OAuth Antigravity 绑定没有 TTL，不能故障转移。",
       "explanation_affinity_broken": "旧工作阶段绑定已中断，工作阶段已改绑到目前路由的凭证。",
+      "explanation_absolute_new": "绝对会话亲和已将此会话永久绑定到 {{credential}}，它永远不会路由到其他凭证。",
+      "explanation_absolute_kept": "绝对会话亲和将此会话保持在其永久凭证 {{credential}} 上。",
+      "explanation_absolute_refused": "绝对会话亲和拒绝故障转移：此会话永久绑定到 {{credential}}，而该凭证无法处理此请求。",
       "explanation_strategy": "已由 {{strategy}} 选择。",
       "explanation_gate": "{{count}}个候选被路由闸门阻止。",
       "explanation_error": "选择错误：{{error}}",
@@ -1490,6 +1502,12 @@
         "weighted_round_robin": "加权轮询",
         "fill_first": "优先填充",
         "greedy_soonest_recovery": "GSR"
+      },
+      "absolute_chip": "ASA",
+      "absolute_states": {
+        "new": "已永久绑定",
+        "kept": "保持永久绑定",
+        "refused": "拒绝故障转移"
       }
     },
     "events.proxy_request_filter": "请求 {{id}}",
@@ -3166,10 +3184,15 @@
           "strategy_note": "自定义规则对符合条件的目标使用相同的权重。",
           "base_lock": "基础",
           "affinity_title": "会话亲和",
-          "absolute_affinity": "绝对会话亲和（ASA）",
-          "absolute_affinity_hint": "默认对 OAuth Antigravity 启用。绑定没有 TTL，永不故障转移。目标：OAuth Antigravity。",
           "affinity_description": "让会话保持在首次使用的凭据上。绑定凭据仍可路由时，这一层会覆盖上方的自定义规则。",
           "affinity_ttl_hint": "空闲绑定的保留时长。",
+          "absolute_title": "绝对会话亲和",
+          "absolute_description": "将目标凭证类型上的每个会话永久绑定到它首次使用的凭证。已绑定的会话永远不会路由到其他凭证：如果该凭证被上方的路由闸门拦截，请求将直接失败。对目标凭证而言，它取代会话亲和与自定义规则。",
+          "absolute_affinity": "启用绝对会话亲和（ASA）",
+          "absolute_targets": "目标凭证类型",
+          "absolute_targets_hint": "路由到这些凭证类型的会话会被永久绑定。至少保留一种类型。",
+          "absolute_kind_oauth": "OAuth",
+          "absolute_kind_api_key": "API 密钥",
           "rebind_on": "重新绑定时机",
           "rebind_on_hint": "瞬时错误只在本次请求中切换到其他凭据。",
           "rebind_any": "任何凭据故障",
@@ -3477,7 +3500,6 @@
         "strategy_no_pick": "没有可路由的凭据",
         "affinity_layer": "会话亲和",
         "affinity_off": "已关闭",
-        "affinity_absolute": "ASA: permanent binding, no failover",
         "affinity_none": "无绑定",
         "affinity_new": "新会话",
         "affinity_kept": "保留绑定",
@@ -3485,6 +3507,10 @@
         "affinity_held": "保持绑定",
         "affinity_bound": "绑定到 {{credential}}",
         "affinity_age": "已存在 {{age}}",
+        "absolute_layer": "绝对会话亲和",
+        "absolute_new": "新建永久绑定",
+        "absolute_kept": "保持永久绑定",
+        "absolute_refused": "绑定凭证不可用，拒绝故障转移",
         "gate_layer": "路由闸门",
         "gate_layer_blocked": "路由闸门 · 已阻止 {{count}} 个",
         "gate_ok": "所有候选均通过。",
@@ -3503,6 +3529,7 @@
         "reason_gone": "凭据已移除",
         "decided_strategy": "由路由策略选择",
         "decided_affinity": "由会话亲和保留",
+        "decided_absolute": "由绝对会话亲和保持",
         "decided_pin": "已固定",
         "decided_plugin": "由插件选择",
         "decided_credits": "付费额度回退",

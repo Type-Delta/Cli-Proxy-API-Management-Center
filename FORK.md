@@ -2376,3 +2376,13 @@ check reproduces slide-out/slide-in during parent updates and verifies a single 
 the fix. Physical iPhone verification remains external to these checks.
 
 **Last updated:** 2026-11-07
+
+### DL093 — Absolute session affinity controls and trace explanations
+
+The Routing page shows absolute session affinity (ASA) as its own fixed layer below the routing gate, with an on/off toggle and target credential-type chips (`<kind>-<provider>`, from the deployment's credentials plus configured values). It writes `routing.absolute-session-affinity` and `routing.absolute-session-affinity-targets`; the last selected target stays locked because an empty list means the backend default. When a trace has `affinity.absolute`, the event detail and Dry run precedence ladders drop the session affinity row and add an "Absolute session affinity" row with the route-off icon below the gate. The verdict names ASA as the decider when a binding was kept and shows an ASA chip for a new binding. The explanation and binding-provenance card describe new, kept and refused ASA bindings. The Rules tab trace panel moves the ASA step below the gate.
+
+**Implementation evidence:** `src/features/routing/rules/{SectionRouting.tsx,SectionRouting.module.scss,RoutingTracePanel.tsx,routingTraceSteps.ts,logic.ts}`, `src/features/analytics/views/events/{RoutingDecision.tsx,RoutingDecision.module.scss,eventRoutingModel.ts,AffinityProvenance.tsx}`, `src/components/ui/icons.tsx`, `src/hooks/useVisualConfig.ts`, `src/types/{routing.ts,visualConfig.ts}`, `src/i18n/locales/*.json`, `tests/analyticsEventRouting.test.ts`, and `tests/routingSection.test.ts`.
+
+**Recorded validation:** `bun run verify` passes. Desktop and 390 px Routing pages, event details and Dry run were checked in headless Chrome against a local CPA with real Antigravity traffic; saving target chips wrote the YAML list.
+
+**Last updated:** 2026-12-05

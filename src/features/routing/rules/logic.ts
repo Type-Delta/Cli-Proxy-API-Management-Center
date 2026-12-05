@@ -6,6 +6,7 @@ export const ROUTING_RULE_FIELDS = [
   'routingRules',
   'routingSessionAffinity',
   'routingAbsoluteSessionAffinity',
+  'routingAbsoluteSessionAffinityTargets',
   'routingSessionAffinityTTL',
   'sessionAffinityRebindOn',
   'routingSessionAffinitySubagents',

@@ -1378,13 +1378,15 @@
         "plugin": "Eklenti",
         "credits": "Ücretli krediler",
         "home": "Ana sayfa",
-        "none": "Yok"
+        "none": "Yok",
+        "absolute": "Mutlak oturum bağlılığı"
       },
       "layers": {
         "rules": "Özel kurallar",
         "strategy": "Strateji",
         "affinity": "Oturum benzeşimi",
-        "gate": "Yönlendirme kapısı"
+        "gate": "Yönlendirme kapısı",
+        "absolute": "Mutlak oturum bağlılığı"
       },
       "states": {
         "off": "kapalı",
@@ -1392,7 +1394,8 @@
         "new": "yeni · bağlı",
         "kept": "tutuldu",
         "broken": "kırık",
-        "held": "düzenlenen"
+        "held": "düzenlenen",
+        "refused": "reddedildi"
       },
       "strategies": {
         "round_robin": "Round-robin",
@@ -1408,7 +1411,8 @@
         "strategy_skipped": "Strateji yürümedi.",
         "affinity_inactive": "Oturum yakınlığı katılmadı.",
         "affinity_state": "Oturum benzeşim durumu: {{state}}.",
-        "gate": "{{total}} adaylarından {{blocked}} yönlendirme kapısı tarafından engellendi."
+        "gate": "{{total}} adaylarından {{blocked}} yönlendirme kapısı tarafından engellendi.",
+        "absolute_state": "Mutlak oturum bağlılığı: {{state}}. Bağlı bir oturum asla başka bir kimlik bilgisine yönlendirilmez."
       },
       "cell": {
         "rules": {
@@ -1433,6 +1437,12 @@
           "pass": "{{credential}} — {{layer}}: başarılı.",
           "blocked": "{{credential}} — {{layer}}: {{reason}}",
           "collapsed": "{{layer}}: {{count}} kapısı engellenen adaylar — {{credentials}}."
+        },
+        "absolute": {
+          "none": "{{credential}} — {{layer}}: görüş yok.",
+          "bound": "{{credential}} — bu oturuma kalıcı olarak bağlandı.",
+          "kept": "{{credential}} — kalıcı bağlama korundu.",
+          "broken": "{{credential}} — kalıcı olarak bağlı ancak kullanılamıyor; yük devretme reddedildi."
         }
       },
       "reason": {
@@ -1462,8 +1472,10 @@
       "explanation_fell_through": "{{rule}} ({{condition}} ile eşleşti), ancak hedeflerinden hiçbiri isteği yerine getiremediği için başarısız oldu.",
       "explanation_no_rule": "Hiçbir özel yönlendirme kuralı uygulanmadı.",
       "explanation_affinity_kept": "Mevcut bir oturum bağlama, kimlik bilgilerine karar verdi.",
-      "explanation_absolute_affinity": "Mutlak oturum bağlılığı bu isteği yönetiyor. OAuth Antigravity bağlamasının TTL süresi yoktur ve yük devretmeye izin vermez.",
       "explanation_affinity_broken": "Önceki oturum bağlaması bozuldu ve oturum yönlendirilen kimlik bilgisine geri döndü.",
+      "explanation_absolute_new": "Mutlak oturum bağlılığı bu oturumu {{credential}} kimlik bilgisine kalıcı olarak bağladı; asla başka bir kimlik bilgisine yönlendirilmeyecek.",
+      "explanation_absolute_kept": "Mutlak oturum bağlılığı bu oturumu kalıcı kimlik bilgisi {{credential}} üzerinde tuttu.",
+      "explanation_absolute_refused": "Mutlak oturum bağlılığı yük devretmeyi reddetti: oturum kalıcı olarak {{credential}} kimlik bilgisine bağlı ve bu kimlik bilgisi isteği karşılayamadı.",
       "explanation_strategy": "{{strategy}} tarafından seçildi.",
       "explanation_gate": "{{count}} aday(lar)ı yönlendirme kapısı tarafından engellendi.",
       "explanation_error": "Seçim hatası: {{error}}",
@@ -1490,6 +1502,12 @@
         "weighted_round_robin": "WRR",
         "fill_first": "Önce doldur",
         "greedy_soonest_recovery": "GSR"
+      },
+      "absolute_chip": "ASA",
+      "absolute_states": {
+        "new": "kalıcı olarak bağlandı",
+        "kept": "kalıcı bağlama korundu",
+        "refused": "yük devretme reddedildi"
       }
     },
     "events.proxy_request_filter": "İstek {{id}}",
@@ -3166,10 +3184,15 @@
           "strategy_note": "Özel kurallar, uygun hedefleri için eşit ağırlık kullanır.",
           "base_lock": "Baz",
           "affinity_title": "Oturum benzeşimi",
-          "absolute_affinity": "Mutlak oturum bağlılığı (ASA)",
-          "absolute_affinity_hint": "OAuth Antigravity için varsayılan olarak etkindir. Bağlamanın TTL süresi yoktur ve yük devretmez. Hedef: OAuth Antigravity.",
           "affinity_description": "İlk kullandığı kimlik bilgileri üzerinde bir oturum tutar. Bağlı kimlik bilgisi hala yönlendirilebilir olsa da bu, yukarıdaki özel kuralları geçersiz kılar.",
           "affinity_ttl_hint": "Boşta kalan bir bağlamanın ne kadar süreyle tutulacağı.",
+          "absolute_title": "Mutlak oturum bağlılığı",
+          "absolute_description": "Hedef kimlik bilgisi türündeki her oturumu, kullandığı ilk kimlik bilgisine kalıcı olarak bağlar. Bağlı bir oturum asla başka bir kimlik bilgisine yönlendirilmez: o kimlik bilgisi yukarıdaki yönlendirme kapısı tarafından engellenirse istek başarısız olur. Hedef kimlik bilgileri için oturum bağlılığının ve özel kuralların yerini alır.",
+          "absolute_affinity": "Mutlak oturum bağlılığını (ASA) etkinleştir",
+          "absolute_targets": "Hedef kimlik bilgisi türleri",
+          "absolute_targets_hint": "Bu kimlik bilgisi türlerine yönlendirilen oturumlar kalıcı olarak bağlanır. En az bir tür seçili kalır.",
+          "absolute_kind_oauth": "OAuth",
+          "absolute_kind_api_key": "API anahtarı",
           "rebind_on": "Yeniden bağlama tarihi",
           "rebind_on_hint": "Geçici hatalar yalnızca bir istek için devredilir.",
           "rebind_any": "Herhangi bir kimlik bilgisi hatası",
@@ -3477,7 +3500,6 @@
         "strategy_no_pick": "yönlendirilebilir kimlik bilgisi kalmadı",
         "affinity_layer": "Oturum benzeşimi",
         "affinity_off": "kapalı",
-        "affinity_absolute": "ASA: permanent binding, no failover",
         "affinity_none": "bağlayıcı değil",
         "affinity_new": "yeni oturum",
         "affinity_kept": "bağlama tutuldu",
@@ -3485,6 +3507,10 @@
         "affinity_held": "bağlama tutuldu",
         "affinity_bound": "{{credential}}'ye bağlı",
         "affinity_age": "{{age}} eski",
+        "absolute_layer": "Mutlak oturum bağlılığı",
+        "absolute_new": "yeni kalıcı bağlama",
+        "absolute_kept": "kalıcı bağlama korundu",
+        "absolute_refused": "bağlı kimlik bilgisi kullanılamıyor, yük devretme reddedildi",
         "gate_layer": "Yönlendirme kapısı",
         "gate_layer_blocked": "Yönlendirme kapısı · {{count}} engellendi",
         "gate_ok": "Tüm adaylar geçti.",
@@ -3503,6 +3529,7 @@
         "reason_gone": "kimlik bilgisi kaldırıldı",
         "decided_strategy": "Yönlendirme stratejisine göre seçildi",
         "decided_affinity": "Oturum benzeşimine göre tutuldu",
+        "decided_absolute": "Mutlak oturum bağlılığı tarafından korundu",
         "decided_pin": "Sabitlendi",
         "decided_plugin": "Bir eklenti tarafından seçildi",
         "decided_credits": "Ücretli krediler geri dönüşü",

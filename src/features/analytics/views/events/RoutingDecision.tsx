@@ -6,6 +6,7 @@ import {
   IconInfo,
   IconListTree,
   IconRoute,
+  IconRouteOff,
   IconShare2,
   IconShield,
 } from '@/components/ui/icons';
@@ -34,6 +35,7 @@ const layerIcons: Record<RoutingLayerId, typeof IconShield> = {
   strategy: IconRoute,
   affinity: IconShare2,
   gate: IconShield,
+  absolute: IconRouteOff,
 };
 
 const glyphClassName = (glyph: RoutingCell['glyph']) =>
@@ -159,27 +161,34 @@ export function RoutingDecision({ trace: traceInput }: { trace: RoutingTrace | n
           : t('analytics.routing_decision.explanation_no_rule', {
               defaultValue: 'No custom routing rule applied.',
             }),
-    summary.affinityState === 'kept'
-      ? t('analytics.routing_decision.explanation_affinity_kept', {
-          defaultValue: 'An existing session binding decided the credential.',
-        })
-      : summary.affinityState === 'held'
-        ? t('analytics.routing_decision.explanation_affinity_held', {
-            defaultValue:
-              'The existing session binding was preserved while another credential served this attempt.',
-          })
-        : summary.affinityState === 'broken'
-          ? t('analytics.routing_decision.explanation_affinity_broken', {
-              defaultValue:
-                'The previous session binding was broken and the session rebound to the routed credential.',
-            })
-          : '',
-    trace.affinity?.absolute
-      ? t('analytics.routing_decision.explanation_absolute_affinity', {
+    summary.absolute
+      ? t(`analytics.routing_decision.explanation_absolute_${summary.affinityState}`, {
+          credential:
+            trace.affinity && trace.affinity.bound >= 0
+              ? credentialLabel(trace.candidates[trace.affinity.bound])
+              : winnerName,
           defaultValue:
-            'Absolute session affinity governed this request. The OAuth Antigravity binding has no TTL and cannot fail over.',
+            summary.affinityState === 'kept'
+              ? 'Absolute session affinity kept this session on its permanent credential.'
+              : summary.affinityState === 'refused'
+                ? 'Absolute session affinity refused failover: the session is permanently bound to {{credential}}, which could not serve this request.'
+                : 'Absolute session affinity permanently bound this session to {{credential}}; it will never route to another credential.',
         })
-      : '',
+      : summary.affinityState === 'kept'
+        ? t('analytics.routing_decision.explanation_affinity_kept', {
+            defaultValue: 'An existing session binding decided the credential.',
+          })
+        : summary.affinityState === 'held'
+          ? t('analytics.routing_decision.explanation_affinity_held', {
+              defaultValue:
+                'The existing session binding was preserved while another credential served this attempt.',
+            })
+          : summary.affinityState === 'broken'
+            ? t('analytics.routing_decision.explanation_affinity_broken', {
+                defaultValue:
+                  'The previous session binding was broken and the session rebound to the routed credential.',
+              })
+            : '',
     trace.decided_by === 'strategy'
       ? t('analytics.routing_decision.explanation_strategy', {
           strategy: strategyLabel(trace.strategy, t),
@@ -223,7 +232,19 @@ export function RoutingDecision({ trace: traceInput }: { trace: RoutingTrace | n
             ? 'Strategy'
             : id === 'affinity'
               ? 'Session affinity'
-              : 'Routing gate',
+              : id === 'absolute'
+                ? 'Absolute session affinity'
+                : 'Routing gate',
+    });
+
+  const absoluteStateLabel = (state: string) =>
+    t(`analytics.routing_decision.absolute_states.${state}`, {
+      defaultValue:
+        state === 'kept'
+          ? 'permanent binding kept'
+          : state === 'refused'
+            ? 'failover refused'
+            : 'permanently bound',
     });
 
   const ruleTooltip = (rule: RoutingRuleTrace) => {
@@ -270,6 +291,13 @@ export function RoutingDecision({ trace: traceInput }: { trace: RoutingTrace | n
         : t('analytics.routing_decision.outcome.strategy_skipped', {
             defaultValue: 'The strategy did not run.',
           });
+    }
+    if (row.id === 'absolute') {
+      return t('analytics.routing_decision.outcome.absolute_state', {
+        state: row.status.kind === 'affinity' ? absoluteStateLabel(row.status.state) : '',
+        defaultValue:
+          'Absolute session affinity: {{state}}. A bound session never routes to another credential.',
+      });
     }
     if (row.id === 'affinity') {
       return row.status.kind === 'affinity'
@@ -333,6 +361,20 @@ export function RoutingDecision({ trace: traceInput }: { trace: RoutingTrace | n
       glyph === 'lost' &&
       trace.decided_by === 'affinity' &&
       (summary?.affinityState === 'kept' || summary?.affinityState === 'held');
+    if (row.id === 'absolute') {
+      return t(`analytics.routing_decision.cell.absolute.${glyph}`, {
+        credential: name,
+        layer,
+        defaultValue:
+          glyph === 'bound'
+            ? `${name} — permanently bound to this session.`
+            : glyph === 'kept'
+              ? `${name} — permanent binding kept.`
+              : glyph === 'broken'
+                ? `${name} — permanently bound but unavailable; failover refused.`
+                : `${name} — ${layer}: no opinion.`,
+      });
+    }
     const key = `analytics.routing_decision.cell.${row.id}.${
       heldBinding ? 'held' : lostToAffinity ? 'lost_by_affinity' : glyph
     }`;
@@ -387,6 +429,9 @@ export function RoutingDecision({ trace: traceInput }: { trace: RoutingTrace | n
       if (row.status.kind !== 'strategy') return '';
       return strategyLabel(row.status.strategy, t);
     }
+    if (row.id === 'absolute') {
+      return row.status.kind === 'affinity' ? absoluteStateLabel(row.status.state) : '';
+    }
     if (row.id === 'affinity') {
       if (row.status.kind !== 'affinity') return '';
       const state = t(`analytics.routing_decision.states.${row.status.state}`, {
@@ -407,20 +452,24 @@ export function RoutingDecision({ trace: traceInput }: { trace: RoutingTrace | n
   const decider =
     trace.decided_by === 'strategy'
       ? strategyLabel(trace.strategy, t)
-      : t(`analytics.routing_decision.decidors.${trace.decided_by}`, {
-          defaultValue:
-            trace.decided_by === 'affinity'
-              ? 'Session binding'
-              : trace.decided_by === 'pin'
-                ? 'Pinned'
-                : trace.decided_by === 'plugin'
-                  ? 'Plugin'
-                  : trace.decided_by === 'credits'
-                    ? 'Paid credits'
-                    : trace.decided_by === 'home'
-                      ? 'Home'
-                      : 'None',
-        });
+      : trace.decided_by === 'affinity' && summary.absolute
+        ? t('analytics.routing_decision.decidors.absolute', {
+            defaultValue: 'Absolute session affinity',
+          })
+        : t(`analytics.routing_decision.decidors.${trace.decided_by}`, {
+            defaultValue:
+              trace.decided_by === 'affinity'
+                ? 'Session binding'
+                : trace.decided_by === 'pin'
+                  ? 'Pinned'
+                  : trace.decided_by === 'plugin'
+                    ? 'Plugin'
+                    : trace.decided_by === 'credits'
+                      ? 'Paid credits'
+                      : trace.decided_by === 'home'
+                        ? 'Home'
+                        : 'None',
+          });
 
   const cellProps = (
     row: RoutingMatrixRow,
@@ -509,6 +558,12 @@ export function RoutingDecision({ trace: traceInput }: { trace: RoutingTrace | n
         {appliedRule?.condition ? (
           <span className={styles.viaItem}>
             {`R${appliedRule.index + 1}${appliedRule.name ? ` · ${appliedRule.name}` : ''}`}
+          </span>
+        ) : null}
+        {summary.absolute && trace.decided_by !== 'affinity' ? (
+          <span className={`${styles.viaItem} ${styles.viaAbsolute}`}>
+            <IconRouteOff size={13} />
+            {t('analytics.routing_decision.absolute_chip', { defaultValue: 'ASA' })}
           </span>
         ) : null}
         {summary.affinityState === 'broken' ? (
@@ -611,9 +666,8 @@ export function RoutingDecision({ trace: traceInput }: { trace: RoutingTrace | n
                     className={[
                       styles.status,
                       row.deciding ? styles.statusDeciding : '',
-                      row.id === 'affinity' &&
                       row.status.kind === 'affinity' &&
-                      row.status.state === 'broken'
+                      (row.status.state === 'broken' || row.status.state === 'refused')
                         ? styles.statusWarning
                         : '',
                       row.id === 'rules' &&

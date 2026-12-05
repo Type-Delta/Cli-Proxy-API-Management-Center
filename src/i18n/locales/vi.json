@@ -1378,13 +1378,15 @@
         "plugin": "Plugin",
         "credits": "Tín dụng trả phí",
         "home": "Home",
-        "none": "Không"
+        "none": "Không",
+        "absolute": "Gắn phiên tuyệt đối"
       },
       "layers": {
         "rules": "Quy tắc tùy chỉnh",
         "strategy": "Chiến lược",
         "affinity": "Ưu tiên phiên",
-        "gate": "Cổng định tuyến"
+        "gate": "Cổng định tuyến",
+        "absolute": "Gắn phiên tuyệt đối"
       },
       "states": {
         "off": "tắt",
@@ -1392,7 +1394,8 @@
         "new": "mới · đã gắn",
         "kept": "được giữ",
         "broken": "đứt",
-        "held": "giữ tạm thời"
+        "held": "giữ tạm thời",
+        "refused": "đã từ chối"
       },
       "strategies": {
         "round_robin": "Vòng lặp",
@@ -1408,7 +1411,8 @@
         "strategy_skipped": "Chiến lược không chạy.",
         "affinity_inactive": "Ưu tiên phiên không tham gia.",
         "affinity_state": "Trạng thái ưu tiên phiên: {{state}}.",
-        "gate": "{{blocked}}/{{total}} ứng viên bị cổng định tuyến chặn."
+        "gate": "{{blocked}}/{{total}} ứng viên bị cổng định tuyến chặn.",
+        "absolute_state": "Gắn phiên tuyệt đối: {{state}}. Phiên đã gắn không bao giờ được định tuyến sang thông tin xác thực khác."
       },
       "cell": {
         "rules": {
@@ -1433,6 +1437,12 @@
           "pass": "{{credential}} — {{layer}}: passed.",
           "blocked": "{{credential}} — {{layer}}: {{reason}}",
           "collapsed": "{{layer}}: {{count}} ứng viên bị cổng chặn — {{credentials}}."
+        },
+        "absolute": {
+          "none": "{{credential}} — {{layer}}: không có ý kiến.",
+          "bound": "{{credential}} — đã gắn vĩnh viễn với phiên này.",
+          "kept": "{{credential}} — giữ liên kết vĩnh viễn.",
+          "broken": "{{credential}} — đã gắn vĩnh viễn nhưng không khả dụng; từ chối chuyển dự phòng."
         }
       },
       "reason": {
@@ -1462,8 +1472,10 @@
       "explanation_fell_through": "{{rule}} đã khớp ({{condition}}) nhưng mọi mục tiêu đều không phục vụ được yêu cầu, nên bị bỏ qua.",
       "explanation_no_rule": "Không có quy tắc định tuyến tùy chỉnh nào được áp dụng.",
       "explanation_affinity_kept": "Liên kết phiên hiện có đã chọn credential.",
-      "explanation_absolute_affinity": "Gắn phiên tuyệt đối điều khiển yêu cầu này. Liên kết OAuth Antigravity không có TTL và không thể chuyển dự phòng.",
       "explanation_affinity_broken": "Liên kết phiên cũ đã đứt và phiên được gắn lại với credential đã định tuyến.",
+      "explanation_absolute_new": "Gắn phiên tuyệt đối đã gắn vĩnh viễn phiên này với {{credential}}; phiên sẽ không bao giờ được định tuyến sang thông tin xác thực khác.",
+      "explanation_absolute_kept": "Gắn phiên tuyệt đối đã giữ phiên này trên thông tin xác thực vĩnh viễn {{credential}}.",
+      "explanation_absolute_refused": "Gắn phiên tuyệt đối đã từ chối chuyển dự phòng: phiên được gắn vĩnh viễn với {{credential}}, và thông tin xác thực này không thể phục vụ yêu cầu.",
       "explanation_strategy": "Đã chọn: {{strategy}}.",
       "explanation_gate": "{{count}} ứng viên bị cổng định tuyến chặn.",
       "explanation_error": "Lỗi chọn: {{error}}",
@@ -1490,6 +1502,12 @@
         "weighted_round_robin": "WRR",
         "fill_first": "Fill-first",
         "greedy_soonest_recovery": "GSR"
+      },
+      "absolute_chip": "ASA",
+      "absolute_states": {
+        "new": "đã gắn vĩnh viễn",
+        "kept": "giữ liên kết vĩnh viễn",
+        "refused": "từ chối chuyển dự phòng"
       }
     },
     "events.proxy_request_filter": "Yêu cầu {{id}}",
@@ -2928,10 +2946,15 @@
           "strategy_note": "Quy tắc tùy chỉnh dùng trọng số bằng nhau cho các đích đủ điều kiện.",
           "base_lock": "nền",
           "affinity_title": "Gắn kết phiên",
-          "absolute_affinity": "Gắn phiên tuyệt đối (ASA)",
-          "absolute_affinity_hint": "Bật mặc định cho OAuth Antigravity. Liên kết không có TTL và không chuyển dự phòng. Mục tiêu: OAuth Antigravity.",
           "affinity_description": "Giữ phiên trên thông tin xác thực đã dùng đầu tiên. Khi thông tin đã gắn vẫn định tuyến được, tầng này ghi đè các quy tắc tùy chỉnh ở trên.",
           "affinity_ttl_hint": "Thời gian giữ một gắn kết không dùng.",
+          "absolute_title": "Gắn phiên tuyệt đối",
+          "absolute_description": "Gắn vĩnh viễn mỗi phiên trên loại thông tin xác thực mục tiêu với thông tin xác thực đầu tiên mà phiên sử dụng. Phiên đã gắn không bao giờ được định tuyến sang thông tin xác thực khác: nếu thông tin xác thực đó bị cổng định tuyến phía trên chặn, yêu cầu sẽ thất bại. Với thông tin xác thực mục tiêu, tính năng này thay thế gắn phiên và quy tắc tùy chỉnh.",
+          "absolute_affinity": "Bật gắn phiên tuyệt đối (ASA)",
+          "absolute_targets": "Loại thông tin xác thực mục tiêu",
+          "absolute_targets_hint": "Các phiên được định tuyến tới những loại thông tin xác thực này sẽ được gắn vĩnh viễn. Luôn giữ ít nhất một loại được chọn.",
+          "absolute_kind_oauth": "OAuth",
+          "absolute_kind_api_key": "Khóa API",
           "rebind_on": "Gắn lại khi",
           "rebind_on_hint": "Lỗi tạm thời chỉ chuyển sang thông tin khác trong một yêu cầu.",
           "rebind_any": "Mọi lỗi thông tin xác thực",
@@ -3239,7 +3262,6 @@
         "strategy_no_pick": "không còn thông tin xác thực định tuyến được",
         "affinity_layer": "Gắn kết phiên",
         "affinity_off": "đã tắt",
-        "affinity_absolute": "ASA: permanent binding, no failover",
         "affinity_none": "chưa gắn",
         "affinity_new": "phiên mới",
         "affinity_kept": "giữ gắn kết",
@@ -3247,6 +3269,10 @@
         "affinity_held": "giữ nguyên gắn kết",
         "affinity_bound": "gắn với {{credential}}",
         "affinity_age": "đã {{age}}",
+        "absolute_layer": "Gắn phiên tuyệt đối",
+        "absolute_new": "liên kết vĩnh viễn mới",
+        "absolute_kept": "giữ liên kết vĩnh viễn",
+        "absolute_refused": "thông tin xác thực đã gắn không khả dụng, từ chối chuyển dự phòng",
         "gate_layer": "Cổng định tuyến",
         "gate_layer_blocked": "Cổng định tuyến · chặn {{count}}",
         "gate_ok": "Mọi ứng viên đều vượt qua.",
@@ -3265,6 +3291,7 @@
         "reason_gone": "thông tin xác thực đã bị xóa",
         "decided_strategy": "Do chiến lược định tuyến chọn",
         "decided_affinity": "Do gắn kết phiên giữ lại",
+        "decided_absolute": "Được giữ bởi gắn phiên tuyệt đối",
         "decided_pin": "Đã ghim",
         "decided_plugin": "Do plugin chọn",
         "decided_credits": "Dự phòng tín dụng trả phí",

@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
-import { IconExternalLink, IconShare2 } from '@/components/ui/icons';
+import { IconExternalLink, IconRouteOff, IconShare2 } from '@/components/ui/icons';
 import type { RoutingTrace } from '@/types/routing';
 import { readAnalyticsFilterSearch } from '../../analyticsFilterStorage';
 import { formatAccumulatedDuration, formatDateTime } from '../../components/analyticsFormatting';
@@ -41,9 +41,11 @@ export function AffinityProvenance({
     .filter(Boolean)
     .join(' · ');
 
+  // ASA bindings are permanent; they share the provenance card with session affinity.
+  const BindingIcon = affinity.absolute ? IconRouteOff : IconShare2;
   return (
     <div className={styles.root}>
-      <IconShare2 size={14} aria-hidden="true" className={styles.icon} />
+      <BindingIcon size={14} aria-hidden="true" className={styles.icon} />
       <div className={styles.body}>
         <span className={styles.title}>{t('routing.affinity.bound_to', { credential })}</span>
         {when ? <span className={styles.when}>{when}</span> : null}

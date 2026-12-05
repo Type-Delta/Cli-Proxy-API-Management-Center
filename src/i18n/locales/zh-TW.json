@@ -1378,13 +1378,15 @@
         "plugin": "外掛",
         "credits": "付費額度",
         "home": "Home",
-        "none": "無"
+        "none": "無",
+        "absolute": "絕對工作階段親和"
       },
       "layers": {
         "rules": "自訂規則",
         "strategy": "策略",
         "affinity": "工作階段親和",
-        "gate": "路由閘門"
+        "gate": "路由閘門",
+        "absolute": "絕對工作階段親和"
       },
       "states": {
         "off": "關閉",
@@ -1392,7 +1394,8 @@
         "new": "新建 · 已綁定",
         "kept": "已保留",
         "broken": "已中斷",
-        "held": "暫時保持"
+        "held": "暫時保持",
+        "refused": "已拒絕"
       },
       "strategies": {
         "round_robin": "輪詢",
@@ -1408,7 +1411,8 @@
         "strategy_skipped": "策略未執行。",
         "affinity_inactive": "工作階段親和未參與。",
         "affinity_state": "工作階段親和狀態：{{state}}。",
-        "gate": "{{total}}個候選中有{{blocked}}個被路由閘門阻止。"
+        "gate": "{{total}}個候選中有{{blocked}}個被路由閘門阻止。",
+        "absolute_state": "絕對工作階段親和：{{state}}。已綁定的工作階段永遠不會路由到其他憑證。"
       },
       "cell": {
         "rules": {
@@ -1433,6 +1437,12 @@
           "pass": "{{credential}} — {{layer}}: passed.",
           "blocked": "{{credential}} — {{layer}}: {{reason}}",
           "collapsed": "{{layer}}：{{count}}個被閘門阻止的候選 — {{credentials}}。"
+        },
+        "absolute": {
+          "none": "{{credential}} — {{layer}}：無意見。",
+          "bound": "{{credential}} — 已永久綁定到此工作階段。",
+          "kept": "{{credential}} — 保持永久綁定。",
+          "broken": "{{credential}} — 已永久綁定但不可用；拒絕故障轉移。"
         }
       },
       "reason": {
@@ -1462,8 +1472,10 @@
       "explanation_fell_through": "{{rule}}已相符（{{condition}}），但其目標都無法服務請求，因此已略過。",
       "explanation_no_rule": "沒有自訂路由規則生效。",
       "explanation_affinity_kept": "現有工作階段綁定決定了所選憑證。",
-      "explanation_absolute_affinity": "絕對工作階段親和控制了此請求。OAuth Antigravity 綁定沒有 TTL，不能故障轉移。",
       "explanation_affinity_broken": "舊工作階段綁定已中斷，工作階段已改綁到目前路由的憑證。",
+      "explanation_absolute_new": "絕對工作階段親和已將此工作階段永久綁定到 {{credential}}，它永遠不會路由到其他憑證。",
+      "explanation_absolute_kept": "絕對工作階段親和將此工作階段保持在其永久憑證 {{credential}} 上。",
+      "explanation_absolute_refused": "絕對工作階段親和拒絕故障轉移：此工作階段永久綁定到 {{credential}}，而該憑證無法處理此請求。",
       "explanation_strategy": "已由 {{strategy}} 選擇。",
       "explanation_gate": "{{count}}個候選被路由閘門阻止。",
       "explanation_error": "選擇錯誤：{{error}}",
@@ -1490,6 +1502,12 @@
         "weighted_round_robin": "加權輪詢",
         "fill_first": "優先填充",
         "greedy_soonest_recovery": "GSR"
+      },
+      "absolute_chip": "ASA",
+      "absolute_states": {
+        "new": "已永久綁定",
+        "kept": "保持永久綁定",
+        "refused": "拒絕故障轉移"
       }
     },
     "events.proxy_request_filter": "請求 {{id}}",
@@ -3166,10 +3184,15 @@
           "strategy_note": "自訂規則對符合條件的目標使用相同的權重。",
           "base_lock": "基礎",
           "affinity_title": "工作階段親和",
-          "absolute_affinity": "絕對工作階段親和（ASA）",
-          "absolute_affinity_hint": "預設對 OAuth Antigravity 啟用。綁定沒有 TTL，永不故障轉移。目標：OAuth Antigravity。",
           "affinity_description": "讓工作階段停留在首次使用的憑證。綁定憑證仍可路由時，這一層會覆蓋上方的自訂規則。",
           "affinity_ttl_hint": "閒置綁定的保留時間。",
+          "absolute_title": "絕對工作階段親和",
+          "absolute_description": "將目標憑證類型上的每個工作階段永久綁定到它首次使用的憑證。已綁定的工作階段永遠不會路由到其他憑證：如果該憑證被上方的路由閘門攔截，請求將直接失敗。對目標憑證而言，它取代工作階段親和與自訂規則。",
+          "absolute_affinity": "啟用絕對工作階段親和（ASA）",
+          "absolute_targets": "目標憑證類型",
+          "absolute_targets_hint": "路由到這些憑證類型的工作階段會被永久綁定。至少保留一種類型。",
+          "absolute_kind_oauth": "OAuth",
+          "absolute_kind_api_key": "API 金鑰",
           "rebind_on": "重新綁定時機",
           "rebind_on_hint": "暫時性錯誤只在本次請求中改用其他憑證。",
           "rebind_any": "任何憑證故障",
@@ -3477,7 +3500,6 @@
         "strategy_no_pick": "沒有可路由的憑證",
         "affinity_layer": "工作階段親和",
         "affinity_off": "已關閉",
-        "affinity_absolute": "ASA: permanent binding, no failover",
         "affinity_none": "無綁定",
         "affinity_new": "新工作階段",
         "affinity_kept": "保留綁定",
@@ -3485,6 +3507,10 @@
         "affinity_held": "維持綁定",
         "affinity_bound": "綁定到 {{credential}}",
         "affinity_age": "已存在 {{age}}",
+        "absolute_layer": "絕對工作階段親和",
+        "absolute_new": "新建永久綁定",
+        "absolute_kept": "保持永久綁定",
+        "absolute_refused": "綁定憑證不可用，拒絕故障轉移",
         "gate_layer": "路由閘門",
         "gate_layer_blocked": "路由閘門 · 已阻擋 {{count}} 個",
         "gate_ok": "所有候選均通過。",
@@ -3503,6 +3529,7 @@
         "reason_gone": "憑證已移除",
         "decided_strategy": "由路由策略選擇",
         "decided_affinity": "由工作階段親和保留",
+        "decided_absolute": "由絕對工作階段親和保持",
         "decided_pin": "已固定",
         "decided_plugin": "由外掛選擇",
         "decided_credits": "付費額度回退",

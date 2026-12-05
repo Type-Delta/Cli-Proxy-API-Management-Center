@@ -50,7 +50,10 @@ const baseTrace: RoutingTrace = {
   pick: 0,
 };
 
-const glyphs = (trace: RoutingTrace, rowId: 'rules' | 'strategy' | 'affinity' | 'gate') => {
+const glyphs = (
+  trace: RoutingTrace,
+  rowId: 'rules' | 'strategy' | 'affinity' | 'gate' | 'absolute'
+) => {
   const matrix = buildRoutingMatrix(trace)!;
   const row = matrix.rows.find((candidate) => candidate.id === rowId)!;
   return matrix.columns.reduce<Record<number, string>>((acc, index) => {
@@ -387,6 +390,45 @@ describe('routing trace wire compatibility', () => {
     const html = renderDetail(makeEvent(trace));
     expect(html).toContain('existing binding kept while another credential served this attempt');
     expect(html).toContain('binding was preserved while another credential served');
+  });
+});
+
+describe('absolute session affinity', () => {
+  const asa = (state: 'new' | 'kept' | 'refused'): RoutingTrace => ({
+    ...baseTrace,
+    rules: undefined,
+    decided_by: state === 'kept' ? 'affinity' : state === 'new' ? 'strategy' : 'none',
+    tier: { priority: 0, pool: [0, 2] },
+    affinity: { state, bound: state === 'new' ? -1 : 0, absolute: true },
+    pick: state === 'refused' ? -1 : 0,
+  });
+
+  test('replaces the session affinity row with an ASA row below the gate', () => {
+    const matrix = buildRoutingMatrix(asa('kept'))!;
+    expect(matrix.rows.map((row) => row.id)).toEqual(['strategy', 'rules', 'gate', 'absolute']);
+    expect(matrix.rows.find((row) => row.id === 'absolute')?.deciding).toBe(true);
+    expect(glyphs(asa('kept'), 'absolute')).toMatchObject({ 0: 'kept', 2: 'none' });
+    expect(glyphs(asa('new'), 'absolute')).toMatchObject({ 0: 'bound' });
+    expect(glyphs(asa('refused'), 'absolute')).toMatchObject({ 0: 'broken' });
+
+    const html = renderDetail(makeEvent(asa('kept')));
+    expect(html).toContain('Absolute session affinity');
+    expect(html).toContain('permanent binding kept');
+    expect(html).not.toContain('Session binding');
+    expect(html).not.toContain('Session affinity<');
+  });
+
+  test('flags a new ASA binding in the verdict and explains it permanently', () => {
+    const html = renderDetail(makeEvent(asa('new')));
+    expect(html).toContain('>ASA<');
+    expect(html).toContain('permanently bound this session to claude-max-01');
+    expect(html).not.toContain('An existing session binding decided the credential');
+  });
+
+  test('explains a refused failover on the bound credential', () => {
+    const html = renderDetail(makeEvent(asa('refused')));
+    expect(html).toContain('refused failover');
+    expect(html).toContain('failover refused');
   });
 });
 

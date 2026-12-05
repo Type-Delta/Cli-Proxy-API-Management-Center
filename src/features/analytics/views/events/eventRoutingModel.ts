@@ -6,7 +6,8 @@ import type {
 } from '@/types';
 import { normalizeRoutingTrace } from '@/services/api/routingTrace';
 
-export type RoutingLayerId = 'rules' | 'strategy' | 'affinity' | 'gate';
+/** `absolute` replaces `affinity` below the gate when ASA governed the request. */
+export type RoutingLayerId = 'rules' | 'strategy' | 'affinity' | 'gate' | 'absolute';
 
 export type RoutingCellGlyph =
   'none' | 'wanted' | 'lost' | 'routed' | 'bound' | 'kept' | 'broken' | 'pass' | 'blocked';
@@ -111,6 +112,7 @@ export function buildRoutingMatrix(
     : -1;
   const winner = validIndex(trace.pick, count) ? trace.pick : -1;
   const affinityState = trace.affinity?.state ?? 'off';
+  const absolute = Boolean(trace.affinity?.absolute);
 
   const cell = (
     index: number | null,
@@ -139,7 +141,7 @@ export function buildRoutingMatrix(
           : 'none'
     );
 
-    if (affinityState === 'broken' && index === bound) {
+    if ((affinityState === 'broken' || affinityState === 'refused') && index === bound) {
       affinityCells[index] = cell(index, 'broken');
     } else if (affinityState === 'new' && index === winner) {
       affinityCells[index] = cell(index, 'bound');
@@ -162,11 +164,25 @@ export function buildRoutingMatrix(
     trace.decided_by === 'strategy'
       ? 'strategy'
       : trace.decided_by === 'affinity'
-        ? 'affinity'
+        ? absolute
+          ? 'absolute'
+          : 'affinity'
         : 'gate';
 
   const collapsedCells = collapsed ? cell(null, 'blocked', { collapsedIndexes }) : null;
   if (collapsedCells) gateCells[-1] = collapsedCells;
+
+  const affinityRow: RoutingMatrixRow = {
+    id: absolute ? 'absolute' : 'affinity',
+    deciding: decidingRow === (absolute ? 'absolute' : 'affinity'),
+    status:
+      affinityState === 'off'
+        ? { kind: 'none', code: 'off' }
+        : affinityState === 'none'
+          ? { kind: 'none', code: 'no_session' }
+          : { kind: 'affinity', state: affinityState },
+    cells: affinityCells,
+  };
 
   const rows: RoutingMatrixRow[] = [
     {
@@ -195,17 +211,8 @@ export function buildRoutingMatrix(
           : { kind: 'none', code: 'not_matched' },
       cells: rulesCells,
     },
-    {
-      id: 'affinity',
-      deciding: decidingRow === 'affinity',
-      status:
-        affinityState === 'off'
-          ? { kind: 'none', code: 'off' }
-          : affinityState === 'none'
-            ? { kind: 'none', code: 'no_session' }
-            : { kind: 'affinity', state: affinityState },
-      cells: affinityCells,
-    },
+    // ASA cannot coexist with session affinity on one request; it sits below the gate.
+    ...(absolute ? [] : [affinityRow]),
     {
       id: 'gate',
       deciding: decidingRow === 'gate',
@@ -216,6 +223,7 @@ export function buildRoutingMatrix(
       },
       cells: gateCells,
     },
+    ...(absolute ? [affinityRow] : []),
   ];
 
   return { columns: visibleColumns, collapsed, winner, rows };
@@ -228,6 +236,7 @@ export type RoutingDecisionSummary = {
   appliedRule: RoutingRuleTrace | null;
   fellThroughRule: RoutingRuleTrace | null;
   affinityState: NonNullable<RoutingTrace['affinity']>['state'];
+  absolute: boolean;
   gateBlockers: Array<{ candidate: RoutingTraceCandidate; index: number }>;
 };
 
@@ -247,6 +256,7 @@ export function summarizeRoutingDecision(
     appliedRule: appliedRule(trace.rules),
     fellThroughRule: fellThroughRule(trace.rules),
     affinityState: trace.affinity?.state ?? 'off',
+    absolute: Boolean(trace.affinity?.absolute),
     gateBlockers: trace.candidates
       .map((candidate, index) => ({ candidate, index }))
       .filter(({ candidate }) => Boolean(candidate.gate)),

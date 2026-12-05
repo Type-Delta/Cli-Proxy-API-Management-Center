@@ -4,12 +4,14 @@ import { IconAlertTriangle, IconListTree, IconLock, IconTag } from '@/components
 import { ROUTING_GATE_ICONS } from '@/components/ui/routingIcons';
 import { apiKeysApi } from '@/services/api/apiKeys';
 import { routingApi } from '@/services/api/routing';
+import { providerLabel } from '@/features/dashboard/utils';
 import type { RoutingCredential } from '@/types/routing';
 import type { VisualConfigValues } from '@/types/visualConfig';
 import type { RoutingRuleDraft } from '@/features/config/routingRules';
 import type { ConfigSectionProps } from '@/features/config/types';
 import { SectionCard } from '@/features/config/components/SectionCard';
 import {
+  BlockSetting,
   FieldAnchor,
   SelectSetting,
   SettingList,
@@ -40,6 +42,10 @@ const GATE_CHIPS = [
 ] as const;
 
 const LEGEND = ['legend_lower_wins', 'legend_locked'] as const;
+
+/** ASA target id for a credential: `<kind>-<provider>`, matching CPA's config values. */
+const absoluteTargetId = (credential: Pick<RoutingCredential, 'kind' | 'provider'>) =>
+  `${credential.kind === 'api-key' ? 'apikey' : 'oauth'}-${credential.provider.toLowerCase()}`;
 
 type CredentialsState = {
   loading: boolean;
@@ -122,6 +128,25 @@ export function SectionRouting({
       .filter(Boolean);
     return [...new Set(labels)];
   }, [identityLabels, values.apiKeyLabels]);
+
+  // Credential types present in this deployment, plus configured ones that have no credential yet.
+  const absoluteTargets = useMemo(() => {
+    const targets = new Map<string, string>();
+    const add = (id: string) => {
+      if (targets.has(id)) return;
+      const [kind, ...rest] = id.split('-');
+      const provider = rest.join('-');
+      const kindLabel = t(
+        kind === 'apikey'
+          ? 'config_management.visual.sections.routing.absolute_kind_api_key'
+          : 'config_management.visual.sections.routing.absolute_kind_oauth'
+      );
+      targets.set(id, `${providerLabel(provider, provider)} · ${kindLabel}`);
+    };
+    values.routingAbsoluteSessionAffinityTargets.forEach(add);
+    credentials.credentials.forEach((credential) => add(absoluteTargetId(credential)));
+    return [...targets].map(([id, label]) => ({ id, label }));
+  }, [credentials.credentials, values.routingAbsoluteSessionAffinityTargets, t]);
 
   const strategyOptions: Array<{ value: Strategy; label: string }> = [
     {
@@ -288,19 +313,6 @@ export function SectionRouting({
                     disabled={disabled}
                     onChange={(routingSessionAffinity) => onChange({ routingSessionAffinity })}
                   />
-                  <ToggleSetting
-                    fieldId="routingAbsoluteSessionAffinity"
-                    label={t('config_management.visual.sections.routing.absolute_affinity')}
-                    keepDescriptionVisible
-                    description={t(
-                      'config_management.visual.sections.routing.absolute_affinity_hint'
-                    )}
-                    checked={values.routingAbsoluteSessionAffinity}
-                    disabled={disabled}
-                    onChange={(routingAbsoluteSessionAffinity) =>
-                      onChange({ routingAbsoluteSessionAffinity })
-                    }
-                  />
                   <TextSetting
                     fieldId="routingSessionAffinityTTL"
                     size="sm"
@@ -375,6 +387,75 @@ export function SectionRouting({
                     disabled={disabled}
                     onChange={(forceModelPrefix) => onChange({ forceModelPrefix })}
                   />
+                </SettingList>
+              </section>
+
+              <section className={styles.baseLayer}>
+                <header className={styles.baseHead}>
+                  <h3 className={styles.baseTitle}>
+                    {t('config_management.visual.sections.routing.absolute_title')}
+                  </h3>
+                  <span className={styles.lockBadge}>
+                    <IconLock size={11} strokeWidth={2.4} />
+                    {t('config_management.visual.sections.routing.base_lock')}
+                  </span>
+                </header>
+                <p className={styles.baseDescription}>
+                  {t('config_management.visual.sections.routing.absolute_description')}
+                </p>
+                <SettingList>
+                  <ToggleSetting
+                    fieldId="routingAbsoluteSessionAffinity"
+                    label={t('config_management.visual.sections.routing.absolute_affinity')}
+                    checked={values.routingAbsoluteSessionAffinity}
+                    disabled={disabled}
+                    onChange={(routingAbsoluteSessionAffinity) =>
+                      onChange({ routingAbsoluteSessionAffinity })
+                    }
+                  />
+                  <BlockSetting
+                    fieldId="routingAbsoluteSessionAffinityTargets"
+                    label={t('config_management.visual.sections.routing.absolute_targets')}
+                    keepDescriptionVisible
+                    description={t(
+                      'config_management.visual.sections.routing.absolute_targets_hint'
+                    )}
+                  >
+                    <ul className={styles.gateChips}>
+                      {absoluteTargets.map((target) => {
+                        const selected = values.routingAbsoluteSessionAffinityTargets.includes(
+                          target.id
+                        );
+                        return (
+                          <li key={target.id}>
+                            <button
+                              type="button"
+                              className={styles.targetChip}
+                              aria-pressed={selected}
+                              // The last target stays selected: an empty list means the default.
+                              disabled={
+                                disabled ||
+                                !values.routingAbsoluteSessionAffinity ||
+                                (selected &&
+                                  values.routingAbsoluteSessionAffinityTargets.length === 1)
+                              }
+                              onClick={() =>
+                                onChange({
+                                  routingAbsoluteSessionAffinityTargets: selected
+                                    ? values.routingAbsoluteSessionAffinityTargets.filter(
+                                        (id) => id !== target.id
+                                      )
+                                    : [...values.routingAbsoluteSessionAffinityTargets, target.id],
+                                })
+                              }
+                            >
+                              {target.label}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </BlockSetting>
                 </SettingList>
               </section>
             </div>
