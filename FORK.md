@@ -2386,3 +2386,19 @@ The Routing page shows absolute session affinity (ASA) as its own fixed layer be
 **Recorded validation:** `bun run verify` passes. Desktop and 390 px Routing pages, event details and Dry run were checked in headless Chrome against a local CPA with real Antigravity traffic; saving target chips wrote the YAML list.
 
 **Last updated:** 2026-12-05
+
+### DL094 — Credential-aware quota refresh lifecycle
+
+The quota page reloads its credential list and quota data when credential configuration changes,
+including newly assigned auth indexes. It automatically refreshes quota data after three minutes
+while visible and pauses the timer while the page is hidden, checking immediately when visibility
+returns. Credential configuration mutations broadcast the existing auth-file change event so the
+quota page uses the same list-then-load path as manual refreshes.
+
+**Implementation evidence:** `src/features/quota/{QuotaPage.tsx,hooks/useQuotaBatchLoader.ts}`,
+`src/features/providers/useProviderWorkbench.ts`, `src/features/authFiles/authFilesEvents.ts`.
+
+**Recorded validation:** On 2026-12-09, focused quota tests, TypeScript compilation, ESLint, and
+the single-file production build passed.
+
+**Last updated:** 2026-12-09

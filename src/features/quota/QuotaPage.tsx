@@ -22,6 +22,7 @@ import { useHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { useNow } from '@/hooks/useNow';
 import { useRevealGroup } from '@/hooks/motion';
 import { useAuthStore, useQuotaStore, useThemeStore } from '@/stores';
+import { AUTH_FILES_CHANGED_EVENT } from '@/features/authFiles/authFilesEvents';
 import { isReadOnlyScope } from '@/router/sessionAccess';
 import type { AuthFileItem, ResolvedTheme } from '@/types';
 import { getQuotaCacheKey } from '@/utils/quota/identity';
@@ -66,6 +67,7 @@ import styles from './QuotaPage.module.scss';
 
 const TAB_IDS: string[] = ['all', ...QUOTA_TAB_ORDER];
 const SKELETON_CARD_COUNT = 6;
+const QUOTA_AUTO_REFRESH_MS = 3 * 60 * 1000;
 
 /**
  * Existing providers display filenames; Devin's card and timeline share an
@@ -293,7 +295,7 @@ export function QuotaPage() {
 
   /* ---------- Loading and actions ---------- */
 
-  const { batchLoading, loadQuota } = useQuotaBatchLoader();
+  const { batchLoading, lastLoadedAt, loadQuota } = useQuotaBatchLoader();
   const { resettingQuotaName, armingQuotaName, refreshQuota, resetQuota, toggleManualResetArm } =
     useQuotaActions(disableControls);
   // Bumped by every arm toggle, so a listing requested before one cannot undo it.
@@ -363,6 +365,55 @@ export function QuotaPage() {
     pendingRefreshRef.current = sessionGeneration;
     void loadFiles();
   }, [disableControls, loadFiles, sessionGeneration]);
+
+  useEffect(() => {
+    let refreshTimer: number | null = null;
+    const handleAuthFilesChanged = () => {
+      if (disableControls) return;
+      // Cache invalidation and the change event happen in the same call stack. Defer
+      // the list read until React has committed the new cache generation.
+      if (refreshTimer !== null) window.clearTimeout(refreshTimer);
+      refreshTimer = window.setTimeout(() => {
+        refreshTimer = null;
+        const generation = useQuotaStore.getState().cacheGeneration;
+        pendingRefreshRef.current = generation;
+        void loadFiles();
+      }, 0);
+    };
+    window.addEventListener(AUTH_FILES_CHANGED_EVENT, handleAuthFilesChanged);
+    return () => {
+      window.removeEventListener(AUTH_FILES_CHANGED_EVENT, handleAuthFilesChanged);
+      if (refreshTimer !== null) window.clearTimeout(refreshTimer);
+    };
+  }, [disableControls, loadFiles]);
+
+  useEffect(() => {
+    if (disableControls || loading || batchLoading || filesGeneration !== sessionGeneration) return;
+
+    const refreshIfStale = () => {
+      if (document.visibilityState !== 'visible' || loading || batchLoading) return;
+      if (lastLoadedAt === null || Date.now() - lastLoadedAt < QUOTA_AUTO_REFRESH_MS) return;
+      void loadQuota(entries);
+    };
+    const timer = window.setInterval(refreshIfStale, 30_000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') refreshIfStale();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [
+    batchLoading,
+    disableControls,
+    entries,
+    filesGeneration,
+    lastLoadedAt,
+    loadQuota,
+    loading,
+    sessionGeneration,
+  ]);
 
   useEffect(() => {
     const wasLoading = prevLoadingRef.current;

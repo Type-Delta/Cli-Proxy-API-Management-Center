@@ -26,6 +26,7 @@ type BatchFetchResult = {
 export function useQuotaBatchLoader() {
   const { t } = useTranslation();
   const [batchLoading, setBatchLoading] = useState(false);
+  const [lastLoadedAt, setLastLoadedAt] = useState<number | null>(null);
   const loadingRef = useRef(false);
   const requestIdRef = useRef(0);
 
@@ -111,11 +112,12 @@ export function useQuotaBatchLoader() {
         if (requestId === requestIdRef.current) {
           setBatchLoading(false);
           loadingRef.current = false;
+          setLastLoadedAt(Date.now());
         }
       }
     },
     [t]
   );
 
-  return { batchLoading, loadQuota };
+  return { batchLoading, lastLoadedAt, loadQuota };
 }

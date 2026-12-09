@@ -55,6 +55,7 @@ import {
   type SponsorProtocolUrls,
 } from './sponsorDefinitions';
 import { runSponsorMutationWithRecovery } from './sponsorMutationRecovery';
+import { notifyAuthFilesChanged } from '@/features/authFiles/authFilesEvents';
 
 import { memberFields } from './nativeConnectionForm';
 import type { MemberModes } from '@/services/api/nativeProviderGroups';
@@ -790,6 +791,7 @@ export function useProviderWorkbench(): UseProviderWorkbenchResult {
           await persistSponsorConfig(brand, input);
         }
         await refetch();
+        notifyAuthFilesChanged();
       } finally {
         setMutating(false);
       }
@@ -822,6 +824,7 @@ export function useProviderWorkbench(): UseProviderWorkbenchResult {
         assertConnection();
         await refetch();
         assertConnection();
+        notifyAuthFilesChanged();
       } finally {
         setMutating(false);
       }
@@ -888,6 +891,7 @@ export function useProviderWorkbench(): UseProviderWorkbenchResult {
         assertConnection();
         await refetch();
         assertConnection();
+        notifyAuthFilesChanged();
       } finally {
         setMutating(false);
       }
@@ -920,6 +924,7 @@ export function useProviderWorkbench(): UseProviderWorkbenchResult {
           );
         }
         await refetch();
+        notifyAuthFilesChanged();
       } finally {
         setMutating(false);
       }
@@ -936,6 +941,7 @@ export function useProviderWorkbench(): UseProviderWorkbenchResult {
         assertConnection();
         await refetch();
         assertConnection();
+        notifyAuthFilesChanged();
       } finally {
         setMutating(false);
       }
