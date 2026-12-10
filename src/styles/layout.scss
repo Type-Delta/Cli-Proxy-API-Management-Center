@@ -780,6 +780,7 @@
       }
     }
 
+    // 「你在这里」：强调色只在这里出现一次，淡底 + 强调色文字。
     &.active {
       background: color-mix(in srgb, #{$action-bg} 10%, transparent);
       color: var(--text-primary);
@@ -946,10 +947,6 @@
     --shell-gutter: 12px;
     --sidebar-panel-width: min(280px, calc(100vw - 24px));
     --floating-control-size: 36px;
-  }
-
-  .top-gradient-blur {
-    height: 114px;
   }
 
   .nav-tooltip {

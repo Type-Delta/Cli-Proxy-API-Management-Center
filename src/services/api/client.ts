@@ -12,6 +12,7 @@ import {
   REQUEST_TIMEOUT_MS,
   VERSION_HEADER_KEYS,
 } from '@/utils/constants';
+import { isRecord } from '@/utils/helpers';
 import { computeApiUrl } from '@/utils/connection';
 import { parseApiErrorResponse } from './apiError';
 
@@ -36,8 +37,9 @@ class ApiClient {
   private apiBase: string = '';
   private managementKey: string = '';
   private connectionRevision = 0;
-  private requestRevisions = new WeakMap<object, number>();
   private connectionListeners = new Set<(revision: number) => void>();
+
+  private readonly requestRevisions = new WeakMap<AxiosRequestConfig, number>();
 
   constructor(private readonly emitEvents: () => boolean = () => true) {
     this.instance = axios.create({
@@ -53,9 +55,10 @@ class ApiClient {
   /**
    * Applies the server address, management key, and timeout used by later requests.
    */
-  setConfig(config: ApiClientConfig): void {
+  setConfig(config: ApiClientConfig, { newSession = false } = {}): void {
     const apiBase = computeApiUrl(config.apiBase);
-    const changed = apiBase !== this.apiBase || config.managementKey !== this.managementKey;
+    const changed =
+      newSession || apiBase !== this.apiBase || config.managementKey !== this.managementKey;
     if (changed) {
       this.connectionRevision += 1;
     }
@@ -169,7 +172,7 @@ class ApiClient {
     this.instance.interceptors.request.use(
       (config) => {
         this.requestRevisions.set(config, this.connectionRevision);
-        // Base URL
+        // Set baseURL
         config.baseURL = this.apiBase;
 
         // Bearer authentication
@@ -239,8 +242,18 @@ class ApiClient {
       apiError.details = responseData;
       apiError.data = responseData;
 
-      // Dispatch logout for unauthorized responses
-      if (this.canEmitFor(error.config) && error.response?.status === 401) {
+      // A targeted inference check forwards upstream HTTP status. Its verification receipt
+      // is not a management-key rejection; a plain management 401 still ends the session.
+      const inferenceRefusal =
+        error.config?.url === '/credentials/verify' &&
+        isRecord(responseData) &&
+        responseData.status === 'error' &&
+        responseData.verified === false;
+      if (
+        error.response?.status === 401 &&
+        !inferenceRefusal &&
+        this.canEmitFor(error.config ?? error.response.config)
+      ) {
         window.dispatchEvent(new Event('unauthorized'));
       }
 

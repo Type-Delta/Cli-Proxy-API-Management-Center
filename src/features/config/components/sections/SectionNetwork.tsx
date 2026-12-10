@@ -3,13 +3,21 @@ import type { VisualConfigValues } from '@/types/visualConfig';
 import { CONFIG_TAB_ICONS, SECTION_INDEX_LABELS } from '../../constants';
 import type { ConfigSectionProps } from '../../types';
 import { SectionCard } from '../SectionCard';
-import { SelectSetting, SettingList, TextSetting, ToggleSetting } from '../fields/FieldPrimitives';
+import {
+  BlockSetting,
+  SelectSetting,
+  SettingList,
+  TextSetting,
+  ToggleSetting,
+} from '../fields/FieldPrimitives';
 import { ProxyUrlField } from '../fields/sharedFields';
 import { getValidationMessage } from '../blocks/shared';
+import { StringListEditor } from '../blocks/StringListEditor';
 
 const Icon = CONFIG_TAB_ICONS.network;
 
 type DisableImageGeneration = VisualConfigValues['disableImageGeneration'];
+type RebindOn = VisualConfigValues['routingSessionAffinityRebindOn'];
 
 /**
  * 02 Network: proxy, retries, image generation and network behavior switches.
@@ -23,6 +31,28 @@ export function SectionNetwork({
   onChange,
 }: ConfigSectionProps) {
   const { t } = useTranslation();
+  const tlsHandshakeTimeoutError = getValidationMessage(
+    t,
+    validationErrors?.tlsHandshakeTimeoutSeconds
+  );
+  // Empty or <=0 means unlimited (backend semantics): show "disabled" inline, and let validation errors take precedence.
+  const isTlsHandshakeTimeoutOff =
+    !tlsHandshakeTimeoutError && Number(values.tlsHandshakeTimeoutSeconds) <= 0;
+
+  const rebindOnOptions: Array<{ value: RebindOn; label: string }> = [
+    {
+      value: 'any',
+      label: t('config_management.visual.additions.routingSessionAffinityRebindOn.any'),
+    },
+    {
+      value: 'quota',
+      label: t('config_management.visual.additions.routingSessionAffinityRebindOn.quota'),
+    },
+    {
+      value: 'never',
+      label: t('config_management.visual.additions.routingSessionAffinityRebindOn.never'),
+    },
+  ];
 
   const disableImageGenerationOptions: Array<{ value: DisableImageGeneration; label: string }> = [
     {
@@ -88,6 +118,23 @@ export function SectionNetwork({
           error={getValidationMessage(t, validationErrors?.maxRetryInterval)}
         />
         <TextSetting
+          fieldId="tlsHandshakeTimeoutSeconds"
+          size="sm"
+          label={t('config_management.visual.additions.tlsHandshakeTimeoutSeconds.label')}
+          description={t('config_management.visual.additions.tlsHandshakeTimeoutSeconds.hint')}
+          type="number"
+          placeholder="0"
+          value={values.tlsHandshakeTimeoutSeconds}
+          onChange={(tlsHandshakeTimeoutSeconds) => onChange({ tlsHandshakeTimeoutSeconds })}
+          disabled={disabled}
+          error={tlsHandshakeTimeoutError}
+          adornment={
+            isTlsHandshakeTimeoutOff
+              ? t('config_management.visual.sections.streaming.disabled')
+              : undefined
+          }
+        />
+        <TextSetting
           fieldId="authAutoRefreshWorkers"
           size="sm"
           label={t('config_management.visual.sections.network.auth_auto_refresh_workers')}
@@ -118,6 +165,36 @@ export function SectionNetwork({
           onChange={(gptImage2BaseModel) => onChange({ gptImage2BaseModel })}
           disabled={disabled}
         />
+        <SelectSetting
+          fieldId="routingSessionAffinityRebindOn"
+          label={t('config_management.visual.additions.routingSessionAffinityRebindOn.label')}
+          description={t('config_management.visual.additions.routingSessionAffinityRebindOn.hint')}
+          value={values.routingSessionAffinityRebindOn}
+          options={rebindOnOptions}
+          disabled={disabled}
+          onChange={(routingSessionAffinityRebindOn) =>
+            onChange({ routingSessionAffinityRebindOn })
+          }
+        />
+        <BlockSetting
+          fieldId="routingSessionAffinityRebindOnModels"
+          label={t('config_management.visual.additions.routingSessionAffinityRebindOnModels.label')}
+          description={t(
+            'config_management.visual.additions.routingSessionAffinityRebindOnModels.hint'
+          )}
+        >
+          <StringListEditor
+            value={values.routingSessionAffinityRebindOnModels}
+            disabled={disabled}
+            placeholder="claude-opus-4-1"
+            inputAriaLabel={t(
+              'config_management.visual.additions.routingSessionAffinityRebindOnModels.label'
+            )}
+            onChange={(routingSessionAffinityRebindOnModels) =>
+              onChange({ routingSessionAffinityRebindOnModels })
+            }
+          />
+        </BlockSetting>
       </SettingList>
 
       <SettingList>

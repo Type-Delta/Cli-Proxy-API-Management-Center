@@ -2,11 +2,13 @@ import { afterAll, beforeAll, afterEach, expect, spyOn, test } from 'bun:test';
 import i18n from '@/i18n';
 import { ANTIGRAVITY_CONFIG } from '@/features/quota/providers/antigravity/data';
 import { COPILOT_CONFIG } from '@/features/quota/providers/copilot/data';
+import { GOOGLE_ULTRA_CONFIG } from '@/features/quota/providers/googleUltra/data';
 import { fetchPluginQuota } from '@/features/quota/providers/plugin/data';
 import { apiCallApi, authFilesApi, antigravitySubscriptionApi } from '@/services/api';
 import { pluginsApi } from '@/services/api/plugins';
 import { apiClient } from '@/services/api/client';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { useConfigStore } from '@/stores/useConfigStore';
 
 const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
 beforeAll(() => {
@@ -82,4 +84,39 @@ test('read-only native Copilot quota never downloads the credential or its GitHu
   expect(request).not.toHaveBeenCalled();
   download.mockRestore();
   request.mockRestore();
+});
+
+test('read-only Google Ultra quota stops before privileged config and model requests', async () => {
+  useAuthStore.setState({ scope: 'read-only' });
+  const fetchConfig = spyOn(useConfigStore.getState(), 'fetchConfig').mockResolvedValue({
+    googleUltraClientVersion: 'fixture',
+  } as never);
+  const definitions = spyOn(authFilesApi, 'getModelDefinitions').mockResolvedValue([]);
+  const request = spyOn(apiCallApi, 'request');
+  try {
+    await expect(
+      GOOGLE_ULTRA_CONFIG.fetchQuota(
+        { name: 'google-ultra.json', authIndex: 'test-index', type: 'google-ultra' },
+        i18n.t
+      )
+    ).rejects.toThrow(i18n.t('google_ultra_quota.read_only_unavailable'));
+    expect(fetchConfig).not.toHaveBeenCalled();
+    expect(definitions).not.toHaveBeenCalled();
+    expect(request).not.toHaveBeenCalled();
+  } finally {
+    fetchConfig.mockRestore();
+    definitions.mockRestore();
+    request.mockRestore();
+  }
+});
+
+test('every locale defines the Google Ultra read-only limitation', () => {
+  for (const lng of ['en', 'zh-CN', 'zh-TW', 'ru', 'vi', 'ko', 'tr']) {
+    expect(
+      i18n.exists('google_ultra_quota.read_only_unavailable', {
+        lng,
+        fallbackLng: false,
+      })
+    ).toBe(true);
+  }
 });

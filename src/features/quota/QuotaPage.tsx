@@ -151,6 +151,7 @@ export function QuotaPage() {
   const kiroQuota = useQuotaStore((state) => state.kiroQuota);
   const opencodeGoQuota = useQuotaStore((state) => state.opencodeGoQuota);
   const copilotQuota = useQuotaStore((state) => state.copilotQuota);
+  const googleUltraQuota = useQuotaStore((state) => state.googleUltraQuota);
   const metaQuota = useQuotaStore((state) => state.metaQuota);
   const pluginQuota = useQuotaStore((state) => state.pluginQuota);
   const xaiQuota = useQuotaStore((state) => state.xaiQuota);
@@ -167,6 +168,7 @@ export function QuotaPage() {
         kiro: kiroQuota,
         'opencode-go': opencodeGoQuota,
         copilot: copilotQuota,
+        'google-ultra': googleUltraQuota,
         meta: metaQuota,
         plugin: pluginQuota,
         xai: xaiQuota,
@@ -180,6 +182,7 @@ export function QuotaPage() {
       kimiQuota,
       kiroQuota,
       copilotQuota,
+      googleUltraQuota,
       metaQuota,
       opencodeGoQuota,
       pluginQuota,
@@ -571,7 +574,7 @@ export function QuotaPage() {
         attentionCount={attentionCount}
         refreshing={loading || batchLoading}
         disableControls={disableControls}
-        onRefreshAll={handleRefreshAll}
+        onRefreshPage={handleRefreshAll}
       />
 
       <section className={styles.workbench}>

@@ -20,6 +20,13 @@ const mock = (
   spies.push(spy);
   return spy;
 };
+const etag = '"fixture-version"';
+const conditional = { headers: { 'If-Match': etag } };
+const snapshot = (oauth: Record<string, unknown> = {}) => ({ data: { oauth }, headers: { etag } });
+const mockConfigRead = (response: unknown = snapshot()) => {
+  spies.push(spyOn(apiClient, 'captureConnection').mockReturnValue(apiClient));
+  return mock('getRaw', response);
+};
 afterEach(() => spies.splice(0).forEach((spy) => spy.mockRestore()));
 
 describe('v8 management API contracts', () => {
@@ -52,20 +59,28 @@ describe('v8 management API contracts', () => {
     apiClient.setConfig(first);
     const get = mock('get');
     const put = mock('put');
+    const raw = mockConfigRead();
     try {
+      const switchConnection = () => {
+        apiClient.setConfig({
+          apiBase: 'https://second.invalid',
+          managementKey: 'other-fixture',
+        });
+        apiClient.setConfig(first);
+      };
+      get.mockImplementation(async () => {
+        switchConnection();
+        return ['old-fixture'];
+      });
+      raw.mockImplementation(async () => {
+        switchConnection();
+        return snapshot();
+      });
       for (const operation of [
         () => pluginsApi.patchConfig('example', { custom: 'new' }),
         () => authFilesApi.saveOauthExcludedModels('codex', ['blocked']),
         () => authFilesApi.deleteOauthModelAlias('codex'),
       ]) {
-        get.mockImplementation(async () => {
-          apiClient.setConfig({
-            apiBase: 'https://second.invalid',
-            managementKey: 'other-fixture',
-          });
-          apiClient.setConfig(first);
-          return ['old-fixture'];
-        });
         await expect(operation()).rejects.toMatchObject({ name: 'AbortError' });
       }
       expect(put).not.toHaveBeenCalled();
@@ -82,6 +97,7 @@ describe('v8 management API contracts', () => {
       ],
     });
     const put = mock('put');
+    mockConfigRead();
     const aliases = [
       { name: 'source', alias: 'alias', forceMapping: false },
       { name: 'camel', alias: 'camel-alias', forceMapping: true },
@@ -89,46 +105,76 @@ describe('v8 management API contracts', () => {
     expect(await authFilesApi.getOauthModelAlias()).toEqual({ codex: aliases });
     expect(get).toHaveBeenLastCalledWith('/config/oauth/model-alias');
     await authFilesApi.saveOauthModelAlias('codex', aliases);
-    expect(put).toHaveBeenLastCalledWith('/config/oauth/model-alias', {
-      codex: [
-        { name: 'source', alias: 'alias', 'force-mapping': false },
-        { name: 'camel', alias: 'camel-alias', 'force-mapping': true },
-      ],
-    });
+    expect(put).toHaveBeenLastCalledWith(
+      '/config/oauth/model-alias',
+      {
+        codex: [
+          { name: 'source', alias: 'alias', 'force-mapping': false },
+          { name: 'camel', alias: 'camel-alias', 'force-mapping': true },
+        ],
+      },
+      conditional
+    );
     get.mockResolvedValue({ codex: ['blocked'] });
     expect(await authFilesApi.getOauthExcludedModels()).toEqual({ codex: ['blocked'] });
     expect(get).toHaveBeenLastCalledWith('/config/oauth/excluded-models');
     await authFilesApi.saveOauthExcludedModels('codex', ['blocked']);
-    expect(put).toHaveBeenLastCalledWith('/config/oauth/excluded-models', { codex: ['blocked'] });
+    expect(put).toHaveBeenLastCalledWith(
+      '/config/oauth/excluded-models',
+      { codex: ['blocked'] },
+      conditional
+    );
     await authFilesApi.deleteOauthModelAlias('codex');
-    expect(put).toHaveBeenLastCalledWith('/config/oauth/model-alias', {});
+    expect(put).toHaveBeenLastCalledWith('/config/oauth/model-alias', {}, conditional);
     await authFilesApi.deleteOauthExcludedEntry('codex');
-    expect(put).toHaveBeenLastCalledWith('/config/oauth/excluded-models', {});
+    expect(put).toHaveBeenLastCalledWith('/config/oauth/excluded-models', {}, conditional);
   });
 
   test('OAuth writes remove case/whitespace aliases without losing unrelated raw entries', async () => {
     const other = [{ name: 'other', alias: 'other', future: 'preserve' }];
-    const get = mock('get', {
-      ' Codex ': [{ name: 'old', alias: 'old' }],
-      codex: [{ name: 'duplicate', alias: 'duplicate' }],
-      claude: other,
-    });
+    const get = mockConfigRead(
+      snapshot({
+        'model-alias': {
+          ' Codex ': [{ name: 'old', alias: 'old' }],
+          codex: [{ name: 'duplicate', alias: 'duplicate' }],
+          claude: other,
+        },
+      })
+    );
     const put = mock('put');
     await authFilesApi.saveOauthModelAlias('codex', [{ name: 'new', alias: 'new' }]);
-    expect(put).toHaveBeenLastCalledWith('/config/oauth/model-alias', {
-      claude: other,
-      codex: [{ name: 'new', alias: 'new' }],
-    });
+    expect(put).toHaveBeenLastCalledWith(
+      '/config/oauth/model-alias',
+      {
+        claude: other,
+        codex: [{ name: 'new', alias: 'new' }],
+      },
+      conditional
+    );
     await authFilesApi.deleteOauthModelAlias('codex');
-    expect(put).toHaveBeenLastCalledWith('/config/oauth/model-alias', { claude: other });
-    get.mockResolvedValue({ ' Codex ': ['a'], CODEX: ['b'], claude: ['keep'] });
+    expect(put).toHaveBeenLastCalledWith(
+      '/config/oauth/model-alias',
+      { claude: other },
+      conditional
+    );
+    get.mockResolvedValue(
+      snapshot({ 'excluded-models': { ' Codex ': ['a'], CODEX: ['b'], claude: ['keep'] } })
+    );
     await authFilesApi.saveOauthExcludedModels('codex', ['new']);
-    expect(put).toHaveBeenLastCalledWith('/config/oauth/excluded-models', {
-      claude: ['keep'],
-      codex: ['new'],
-    });
+    expect(put).toHaveBeenLastCalledWith(
+      '/config/oauth/excluded-models',
+      {
+        claude: ['keep'],
+        codex: ['new'],
+      },
+      conditional
+    );
     await authFilesApi.deleteOauthExcludedEntry('codex');
-    expect(put).toHaveBeenLastCalledWith('/config/oauth/excluded-models', { claude: ['keep'] });
+    expect(put).toHaveBeenLastCalledWith(
+      '/config/oauth/excluded-models',
+      { claude: ['keep'] },
+      conditional
+    );
   });
 
   test('concurrent OAuth alias renames and deletes preserve every provider update', async () => {
@@ -137,7 +183,9 @@ describe('v8 management API contracts', () => {
       claude: [{ name: 'claude-model', alias: 'shared' }],
       gemini: [{ name: 'untouched', alias: 'keep', future: true }],
     };
-    mock('get').mockImplementation(async () => structuredClone(stored));
+    mockConfigRead().mockImplementation(async () =>
+      snapshot({ 'model-alias': structuredClone(stored) })
+    );
     mock('put').mockImplementation(async (_path, value) => {
       stored = structuredClone(value) as Record<string, unknown>;
       return {};
@@ -162,7 +210,9 @@ describe('v8 management API contracts', () => {
 
   test('concurrent excluded-model writes preserve changes and recover after a failed write', async () => {
     let stored: Record<string, unknown> = { codex: ['old'], claude: ['old'] };
-    mock('get').mockImplementation(async () => structuredClone(stored));
+    mockConfigRead().mockImplementation(async () =>
+      snapshot({ 'excluded-models': structuredClone(stored) })
+    );
     const put = mock('put').mockImplementation(async (_path, value) => {
       stored = structuredClone(value) as Record<string, unknown>;
       return {};
@@ -195,7 +245,7 @@ describe('v8 management API contracts', () => {
     const readStarted = new Promise<void>((resolve) => {
       notifyRead = resolve;
     });
-    const get = mock('get').mockImplementationOnce(async () => {
+    const get = mockConfigRead().mockImplementationOnce(async () => {
       notifyRead();
       return blockedRead;
     });
@@ -208,7 +258,7 @@ describe('v8 management API contracts', () => {
       await readStarted;
       apiClient.setConfig({ apiBase: 'https://second.invalid', managementKey: 'other' });
       apiClient.setConfig(first);
-      releaseRead({});
+      releaseRead(snapshot());
       for (const result of await results) {
         expect(result.status).toBe('rejected');
         if (result.status === 'rejected') expect(result.reason.name).toBe('AbortError');
@@ -218,7 +268,7 @@ describe('v8 management API contracts', () => {
       await authFilesApi.deleteOauthModelAlias('codex');
       expect(put).toHaveBeenCalledTimes(1);
     } finally {
-      releaseRead({});
+      releaseRead(snapshot());
       apiClient.setConfig({ apiBase: '', managementKey: '' });
     }
   });
@@ -241,11 +291,37 @@ describe('v8 management API contracts', () => {
     get.mockRejectedValue({ status: 404, apiCode: 'not_found' });
     await expect(apiKeysApi.list()).rejects.toMatchObject({ status: 404 });
     const put = mock('put');
-    get.mockRejectedValue({ status: 404, apiCode: 'not_found' });
-    await authFilesApi.deleteOauthModelAlias('codex');
-    expect(put).toHaveBeenCalledWith('/config/oauth/model-alias', {});
-    get.mockRejectedValue({ status: 405 });
-    await expect(authFilesApi.deleteOauthModelAlias('codex')).rejects.toEqual({ status: 405 });
+    const raw = mockConfigRead({ data: {}, headers: { etag } });
+    await authFilesApi.saveOauthModelAlias('codex', [{ name: 'a', alias: 'b' }]);
+    expect(raw).toHaveBeenCalledWith('/config');
+    expect(put).toHaveBeenCalledWith(
+      '/config/oauth/model-alias',
+      { codex: [{ name: 'a', alias: 'b' }] },
+      conditional
+    );
+    raw.mockRejectedValue({ status: 404, apiCode: 'not_found' });
+    await expect(authFilesApi.deleteOauthModelAlias('codex')).rejects.toMatchObject({
+      status: 404,
+    });
+    raw.mockResolvedValue({ data: {}, headers: {} });
+    await expect(authFilesApi.deleteOauthModelAlias('codex')).rejects.toThrow('ETag');
+    expect(put).toHaveBeenCalledTimes(1);
+  });
+
+  test('an external edit after the OAuth snapshot is not overwritten or retried', async () => {
+    let stored = { codex: ['old'], claude: ['old'] };
+    mockConfigRead().mockImplementation(async () => {
+      const read = snapshot({ 'excluded-models': structuredClone(stored) });
+      stored.claude = ['external'];
+      return read;
+    });
+    const conflict = { status: 412, apiCode: 'precondition_failed' };
+    const put = mock('put').mockImplementation(async (_path, value, options) => {
+      if (options?.headers?.['If-Match'] === etag) throw conflict;
+      stored = value as typeof stored;
+    });
+    await expect(authFilesApi.saveOauthExcludedModels('codex', ['new'])).rejects.toBe(conflict);
+    expect(stored).toEqual({ codex: ['old'], claude: ['external'] });
     expect(put).toHaveBeenCalledTimes(1);
   });
 
@@ -306,11 +382,23 @@ describe('v8 management API contracts', () => {
     });
   });
 
+  test.each([null, '', '*', 'W/"weak"', 'unquoted-tag', 'a: 1\n'])(
+    'YAML replacement refuses unsafe validator %j',
+    async (etag) => {
+      const put = mock('put');
+      await expect(configFileApi.saveConfigYaml('port: 3', etag)).rejects.toThrow('ETag');
+      expect(put).not.toHaveBeenCalled();
+    }
+  );
+
   test('operational routes and YAML retain business payloads, config booleans are unwrapped', async () => {
     const get = mock('get');
     const put = mock('put');
     const post = mock('post');
-    const raw = mock('getRaw', { data: 'config: yaml' });
+    const raw = mock('getRaw', {
+      data: new TextEncoder().encode('config: yaml').buffer,
+      headers: { etag },
+    });
     const form = mock('postForm');
     await configApi.updateRequestLog(false);
     expect(put).toHaveBeenLastCalledWith('/config/observability/logs/request-log', false);
@@ -334,15 +422,26 @@ describe('v8 management API contracts', () => {
     expect(form.mock.calls.at(-1)?.[0]).toBe('/oauth/import?provider=vertex');
     expect(await configFileApi.fetchConfigYaml()).toBe('config: yaml');
     expect(raw.mock.calls.at(-1)?.[0]).toBe('/config.yaml');
-    await configFileApi.saveConfigYaml('config: yaml', 'config: yaml');
-    expect(put.mock.calls.at(-1)?.slice(0, 2)).toEqual(['/config.yaml', 'config: yaml']);
+    const snapshot = await configFileApi.fetchConfigYamlSnapshot();
+    expect(snapshot).toEqual({ yaml: 'config: yaml', etag, encoding: 'utf-8' });
+    await configFileApi.saveConfigYaml(snapshot.yaml, snapshot.etag);
+    expect(put).toHaveBeenLastCalledWith('/config.yaml', 'config: yaml', {
+      headers: {
+        ...conditional.headers,
+        'Content-Type': 'application/yaml',
+        Accept: 'application/json, text/plain, */*',
+      },
+    });
   });
 
   test('source YAML saves are fenced by the /config.yaml ETag, not the API-key revision', async () => {
     const get = mock('get', { config_revision: 'rev-api-keys' });
     const put = mock('put');
-    mock('getRaw', { data: 'a: 1\n', headers: { etag: '"disk-hash"' } });
-    await configFileApi.saveConfigYaml('a: 2\n', 'a: 1\n');
+    mock('getRaw', {
+      data: new TextEncoder().encode('a: 1\n').buffer,
+      headers: { etag: '"disk-hash"' },
+    });
+    await configFileApi.saveConfigYamlAgainstBaseline('a: 2\n', 'a: 1\n');
     expect(get).not.toHaveBeenCalled();
     expect(put).toHaveBeenLastCalledWith('/config.yaml', 'a: 2\n', {
       headers: {
@@ -352,9 +451,24 @@ describe('v8 management API contracts', () => {
       },
     });
     // A server document that moved past the reviewed baseline is never written.
-    await expect(configFileApi.saveConfigYaml('a: 2\n', 'a: 0\n')).rejects.toMatchObject({
+    await expect(configFileApi.saveConfigYamlAgainstBaseline('a: 2\n', 'a: 0\n')).rejects.toMatchObject({
       apiCode: 'precondition_failed',
     });
     expect(put).toHaveBeenCalledTimes(1);
+  });
+
+  test('baseline-fenced saves stay compatible with older servers that omit an ETag', async () => {
+    const put = mock('put');
+    mock('getRaw', {
+      data: new TextEncoder().encode('a: 1\n').buffer,
+      headers: {},
+    });
+    await configFileApi.saveConfigYamlAgainstBaseline('a: 2\n', 'a: 1\n');
+    expect(put).toHaveBeenLastCalledWith('/config.yaml', 'a: 2\n', {
+      headers: {
+        'Content-Type': 'application/yaml',
+        Accept: 'application/json, text/plain, */*',
+      },
+    });
   });
 });

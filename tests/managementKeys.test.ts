@@ -108,7 +108,7 @@ describe('session scope on login', () => {
   });
 
   test('a scope answered for a replaced connection is discarded', async () => {
-    mockFetchConfig();
+    const fetchConfig = mockFetchConfig();
     spies.push(
       spyOn(managementSessionApi, 'getScope').mockImplementation(async () => {
         apiClient.setConfig({ apiBase: 'https://other.invalid', managementKey: 'other' });
@@ -119,6 +119,7 @@ describe('session scope on login', () => {
     await expect(useAuthStore.getState().login(credentials)).rejects.toThrow();
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
     expect(useAuthStore.getState().scope).toBeNull();
+    expect(fetchConfig).not.toHaveBeenCalled();
   });
 
   for (const outcome of ['resolve', 'reject'] as const) {

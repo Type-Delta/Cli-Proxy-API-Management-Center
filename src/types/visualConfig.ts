@@ -20,6 +20,11 @@ export type CodexLiveICEServerDraft = {
 };
 
 export type VisualConfigFieldPath =
+  | 'maxRequestBodyBytes'
+  | 'tlsHandshakeTimeoutSeconds'
+  | 'modelCatalog'
+  | 'codexModelCatalog'
+  | 'devinModelCatalog'
   | 'serverId'
   | 'oauthErrorRules'
   | 'trustedProxies'
@@ -68,6 +73,7 @@ export type VisualConfigFieldPath =
   | 'streaming.nonstreamKeepaliveInterval';
 
 export type VisualConfigValidationErrorCode =
+  | 'invalid_catalog_source'
   | 'invalid_server_id'
   | 'invalid_oauth_error_rules'
   | 'invalid_trusted_proxies'
@@ -82,6 +88,7 @@ export type VisualConfigValidationErrorCode =
   | 'integer_range_0_65535'
   | 'port_range'
   | 'integer'
+  | 'unsafe_integer_use_source'
   | 'non_negative_integer'
   | 'integer_range_1_3600'
   | 'positive_integer'
@@ -185,8 +192,16 @@ export type VisualConfigValues = {
   discoveryInterfacesInclude: string[];
   discoveryInterfacesExclude: string[];
   discoveryAuthRequired: boolean;
-  discoveryAdvertiseManagement: boolean;
 
+  maxRequestBodyBytes: string;
+  tlsHandshakeTimeoutSeconds: string;
+  sendKeepaliveBeforeFt: boolean;
+  modelCatalog: string;
+  codexModelCatalog: string;
+  googleUltraClientId: string;
+  googleUltraClientSecret: string;
+  googleUltraClientVersion: string;
+  devinModelCatalog: string;
   routingSessionAffinitySubagents: boolean;
   saveCooldownStatus: boolean;
   transientErrorCooldownSeconds: string;
@@ -273,6 +288,8 @@ export type VisualConfigValues = {
   antigravityOauthSafeguard: boolean;
   antigravityOauthSafeguardAllowGeminiSdk: boolean;
   antigravityOauthSafeguardClientIdentities: string[];
+  routingSessionAffinityRebindOn: 'any' | 'quota' | 'never';
+  routingSessionAffinityRebindOnModels: string[];
   routingStrategy: RoutingStrategy;
   routingSessionAffinity: boolean;
   routingAbsoluteSessionAffinity: boolean;
@@ -329,8 +346,16 @@ export const DEFAULT_VISUAL_VALUES: VisualConfigValues = {
   discoveryInterfacesInclude: [],
   discoveryInterfacesExclude: [],
   discoveryAuthRequired: true,
-  discoveryAdvertiseManagement: false,
 
+  maxRequestBodyBytes: '',
+  tlsHandshakeTimeoutSeconds: '',
+  sendKeepaliveBeforeFt: false,
+  modelCatalog: '',
+  codexModelCatalog: '',
+  googleUltraClientId: '',
+  googleUltraClientSecret: '',
+  googleUltraClientVersion: '',
+  devinModelCatalog: '',
   routingSessionAffinitySubagents: true,
   saveCooldownStatus: false,
   transientErrorCooldownSeconds: '',
@@ -415,6 +440,8 @@ export const DEFAULT_VISUAL_VALUES: VisualConfigValues = {
   antigravityOauthSafeguard: false,
   antigravityOauthSafeguardAllowGeminiSdk: true,
   antigravityOauthSafeguardClientIdentities: [],
+  routingSessionAffinityRebindOn: 'any',
+  routingSessionAffinityRebindOnModels: [],
   routingStrategy: 'round-robin',
   routingSessionAffinity: false,
   routingAbsoluteSessionAffinity: true,

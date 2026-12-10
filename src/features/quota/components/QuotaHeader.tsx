@@ -9,21 +9,21 @@ export type QuotaHeaderProps = {
   attentionCount: number;
   refreshing: boolean;
   disableControls: boolean;
-  onRefreshAll: () => void;
+  onRefreshPage: () => void;
 };
 
 /**
- * 额度页头部：标题领衔 + ▍mono 遥测 meta 行 + 墨色药丸「刷新全部」。
- * 与凭证库头部同语汇（无 eyebrow —— ▍游标挂在 meta 行开头）。
+ * Quota page header: title, monospace telemetry row, and the refresh-all action. It uses the
+ * credential library's visual language, with the cursor attached to the metadata row.
  *
- * 入场：三处 `data-reveal` 交给页面壳的 useRevealGroup 统一编排
- * （标题 0ms → meta 70ms → 动作 140ms → tabs 210ms）。
+ * The page shell's useRevealGroup sequences the three `data-reveal` groups:
+ * title at 0ms, metadata at 70ms, actions at 140ms, and tabs at 210ms.
  */
 export function QuotaHeader(props: QuotaHeaderProps) {
-  const { totalCount, loadedCount, attentionCount, refreshing, disableControls, onRefreshAll } =
+  const { totalCount, loadedCount, attentionCount, refreshing, disableControls, onRefreshPage } =
     props;
   const { t } = useTranslation();
-  // 批量结果陆续落地时，「已加载」是页面上唯一滚动的数字
+  // The loaded count is the only number that moves while batch results arrive.
   const displayLoadedCount = useCountUp(loadedCount);
 
   return (
@@ -58,7 +58,7 @@ export function QuotaHeader(props: QuotaHeaderProps) {
         <button
           type="button"
           className={styles.primaryAction}
-          onClick={onRefreshAll}
+          onClick={onRefreshPage}
           disabled={disableControls || refreshing}
         >
           <IconRefreshCw size={14} className={refreshing ? styles.spinning : undefined} />

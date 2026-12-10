@@ -140,6 +140,13 @@
   color: var(--text-secondary);
 }
 
+/* Configuration guidance: title plus one sentence, kept together. */
+.setupCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 /* The proxy used by this login: a status line above the steps, with credentials masked */
 .proxyNote {
   display: flex;

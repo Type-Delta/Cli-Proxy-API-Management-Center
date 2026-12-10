@@ -290,7 +290,7 @@ const headerIcons = {
 
 export function MainLayout() {
   const { t } = useTranslation();
-  const { showNotification } = useNotificationStore();
+  const showNotification = useNotificationStore((state) => state.showNotification);
   const location = useLocation();
 
   const logout = useAuthStore((state) => state.logout);
@@ -787,12 +787,17 @@ export function MainLayout() {
     : allNavGroups;
   const navItems = navGroups.flatMap((group) => flattenNavItems(group.items));
   const navOrder = navItems.map((item) => item.path);
-  const getRouteOrder = (pathname: string) => {
+  const navOrderRef = useRef(navOrder);
+  useLayoutEffect(() => {
+    navOrderRef.current = navOrder;
+  });
+  const getRouteOrder = useCallback((pathname: string) => {
+    const order = navOrderRef.current;
     const trimmedPath =
       pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
     const normalizedPath = trimmedPath === '/dashboard' ? '/' : trimmedPath;
 
-    const authFilesIndex = navOrder.indexOf('/auth-files');
+    const authFilesIndex = order.indexOf('/auth-files');
     if (authFilesIndex !== -1) {
       if (normalizedPath === '/auth-files') return authFilesIndex;
       if (normalizedPath.startsWith('/auth-files/')) {
@@ -804,17 +809,17 @@ export function MainLayout() {
 
     if (normalizedPath === '/analytics' || normalizedPath.startsWith('/analytics/')) {
       const analyticsPagePath = `/analytics/${analyticsPageFromPathname(normalizedPath)}`;
-      const analyticsPageIndex = navOrder.indexOf(analyticsPagePath);
+      const analyticsPageIndex = order.indexOf(analyticsPagePath);
       if (analyticsPageIndex !== -1) return analyticsPageIndex;
     }
 
-    const exactIndex = navOrder.indexOf(normalizedPath);
+    const exactIndex = order.indexOf(normalizedPath);
     if (exactIndex !== -1) return exactIndex;
-    const nestedIndex = navOrder.findIndex(
+    const nestedIndex = order.findIndex(
       (path) => path !== '/' && normalizedPath.startsWith(`${path}/`)
     );
     return nestedIndex === -1 ? null : nestedIndex;
-  };
+  }, []);
 
   const handleRefreshAll = async () => {
     clearCache();

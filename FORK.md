@@ -22,21 +22,33 @@ The rules:
 
 CPAMC reads legacy string keys and structured key objects without coercing objects to strings. Row edits preserve unknown entry and limit fields, use the configuration index plus revision on supported CPA versions, and block structured limit writes on older versions. Raw keys remain available to administrators but start concealed. Reveal and raw-copy actions are per row, revealed state clears when the route or authenticated connection changes, and full SHA-256 key IDs remain internal until the administrator explicitly copies one. The visible identity uses the shortest collision-safe even-length prefix starting at 12 characters. The existing configuration page now shows request and token caps, reset cadence, current consumption, and confirmed counter reset.
 
-The API-key revision applies only to `/api-keys` routes. Whole-document source-mode saves send the `ETag` of a fresh `/config.yaml` read as `If-Match`, and only when that read still matches the reviewed baseline. CPA compares `If-Match` on v8 `/config.yaml` against the config file hash, so sending the API-key revision there returned `412 precondition_failed` on every source save. Failed config saves turn `precondition_failed` (from the server or the baseline check) and `read_only_field` (naming the field as a YAML path) into translated explanations. Any other failure shows CPA's own message, including the YAML parser's line for a syntax error. Upstream's blocked-save reasons (concurrent list change, unsafe YAML structure, comment-losing sensitive-word list, invalid OAuth error rule) use upstream's translated messages through the same path.
+The API-key revision applies only to `/api-keys` routes. An interactive
+source-mode save requires the reviewed strong `ETag`, sends `If-Match`, and uses
+the connection that produced the reviewed snapshot for both confirmation and the
+write. A changed read or `412 precondition_failed` returns to review instead of
+retrying the write. The separate older-server compatibility path,
+`saveConfigYamlAgainstBaseline`, re-reads the document, verifies the reviewed YAML
+baseline, and omits `If-Match` only when that server provides no ETag. Failed
+config saves turn `precondition_failed` and `read_only_field` (naming the field as
+a YAML path) into translated explanations. Any other failure shows CPA's own
+message, including the YAML parser's line for a syntax error. Upstream's
+blocked-save reasons (concurrent list change, unsafe YAML structure,
+comment-losing sensitive-word list, invalid OAuth error rule) use upstream's
+translated messages through the same path.
 
 Visual saves write `access.api-keys` through two paths. A list that already holds structured entries, or an edit that sets a label, uses the fork merge, which keeps labels, limits and unknown entry fields by index. A plain string list uses upstream's writer, which keeps quotes, comments, tags, anchors and aliases. Visual edits parse the line-ending-normalized document and now block the save on a YAML parse error instead of returning the unchanged text.
 
 Compatibility tests cover legacy and structured fixtures, unknown-field preservation, duplicate full IDs, and colliding display prefixes.
 
-**Implementation evidence:** `src/services/api/apiKeys.ts`, `src/features/config/components/blocks/ApiKeysCardEditor.tsx`, `src/features/config/hooks/useConfigDocument.ts`. Tests: `tests/apiKeyContracts.test.ts`, `tests/apiKeyTable.test.ts`, `tests/configSaveLifecycle.test.ts`, `tests/visualConfigV8.test.ts`. `src/types/apiKeys.ts`, `src/services/api/apiKeys.ts`, `src/services/api/capabilities.ts`, `src/services/api/transformers.ts`, `src/hooks/useVisualConfig.ts`, `src/features/config/components/blocks/ApiKeysCardEditor.tsx`.
+**Implementation evidence:** `src/services/api/apiKeys.ts`, `src/features/config/components/blocks/ApiKeysCardEditor.tsx`, `src/features/config/hooks/useConfigDocument.ts`, `src/services/api/configFile.ts`. Tests: `tests/apiKeyContracts.test.ts`, `tests/apiKeyTable.test.ts`, `tests/configSaveLifecycle.test.ts`, `tests/visualConfigV8.test.ts`, `tests/configDocumentConcurrency.test.ts`, `tests/managementV8Api.test.ts`. `src/types/apiKeys.ts`, `src/services/api/apiKeys.ts`, `src/services/api/capabilities.ts`, `src/services/api/transformers.ts`, `src/hooks/useVisualConfig.ts`, `src/features/config/components/blocks/ApiKeysCardEditor.tsx`.
 
-**Recorded validation:** On 2026-11-26, the upstream sync at `3866a168` passes pinned Bun 1.4.3 `bun run verify` (tests, ESLint, TypeScript and the production build). `tests/visualConfigV8.test.ts` covers structured entries keeping labels and limits beside upstream's string-key tests. On 2026-11-18, Revision/index writes, concealed keys, limits and fresh-config ETag saves remain; the editor only changes hint presentation. The pinned Bun 1.4.3 verification passes tests, ESLint, TypeScript and the production build; the post-repair run passes 3,539 tests.
+**Recorded validation:** `tests/configDocumentConcurrency.test.ts` covers reviewed-ETag
+source writes, connection ownership, mismatches, and rejected writes without a
+retry. `tests/managementV8Api.test.ts` covers strong-validator rejection and the
+separate baseline-fenced compatibility path. `tests/visualConfigV8.test.ts` covers
+structured entries keeping labels and limits beside upstream's string-key tests.
 
-- `bunx bun@1.3.14 install --frozen-lockfile`
-- `bunx bun@1.3.14 run verify`
-- Result: 427 tests passed, ESLint passed, TypeScript compilation passed, and the Vite single-file production build passed.
-
-**Last updated:** 2026-11-26
+**Last updated:** 2026-12-11
 
 ### DL003 — Isolated analytics workspace
 
@@ -1589,11 +1601,11 @@ An isolated Chrome check against a Docker-hosted CPA fixture shows the custom ru
 
 ### DL074 — Scoped management keys and read-only sessions
 
-Login reads `GET /session` before anything else and keeps its `scope` (`full-access` or `read-only`) in the auth store for that session only: it is never persisted, is cleared at the start of every login and on logout, and a scope answered for a connection that changed mid-login is discarded and fails that login. A backend without the route (404) keeps its single full-access key, so older CPAs and the legacy-backend diagnosis behave as before; an unrecognized scope value is treated as read-only. Full-access sessions then fetch the full config as before. Read-only sessions never request it, nor plugin resources, the auth-file count, or other privileged preloads; the header shows a persistent "Read-only" marker. Their routes and sidebar come from one allowlist (`src/router/sessionAccess.ts`): Dashboard (`/`, the read-only home, and `/dashboard`), Logs Viewer, Management Center Info, Quota, Routing → Dry run, and the Analytics usage pages and model leaderboard; every other route redirects to the Dashboard and the Analytics Management group is hidden.
+Login reads `GET /session` before anything else and keeps its `scope` (`full-access` or `read-only`) in the auth store for that session only: it is never persisted, is cleared at the start of every login and on logout, and a scope answered for a connection that changed mid-login is discarded and fails that login. It checks that the login still owns the connection immediately after the scope read and before fetching config. A backend without the route (404) keeps its single full-access key, so older CPAs and the legacy-backend diagnosis behave as before; an unrecognized scope value is treated as read-only. Full-access sessions then fetch the full config as before. Read-only sessions never request it, nor plugin resources, the auth-file count, or other privileged preloads; the header shows a persistent "Read-only" marker. Their routes and sidebar come from one allowlist (`src/router/sessionAccess.ts`): Dashboard (`/`, the read-only home, and `/dashboard`), Logs Viewer, Management Center Info, Quota, Routing → Dry run, and the Analytics usage pages and model leaderboard; every other route redirects to the Dashboard and the Analytics Management group is hidden.
 
 Instead of the full config, read-only sessions read the secret-free `GET /overview` summary (runtime flags, retry count, routing strategy, proxy URL, client and provider key counts). The API layer normalizes only those fields, and `useOverviewStore` holds the summary per connection with a TTL cache, in-flight deduplication, and a connection-revision guard; it is never merged into the full `Config`. `src/stores/sessionRuntime.ts` gives Dashboard, Logs, and System one runtime view: the full config for full-access sessions, the overview for read-only sessions, so read-only Logs follow the real file-logging and request-log flags. The read-only Dashboard takes key counts from the overview, shows the model count as unavailable (it never reads client API keys or calls `/v1/models`), hides the WebSocket-auth and model-prefix toggles the overview omits, and shows only links to permitted pages. Its traffic treats `api-key-usage` identities as opaque, and because read-only credential listings omit API-key accounts, API-key credentials are counted from `api-key-usage` alone. Logs keep viewing, filtering, downloads, and auto-refresh, but hide and refuse the server-side clear. Management Center Info keeps version checks and local login-storage actions; it skips the model list and cannot open the request-log toggle. On Quota, read-only sessions keep viewing and refreshing quota but do not see the Codex reset, credit-overage, or Claude reset-grant spend actions and do not post quota-history samples. The UI is not the security boundary: CPA enforces the scope on every request. Login generations and connection revisions also guard successful and failed config completions, so an old admin login cannot overwrite a newer session or restore remembered credentials after logout. The shared Axios client stamps each request synchronously and suppresses version, plugin, and logout events from earlier connections, including a switch away and back.
 
-Read-only Kimi requests select an official allowlisted quota URL from the credential identity without downloading secrets; full-access sessions retain credential-based domain resolution. Antigravity uses sanitized project metadata and never falls back to a credential download in read-only sessions. Plugin quota requests use the server-selected `quota_plugin_id`; missing metadata produces a quota error without requesting the privileged plugin list. Meta shows an explicit read-only limitation before any download or upstream request because its existing quota flow mints an API key; no observational Meta quota endpoint or cached response is exposed by the current backend. Native Copilot quota downloads the credential to read its GitHub token, so read-only sessions get a translated limitation before any download; a host-selected Copilot quota plugin still uses the plugin route. Plugin provider artwork comes from the privileged plugin list, so read-only sessions show built-in artwork. The System page shows the server ID only to full-access sessions. Provider resource and native connection delete confirmations capture the connection revision when they open; confirming deletes nothing unless the same connection is still connected, full access, and no provider mutation is running.
+Read-only Kimi requests select an official allowlisted quota URL from the credential identity without downloading secrets; full-access sessions retain credential-based domain resolution. Antigravity uses sanitized project metadata and never falls back to a credential download in read-only sessions. Google AI Ultra quota needs the full config, so it refuses read-only sessions before any config, model-definition, or upstream request and shows the translated unavailable message. Plugin quota requests use the server-selected `quota_plugin_id`; missing metadata produces a quota error without requesting the privileged plugin list. Meta shows an explicit read-only limitation before any download or upstream request because its existing quota flow mints an API key; no observational Meta quota endpoint or cached response is exposed by the current backend. Native Copilot quota downloads the credential to read its GitHub token, so read-only sessions get a translated limitation before any download; a host-selected Copilot quota plugin still uses the plugin route. Plugin provider artwork comes from the privileged plugin list, so read-only sessions show built-in artwork. The System page shows the server ID only to full-access sessions. Provider resource and native connection delete confirmations capture the connection revision when they open; confirming deletes nothing unless the same connection is still connected, full access, and no provider mutation is running.
 
 A full-access-only Management Keys page (`/management-keys`, Control group) lists key metadata (name, scope) from `GET /management-keys` and creates, edits (name and scope), rotates (new key only), and deletes keys through `POST`, `PATCH /:id`, and `DELETE /:id`. The key field is a concealed password input; the supplied key lives only in the open dialog's draft, is sent once, and is never stored, logged, or shown again. Edits send only changed fields. Upstream has a single management key and no scopes.
 
@@ -1601,11 +1613,16 @@ Read-only Routing opens straight on Dry run: the sidebar entry targets `/routing
 
 System catalog refresh is absent and its handler refuses execution in read-only sessions. Combined Plugins Installed/Store views retain privileged route gating, and `/plugin-store` redirects to `/plugins?view=store` only within that access boundary.
 
-**Implementation evidence:** `src/router/sessionAccess.ts`, `src/pages/SystemPage.tsx`. Tests: `tests/managementKeys.test.ts`, `tests/readOnlyOverview.test.ts`, `tests/readOnlyQuota.test.ts`, `tests/logRequests.test.ts`. `src/services/api/managementKeys.ts`, `src/stores/useAuthStore.ts`, `src/types/auth.ts`, `src/router/{sessionAccess.ts,MainRoutes.tsx}`, `src/components/layout/MainLayout.tsx`, `src/styles/layout.scss`, `src/features/managementKeys/**`, `src/features/quota/{QuotaPage.tsx,components/QuotaCard.tsx}`, `src/services/api/overview.ts`, `src/stores/{useOverviewStore,sessionRuntime}.ts`, `src/features/dashboard/{DashboardPage.tsx,hooks/useDashboardOverview.ts}`, `src/features/logs/{LogsPage.tsx,hooks/useLogStream.ts}`, `src/pages/SystemPage.tsx`, `src/i18n/locales/**`, `tests/{managementKeys,legacyBackendProbe,kimiQuotaDomain,metaQuotaRequests,readOnlyQuota,readOnlyOverview,logRequests}.test.ts`, `src/features/quota/providers/copilot/data.ts`, `src/features/providers/{deleteGuard.ts,ProvidersWorkbenchPage.tsx}`, `tests/providerDeleteGuard.test.ts`, `src/services/api/kimiQuota.ts`, and `src/features/quota/providers/{antigravity,meta,plugin}/`.
+**Implementation evidence:** `src/router/sessionAccess.ts`, `src/pages/SystemPage.tsx`. Tests: `tests/managementKeys.test.ts`, `tests/readOnlyOverview.test.ts`, `tests/readOnlyQuota.test.ts`, `tests/logRequests.test.ts`. `src/services/api/managementKeys.ts`, `src/stores/useAuthStore.ts`, `src/types/auth.ts`, `src/router/{sessionAccess.ts,MainRoutes.tsx}`, `src/components/layout/MainLayout.tsx`, `src/styles/layout.scss`, `src/features/managementKeys/**`, `src/features/quota/{QuotaPage.tsx,components/QuotaCard.tsx}`, `src/services/api/overview.ts`, `src/stores/{useOverviewStore,sessionRuntime}.ts`, `src/features/dashboard/{DashboardPage.tsx,hooks/useDashboardOverview.ts}`, `src/features/logs/{LogsPage.tsx,hooks/useLogStream.ts}`, `src/pages/SystemPage.tsx`, `src/i18n/locales/**`, `tests/{managementKeys,legacyBackendProbe,kimiQuotaDomain,metaQuotaRequests,readOnlyQuota,readOnlyOverview,logRequests}.test.ts`, `src/features/quota/providers/{copilot,googleUltra}/data.ts`, `src/features/providers/{deleteGuard.ts,ProvidersWorkbenchPage.tsx}`, `tests/providerDeleteGuard.test.ts`, `src/services/api/kimiQuota.ts`, and `src/features/quota/providers/{antigravity,meta,plugin}/`.
 
-**Recorded validation:** On 2026-11-26, the upstream sync at `3866a168` passes pinned Bun 1.4.3 `bun run verify` (tests, ESLint, TypeScript and the production build). `tests/readOnlyQuota.test.ts` proves read-only Copilot quota makes no download or API call. On 2026-11-18, Scope-first login, secret-free overview, privileged-route gating and concealed management-key drafts remain; browser check denied Plugins and omitted catalog/model/config requests. The pinned Bun 1.4.3 verification passes tests, ESLint, TypeScript and the production build; the post-repair run passes 3,539 tests.
+**Recorded validation:** `tests/managementKeys.test.ts` proves a replaced connection is
+rejected before config fetch. `tests/readOnlyQuota.test.ts` proves read-only
+Copilot quota makes no download or API call and Google AI Ultra quota stops before
+config, model-definition, or API-call requests, with the translated limitation
+present in every locale. Scope-first login, secret-free overview, privileged-route
+gating, and concealed management-key drafts remain covered.
 
-**Last updated:** 2026-11-26
+**Last updated:** 2026-12-11
 
 ### DL075 — Codex assume-requested-service-tier toggle
 
@@ -1982,8 +1999,9 @@ and saves them in the same Antigravity provider block. The Allow Gemini SDK
 by default toggle is on for existing configs with no explicit value, so T3
 Code's Gemini API-key mode can submit requests without an extra identity.
 
-**Implementation evidence:** `SectionAdvanced.tsx`, `useVisualConfig.ts`,
-`visualConfigAntigravityOauthSafeguard.test.ts`, and the seven Config locales.
+**Implementation evidence:** `src/features/config/components/sections/SectionAdvanced.tsx`,
+`src/hooks/useVisualConfig.ts`,
+`tests/visualConfigAntigravityOauthSafeguard.test.ts`, and the seven Config locales.
 
 **Recorded validation:** Edge at 1440px and 390px toggled the setting by keyboard and
 confirmed save and reload through the CPA management API. The focused tests, lint, and
@@ -1991,7 +2009,7 @@ production build passed. The full Windows suite reproduced its baseline failures
 The custom-identity round-trip test loads and updates the list while preserving
 neighboring provider settings. Locale parity, lint, and the production build pass.
 
-**Last updated:** 2026-11-25
+**Last updated:** 2026-12-11
 
 ### DL090 — Marathon award and key attribution on the Model Leaderboard
 
@@ -2075,6 +2093,27 @@ stayed usable.
 ## Merge History
 
 This is an append-only decision record, newest first, with one entry per upstream sync. It explains past integrations but does not by itself establish a current divergence; use the Divergence Log for that. Sync with upstream only when the user explicitly asks. Do not edit past entries.
+
+### 2026-12-11 - Merge upstream `main` at `34951f81`
+
+Target: `upstream/main` at `34951f816c2f55b736616b24c2e8e5e14c7af3d4`.
+Parents: fork `9efd7bbe962da4e06fc13b4c98135f1401842f3e` and upstream `34951f816c2f55b736616b24c2e8e5e14c7af3d4`. Merged 66 upstream commits since the previous `base`, without rebasing or squashing.
+
+User decisions: none were needed; no divergence was retired.
+
+Other decisions: adopt upstream Google AI Ultra OAuth and quota, credential recovery, Codex reset credits, lazy routing, transition context and notifications beside the fork Analytics shell, tooltips, theme picker and gradients. The config editor keeps fork drafts, CRLF handling, OAuth rules and recovery with upstream snapshots, strict ETags, UTF-16 and multi-document validation. Keep the deprecated `server.discovery.advertise-management` value untouched but unexposed. Keep the seven-locale union.
+
+Integration repairs: interactive source saves take upstream's strong-ETag rule and write through the connection that produced the reviewed snapshot; the older-server baseline write is now a separate `saveConfigYamlAgainstBaseline`, so a malformed or missing ETag can no longer reach an unconditional PUT (DL002). Login rechecks connection ownership after the scope read, before any config fetch (DL074). Google AI Ultra quota refuses read-only sessions before its privileged config read and shows a translated message (DL074). Upstream browser tests for credential recovery, routing refresh and the system request log use full-access session fixtures and an accessible-name selector.
+
+Validation:
+
+- Pinned Bun 1.4.3 `bun run verify` passes 3,891 tests across 310 files (8 opt-in browser tests skipped in that run), ESLint with no errors, TypeScript and the single-file build. The three changed browser tests pass separately. All seven locales hold the same 4,504 leaf keys.
+- An independent review audited all divergence entries and the 51 conflict paths; its four merge-introduced findings are fixed with regressions, and a re-check confirmed them.
+- Against the merged CPA in isolated headless Chrome, Dashboard, Analytics, AI Providers, OAuth Login, Routing with dry run, Quota, Config Panel, Management Keys and Auth Files render at 1440px and 390px in light and dark with no page errors or horizontal overflow. A labelled structured key with limits saves to config.yaml, an ETag-fenced source save returns 200, and a read-only session hides mutation controls.
+
+Limits:
+
+- No OAuth credential was loaded in the browser run, so Google AI Ultra quota details, credential recovery and Codex reset-credit controls were not exercised live. Firefox and WebKit were not checked.
 
 ### 2026-11-26 - Merge upstream `main` at `3866a168`
 

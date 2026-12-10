@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, memo, Suspense, useMemo } from 'react';
 import { Navigate, useLocation, useRoutes, type Location } from 'react-router-dom';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { ProvidersWorkbenchPage } from '@/features/providers/ProvidersWorkbenchPage';
@@ -136,8 +136,12 @@ const createScopedRoutes = (supportsPlugin: boolean, scope: ManagementScope | nu
       ]
     : createMainRoutes(supportsPlugin);
 
-export function MainRoutes({ location }: { location?: Location }) {
+export const MainRoutes = memo(function MainRoutes({ location }: { location?: Location }) {
   const supportsPlugin = useAuthStore((state) => state.supportsPlugin);
   const scope = useAuthStore((state) => state.scope);
-  return useRoutes(createScopedRoutes(supportsPlugin, scope), location);
-}
+  const routes = useMemo(
+    () => createScopedRoutes(supportsPlugin, scope),
+    [supportsPlugin, scope]
+  );
+  return useRoutes(routes, location);
+});

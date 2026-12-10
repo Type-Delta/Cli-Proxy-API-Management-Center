@@ -98,7 +98,7 @@
 }
 
 .option[data-checked] .radio {
-  border-color: var(--text-primary);
+  border-color: var(--primary-color);
 
   &::after {
     opacity: 1;
@@ -146,7 +146,7 @@
   }
 
   .option[data-checked]:hover .radio {
-    border-color: var(--text-primary);
+    border-color: var(--primary-color);
   }
 }
 

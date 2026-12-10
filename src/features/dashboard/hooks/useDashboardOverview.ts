@@ -9,11 +9,8 @@ import {
   useProviderRecentRequests,
   type ProviderRecentRequests,
 } from '@/components/providers/hooks/useProviderRecentRequests';
-import {
-  mergeRecentRequestBucketGroups,
-  normalizeRecentRequestUsageEntry,
-  type RecentRequestBucket,
-} from '@/utils/recentRequests';
+import { normalizeRecentRequestUsageEntry } from '@/utils/recentRequests';
+import { mergeTrafficSamples, type TrafficSample } from '../trafficBuckets';
 import type { Config } from '@/types';
 import type { AuthFileItem } from '@/types/authFile';
 import {
@@ -35,7 +32,7 @@ const EMPTY_TRAFFIC: TrafficWindow = {
   windowMinutes: 0,
 };
 
-/** `api-key-usage` 的键形如 `<baseUrl>|<apiKey>`，取第一个分隔符之后的部分 */
+/** `api-key-usage` keys look like `<baseUrl>|<apiKey>`; return the part after the first pipe. */
 const apiKeyFromCompositeKey = (compositeKey: string): string => {
   const separatorIndex = compositeKey.indexOf('|');
   return separatorIndex < 0 ? '' : compositeKey.slice(separatorIndex + 1).trim();
@@ -48,8 +45,8 @@ const providerIdOfAuthFile = (file: AuthFileItem): string => {
   return candidate && candidate !== 'empty' ? candidate : 'unknown';
 };
 
-const buildTrafficWindow = (bucketGroups: RecentRequestBucket[][]): TrafficWindow => {
-  const buckets = mergeRecentRequestBucketGroups(bucketGroups);
+const buildTrafficWindow = (bucketGroups: TrafficSample[]): TrafficWindow => {
+  const buckets = mergeTrafficSamples(bucketGroups);
   if (buckets.length === 0) {
     return EMPTY_TRAFFIC;
   }
@@ -87,7 +84,7 @@ interface ProviderAccumulator {
   credentials: number;
   success: number;
   failure: number;
-  bucketGroups: RecentRequestBucket[][];
+  bucketGroups: TrafficSample[];
 }
 
 const createAccumulator = (): ProviderAccumulator => ({
@@ -116,7 +113,9 @@ export const getProviderKeyCounts = (config: Config) => ({
   xai: config.xaiApiKeys?.length ?? 0,
   claude: config.claudeApiKeys?.length ?? 0,
   vertex: config.vertexApiKeys?.length ?? 0,
-  openai: config.openaiCompatibility?.length ?? 0,
+  openai:
+    config.openaiCompatibility?.reduce((sum, provider) => sum + provider.apiKeyEntries.length, 0) ??
+    0,
 });
 
 /**
@@ -126,10 +125,12 @@ export const getProviderKeyCounts = (config: Config) => ({
 export function aggregateDashboardTraffic(
   usageByProvider: ProviderRecentRequests,
   authFiles: AuthFileItem[] | null,
-  readOnly: boolean
+  readOnly: boolean,
+  usageSampledAt = 0,
+  authSampledAt = 0
 ): { traffic: TrafficWindow; providers: ProviderTraffic[] } {
   const accumulators = new Map<string, ProviderAccumulator>();
-  const allBucketGroups: RecentRequestBucket[][] = [];
+  const allBucketGroups: TrafficSample[] = [];
   const apiKeysFromUsage = new Set<string>();
 
   const accumulatorFor = (providerId: string): ProviderAccumulator => {
@@ -152,8 +153,9 @@ export function aggregateDashboardTraffic(
       accumulator.success += entry.success;
       accumulator.failure += entry.failed;
       if (entry.recentRequests.length > 0) {
-        accumulator.bucketGroups.push(entry.recentRequests);
-        allBucketGroups.push(entry.recentRequests);
+        const sample = { buckets: entry.recentRequests, sampledAt: usageSampledAt };
+        accumulator.bucketGroups.push(sample);
+        allBucketGroups.push(sample);
       }
     });
   });
@@ -175,8 +177,9 @@ export function aggregateDashboardTraffic(
     accumulator.success += entry.success;
     accumulator.failure += entry.failed;
     if (entry.recentRequests.length > 0) {
-      accumulator.bucketGroups.push(entry.recentRequests);
-      allBucketGroups.push(entry.recentRequests);
+      const sample = { buckets: entry.recentRequests, sampledAt: authSampledAt };
+      accumulator.bucketGroups.push(sample);
+      allBucketGroups.push(sample);
     }
   });
 
@@ -190,7 +193,7 @@ export function aggregateDashboardTraffic(
         failure: accumulator.failure,
         total,
         successRate: total > 0 ? (accumulator.success / total) * 100 : null,
-        buckets: mergeRecentRequestBucketGroups(accumulator.bucketGroups),
+        buckets: mergeTrafficSamples(accumulator.bucketGroups),
       };
     })
     .sort((a, b) => b.total - a.total || b.credentials - a.credentials || a.id.localeCompare(b.id));
@@ -202,11 +205,11 @@ export function aggregateDashboardTraffic(
 }
 
 /**
- * 汇总仪表盘所需的全部数据。
+ * Collects everything the dashboard needs.
  *
- * 流量数据有两个互不重叠的来源：`api-key-usage`（配置内联的 API Key 凭证）
- * 与 `auth-files`（文件/运行时凭证）。后端对二者的判定条件互斥，但插件提供的
- * 凭证理论上可同时命中，因此这里按 `account_type` + `account` 做一次防御性去重。
+ * Traffic has two independent sources: `api-key-usage` for inline API keys and
+ * `auth-files` for file or runtime credentials. Their account fields can overlap for
+ * plugin credentials, so the aggregation deduplicates by `account_type` and `account`.
  */
 export function useDashboardOverview() {
   const connectionStatus = useAuthStore((state) => state.connectionStatus);
@@ -228,19 +231,26 @@ export function useDashboardOverview() {
   const connected = connectionStatus === 'connected';
   const resolveApiKeysForModels = useApiKeysForModels();
 
-  const { usageByProvider, refreshRecentRequests } = useProviderRecentRequests({
+  const {
+    usageByProvider,
+    sampledAt: usageSampledAt,
+    refreshRecentRequests,
+  } = useProviderRecentRequests({
     enabled: connected,
   });
 
-  const [authFiles, setAuthFiles] = useState<AuthFileItem[] | null>(null);
+  const [authSample, setAuthSample] = useState<{ files: AuthFileItem[]; sampledAt: number } | null>(
+    null
+  );
+  const authFiles = authSample?.files ?? null;
 
   const loadAuthFiles = useCallback(async () => {
     if (!connected) return;
     try {
       const response = await authFilesApi.list();
-      setAuthFiles(response.files);
+      setAuthSample({ files: response.files, sampledAt: Date.now() });
     } catch {
-      setAuthFiles(null);
+      setAuthSample(null);
     }
   }, [connected]);
 
@@ -248,10 +258,12 @@ export function useDashboardOverview() {
   const loadModels = useCallback(async () => {
     if (!connected || !apiBase || readOnly) return;
     try {
-      const apiKeys = await resolveApiKeysForModels();
-      await fetchModelsFromStore(apiBase, apiKeys[0]);
+      await fetchModelsFromStore(
+        apiBase,
+        async () => (await resolveApiKeysForModels())[0]
+      );
     } catch {
-      // 模型列表失败不应影响仪表盘其余部分
+      // A failed model list should not block the rest of the dashboard.
     }
   }, [connected, apiBase, readOnly, resolveApiKeysForModels, fetchModelsFromStore]);
 
@@ -279,8 +291,15 @@ export function useDashboardOverview() {
   );
 
   const { traffic, providers } = useMemo(
-    () => aggregateDashboardTraffic(usageByProvider, authFiles, readOnly),
-    [usageByProvider, authFiles, readOnly]
+    () =>
+      aggregateDashboardTraffic(
+        usageByProvider,
+        authFiles,
+        readOnly,
+        usageSampledAt,
+        authSample?.sampledAt ?? 0
+      ),
+    [usageByProvider, authFiles, readOnly, usageSampledAt, authSample?.sampledAt]
   );
 
   const credentials = useMemo<CredentialHealth | null>(() => {

@@ -34,6 +34,7 @@ const DERIVED_INFO_KEYS = [
   'runtimeOnly',
   'authIndex',
   'statusMessage',
+  'recovery',
   'modified',
   // Keep email: its backend and normalized names are identical, so removing it would hide real data.
   'projectId',

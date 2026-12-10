@@ -23,6 +23,7 @@ import type { AuthFileItem, ResolvedTheme, ThemeColors } from '@/types';
 import { normalizeOAuthProviderKey } from '@/utils/providerKeys';
 import { parseTimestamp } from '@/utils/timestamp';
 import { TYPE_COLORS } from '@/utils/quota';
+import { fileNeedsRecoverySignIn } from './recoveryValue';
 
 export type { ResolvedTheme, ThemeColors, TypeColorSet } from '@/types';
 export type AuthFileModelItem = {
@@ -42,6 +43,7 @@ export type QuotaProviderType =
   | 'kiro'
   | 'kimi'
   | 'meta'
+  | 'google-ultra'
   | 'opencode-go'
   | 'plugin'
   | 'xai'
@@ -50,6 +52,7 @@ export type AuthFileQuotaFilter = string | null;
 export type OAuthConfigLoadError = 'loading' | 'unsupported' | 'load' | null;
 
 export const QUOTA_PROVIDER_TYPES = new Set<QuotaProviderType>([
+  'google-ultra',
   'copilot',
   'meta',
   'antigravity',
@@ -70,6 +73,7 @@ export const OAUTH_PROVIDER_PRESETS = [
   'vertex',
   'aistudio',
   'antigravity',
+  'google-ultra',
   'xai',
   'claude',
   'codex',
@@ -92,6 +96,7 @@ export const AUTH_FILE_MANUAL_REFRESH_PROVIDERS = new Set([
   'copilot',
   'meta',
   'antigravity',
+  'google-ultra',
   'claude',
   'codex',
   'kimi',
@@ -104,6 +109,7 @@ export { TYPE_COLORS } from '@/utils/quota';
 export const AUTH_FILE_ICONS: Record<string, AuthFileIconAsset> = {
   antigravity: iconAntigravity,
   aistudio: iconGemini,
+  'google-ultra': iconGemini,
   claude: iconClaude,
   codex: iconCodex,
   kiro: iconKiro,
@@ -181,7 +187,12 @@ export const hasAuthFileStatusWarning = (file: AuthFileItem): boolean => {
 export const isProblemAuthFile = (file: AuthFileItem): boolean => {
   const status = typeof file.status === 'string' ? file.status.trim().toLowerCase() : '';
   if (file.disabled === true || status === 'disabled') return false;
-  return file.unavailable === true || status === 'error' || hasAuthFileStatusWarning(file);
+  return (
+    fileNeedsRecoverySignIn(file) ||
+    file.unavailable === true ||
+    status === 'error' ||
+    hasAuthFileStatusWarning(file)
+  );
 };
 
 export const getTypeLabel = (t: TFunction, type: string): string => {

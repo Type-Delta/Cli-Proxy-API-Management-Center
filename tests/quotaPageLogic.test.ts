@@ -99,6 +99,7 @@ describe('buildTabCounts', () => {
       zai: 1,
       'opencode-go': 1,
       devin: 0,
+      'google-ultra': 0,
       meta: 0,
       copilot: 0,
       plugin: 0,

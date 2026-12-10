@@ -49,16 +49,22 @@ const concurrent =
       route-to: [two]
 `;
 
+const snapshotOf = (yaml: string) => ({ yaml, etag: '"config-etag"', encoding: 'utf-8' as const });
+
 async function withEditor(
   run: (
     editor: () => {
       visual: ReturnType<typeof useVisualConfig>;
       doc: ReturnType<typeof useConfigDocument>;
     },
-    read: ReturnType<typeof spyOn<typeof configFileApi, 'fetchConfigYaml'>>
+    read: ReturnType<typeof spyOn<typeof configFileApi, 'fetchConfigYaml'>>,
+    snapshot: ReturnType<typeof spyOn<typeof configFileApi, 'fetchConfigYamlSnapshot'>>
   ) => Promise<void>
 ) {
   const read = spyOn(configFileApi, 'fetchConfigYaml').mockResolvedValue(initial);
+  const snapshot = spyOn(configFileApi, 'fetchConfigYamlSnapshot').mockResolvedValue(
+    snapshotOf(initial)
+  );
   const patch = spyOn(apiClient, 'patch').mockResolvedValue({});
   const container = document.createElement('div');
   document.body.appendChild(container);
@@ -85,12 +91,13 @@ async function withEditor(
         })),
       });
     });
-    await run(() => current, read);
+    await run(() => current, read, snapshot);
     expect(patch).not.toHaveBeenCalled();
   } finally {
     await act(async () => root.unmount());
     container.remove();
     read.mockRestore();
+    snapshot.mockRestore();
     patch.mockRestore();
   }
 }
@@ -98,12 +105,13 @@ async function withEditor(
 describe('shared visual config save lifecycle', () => {
   for (const confirmation of [false, true]) {
     test(`rejects concurrent rule append ${confirmation ? 'on confirmation' : 'before preview'} with conflict UX`, async () => {
-      await withEditor(async (editor, read) => {
+      await withEditor(async (editor, read, snapshot) => {
         if (confirmation) {
           await act(async () => editor().doc.handleSave());
           expect(editor().doc.diffModalOpen).toBe(true);
         }
         read.mockResolvedValue(concurrent);
+        snapshot.mockResolvedValue(snapshotOf(concurrent));
         await act(async () => {
           if (confirmation) await editor().doc.handleConfirmSave();
           else await editor().doc.handleSave();
@@ -153,9 +161,9 @@ describe('shared visual config save lifecycle', () => {
   });
 
   test('header refresh during a pending save cannot supersede it or leave saving stuck', async () => {
-    await withEditor(async (editor, read) => {
+    await withEditor(async (editor, read, snapshot) => {
       const pending = Promise.withResolvers<string>();
-      read.mockReturnValueOnce(pending.promise);
+      snapshot.mockReturnValueOnce(pending.promise.then(snapshotOf));
       let save: Promise<void>;
       await act(async () => {
         save = editor().doc.handleSave();
@@ -171,7 +179,8 @@ describe('shared visual config save lifecycle', () => {
       });
       expect(editor().doc.saving).toBe(false);
       expect(confirmation.isOpen).toBe(false);
-      expect(read).toHaveBeenCalledTimes(2);
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(snapshot).toHaveBeenCalledTimes(1);
       expect(editor().doc.diffModalOpen).toBe(true);
     });
   });

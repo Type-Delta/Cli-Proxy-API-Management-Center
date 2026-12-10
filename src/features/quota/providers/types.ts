@@ -1,8 +1,8 @@
 /**
- * 额度提供商数据层契约。
+ * Quota provider data-layer contract.
  *
- * data.ts 模块只做「取数 + 状态构造」：不 import React、不 import SCSS，
- * 因此可以被 bun:test 纯逻辑测试直接消费。渲染由同目录的 *QuotaBody 组件承担。
+ * Provider modules only fetch data and construct state: they import neither React nor SCSS, so
+ * bun:test can consume them directly. Rendering lives in the matching *QuotaBody component.
  */
 
 import type { TFunction } from 'i18next';
@@ -16,6 +16,7 @@ import type {
   KimiQuotaState,
   OpenCodeGoQuotaState,
   CopilotQuotaState,
+  GoogleUltraQuotaState,
   MetaQuotaState,
   PluginQuotaState,
   XaiQuotaState,
@@ -35,6 +36,7 @@ export type QuotaProviderType =
   | 'devin'
   | 'kiro'
   | 'kimi'
+  | 'google-ultra'
   | 'meta'
   | 'opencode-go'
   | 'plugin'
@@ -42,7 +44,7 @@ export type QuotaProviderType =
   | 'zai'
   | 'copilot';
 
-/** useQuotaStore 的结构契约（storeSelector/storeSetter 依赖）。 */
+/** Structural contract for useQuotaStore, consumed by storeSelector/storeSetter. */
 export interface QuotaStore {
   antigravityQuota: Record<string, AntigravityQuotaState>;
   claudeQuota: Record<string, ClaudeQuotaState>;
@@ -52,6 +54,7 @@ export interface QuotaStore {
   kiroQuota: Record<string, KiroQuotaState>;
   opencodeGoQuota: Record<string, OpenCodeGoQuotaState>;
   copilotQuota: Record<string, CopilotQuotaState>;
+  googleUltraQuota: Record<string, GoogleUltraQuotaState>;
   metaQuota: Record<string, MetaQuotaState>;
   pluginQuota: Record<string, PluginQuotaState>;
   xaiQuota: Record<string, XaiQuotaState>;
@@ -64,6 +67,7 @@ export interface QuotaStore {
   setKiroQuota: (updater: QuotaUpdater<Record<string, KiroQuotaState>>) => void;
   setOpenCodeGoQuota: (updater: QuotaUpdater<Record<string, OpenCodeGoQuotaState>>) => void;
   setCopilotQuota: (updater: QuotaUpdater<Record<string, CopilotQuotaState>>) => void;
+  setGoogleUltraQuota: (updater: QuotaUpdater<Record<string, GoogleUltraQuotaState>>) => void;
   setMetaQuota: (updater: QuotaUpdater<Record<string, MetaQuotaState>>) => void;
   setPluginQuota: (updater: QuotaUpdater<Record<string, PluginQuotaState>>) => void;
   setXaiQuota: (updater: QuotaUpdater<Record<string, XaiQuotaState>>) => void;
@@ -78,7 +82,7 @@ export interface QuotaProviderData<TState, TData> {
   fetchQuota: (file: AuthFileItem, t: TFunction, options?: QuotaFetchOptions) => Promise<TData>;
   /** Optional details loaded only after the primary quota has been committed. */
   enrichQuota?: (file: AuthFileItem, data: TData, t: TFunction) => Promise<TData>;
-  resetQuota?: (file: AuthFileItem, t: TFunction) => Promise<TData>;
+  resetQuota?: (file: AuthFileItem, t: TFunction, creditId: string) => Promise<TState>;
   canResetQuota?: (quota: TState) => boolean;
   storeSelector: (state: QuotaStore) => Record<string, TState>;
   storeSetter: keyof QuotaStore;
