@@ -2402,3 +2402,74 @@ quota page uses the same list-then-load path as manual refreshes.
 the single-file production build passed.
 
 **Last updated:** 2026-12-09
+
+### DL095 — OpenDesign OAuth provider and Design Plan quota
+
+CPAMC adds `opendesign` as a built-in device-flow OAuth provider. Its sign-in dialog uses the
+v8 OAuth start and status flow, displays OpenDesign's activation URL and user code, and keeps
+polling after the dialog is closed. The quota page and auth-file quota area recognize native
+OpenDesign credentials and render the control-plane preflight as remaining-percentage five-hour
+and weekly bars using the agreed bar IDs. The shared tooltip carries credit usage and the reset
+time; the plan line shows the authoritative Go/Go Plus/Go Pro/Go Max tier and wallet balance.
+Eligibility false or no recognized window is shown as "No Design Plan quota" rather than as a
+zero bar or fetch error. Preflight credit strings are parsed as non-negative decimals,
+windows are selected by duration, a workspace mismatch fails the card, and exhausts on one
+window gray both shared-pool bars.
+
+OpenDesign participates in quota reserves, reset schedules, the timeline, history inputs,
+credential/live branding, and plan-weighted quota summaries. Plan weights are Go 1, Go Plus
+1.33, Go Pro 3, and Go Max 5. Brand assets use the monochrome OpenDesign mark in
+theme-appropriate near-black and near-white variants; badge colors use the brand lime family
+with a slightly darker light-theme text shade for readable contrast. Localization is added to
+all seven locales.
+
+The Workbench usage-probe selector intentionally has no `opendesign` value: OpenDesign quota is
+native to its OAuth credential and the legacy OpenAI-compatible probe cannot provide the
+workspace identity required by the preflight endpoint.
+
+**Implementation evidence:** `src/features/oauth/providers.ts`,
+`src/features/quota/providers/opendesign/**`, `src/features/quota/**`,
+`src/features/authFiles/**`, `src/features/liveHandle/liveBrands.ts`,
+`src/services/api/oauth.ts`, `src/stores/useQuotaStore.ts`, `src/types/**`,
+`src/utils/quota/**`, `src/i18n/locales/*.json`; tests `tests/opendesignQuota.test.ts` and
+updated `tests/{oauthPage,quotaPageLogic,quotaSummary}.test.ts`.
+
+**Recorded validation:** On 2026-12-10, `bun run verify` passed 3,696 tests across 290 files,
+ESLint, TypeScript compilation, and the single-file production build. An isolated headless
+Chrome session against the dev server with mocked v8 Management responses showed the OpenDesign
+device-code card and activation/user-code flow, then the quota card's Go Plus plan, wallet,
+95% five-hour and 87% weekly meters, and weekly timeline at 1440×900 in light mode and
+390×844 in dark mode. The checks reported no console errors or horizontal overflow. Parser tests cover reordered and unknown
+windows, strict decimal strings, zero limits, shared exhaustion, raw JSON strings, URL and
+header construction, workspace mismatch, and ineligible plans; summary tests cover weekly
+recovery selection and plan weights. A later check of the rebuilt CPA bundle against a live local
+CPA with a device-issued Go credential showed the plan, wallet, five-hour and weekly bars and
+timeline from real preflight data at desktop light and mobile dark, without horizontal overflow.
+
+**Last updated:** 2026-12-10
+
+### DL096 — Credential load limits in the panel
+
+Credential cards and the details sheet show live load-limit use from the v8 credential list, such
+as "3 / 10 in use", or "4 in use · unlimited" without a cap. A limit taken from the provider default
+carries an "Auto" badge, with the OpenDesign plan when known ("Auto · Go Plus"). Credentials in a
+shared pool show "shared with N other credentials", counting only the other listed members of
+the same `load_pool`, and a tooltip explains that the budget is shared and how many requests this
+credential holds. The details sheet and API-key provider forms edit `load_limit.max_concurrent`
+through one adapter; an empty value removes the explicit limit so the provider default applies.
+Routing traces in the dry run and event details label the `load_limit` gate with the Lucide `scale` icon and the reason "Load limit reached." Plural strings use i18next plural forms in all seven
+locales.
+
+**Implementation evidence:** `src/features/quota/loadLimit.ts`,
+`src/features/quota/components/LoadLimitEditor.tsx`,
+`src/features/authFiles/components/{LoadLimitStatus.tsx,AuthFileCard.tsx,AuthFileDetailsSheet.tsx}`,
+`src/features/providers/sheets/forms/BaseProviderForm.tsx`, `src/services/api/{authFiles.ts,providers.ts,transformers.ts}`,
+`src/features/routing/rules/SectionRouting.tsx`, `src/components/ui/{icons.tsx,routingIcons.ts}`, `src/i18n/locales/*.json`; tests
+`tests/{loadLimit,loadLimitStatus,providerEditingV8}.test.ts`.
+
+**Recorded validation:** On 2026-12-10, `bun run verify` passed 3,709 tests, ESLint, TypeScript
+compilation and the production build. Against a live local CPA the auth-file card showed
+"0 / 10 in use · Auto · Go" for a single OpenDesign credential with no pool-peer note; tests cover
+the single-member pool and singular and plural peer counts. With two busy limit-1 credentials the dry run and event details showed the scale icon on the blocked credential, with the hover text "Routing gate: Load limit reached."
+
+**Last updated:** 2026-12-10

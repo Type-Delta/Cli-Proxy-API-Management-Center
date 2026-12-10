@@ -61,6 +61,9 @@ export function AuthFileQuotaSection(props: AuthFileQuotaSectionProps) {
     if (quotaType === 'opencode-go') {
       return state.opencodeGoQuota[cacheKey] as QuotaCardState | undefined;
     }
+    if (quotaType === 'opendesign') {
+      return state.opendesignQuota[cacheKey] as QuotaCardState | undefined;
+    }
     if (quotaType === 'zai') return state.zaiQuota[cacheKey] as QuotaCardState | undefined;
     return assertNever(quotaType);
   });

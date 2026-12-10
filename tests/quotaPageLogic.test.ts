@@ -98,6 +98,7 @@ describe('buildTabCounts', () => {
       kiro: 0,
       zai: 1,
       'opencode-go': 1,
+      opendesign: 0,
       devin: 0,
       meta: 0,
       copilot: 0,

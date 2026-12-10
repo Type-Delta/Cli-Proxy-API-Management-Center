@@ -707,3 +707,53 @@ export interface OpenCodeGoQuotaState {
   error?: string;
   errorStatus?: number;
 }
+
+// OpenDesign billing-preflight payload types
+export interface OpenDesignQuotaWindowPayload {
+  durationSeconds?: number | string;
+  usedCredits?: string;
+  limitCredits?: string;
+  remainingCredits?: string;
+  windowStart?: string;
+  resetsAt?: string;
+}
+
+export interface OpenDesignQuotaPlan {
+  eligible?: boolean;
+  tier?: string;
+  windows?: OpenDesignQuotaWindowPayload[];
+}
+
+export interface OpenDesignQuotaPayload {
+  workspaceId?: string;
+  balanceUsd?: string;
+  codingPlan?: OpenDesignQuotaPlan | null;
+}
+
+export interface OpenDesignQuotaWindow extends QuotaWindowGate {
+  id: 'opendesign-five-hour' | 'opendesign-weekly';
+  labelKey: string;
+  /** Strictly parsed credit counts; the preflight API sends them as decimal strings. */
+  used: number;
+  limit: number;
+  remaining: number;
+  /** Used share of the window, 0-100. */
+  usedPercent: number;
+  /** Reset instant in epoch ms; null when absent/invalid. */
+  resetAtMs: number | null;
+  /** 5 for the five-hour window, 168 for the weekly window. */
+  periodHours: number;
+}
+
+export interface OpenDesignQuotaState {
+  status: 'idle' | 'loading' | 'success' | 'error';
+  windows: OpenDesignQuotaWindow[];
+  /** False when eligible is false or no known window is reported; not a fetch error. */
+  planEligible: boolean;
+  /** Authoritative preflight tier: go, plus, pro or max; null when unknown. */
+  tier?: string | null;
+  /** Wallet balance in USD; wallet top-ups are secondary info, not a quota bar. */
+  balanceUsd?: number | null;
+  error?: string;
+  errorStatus?: number;
+}

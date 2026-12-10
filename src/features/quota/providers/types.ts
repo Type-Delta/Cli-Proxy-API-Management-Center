@@ -17,6 +17,7 @@ import type {
   OpenCodeGoQuotaState,
   CopilotQuotaState,
   MetaQuotaState,
+  OpenDesignQuotaState,
   PluginQuotaState,
   XaiQuotaState,
   ZaiQuotaState,
@@ -37,6 +38,7 @@ export type QuotaProviderType =
   | 'kimi'
   | 'meta'
   | 'opencode-go'
+  | 'opendesign'
   | 'plugin'
   | 'xai'
   | 'zai'
@@ -51,6 +53,7 @@ export interface QuotaStore {
   kimiQuota: Record<string, KimiQuotaState>;
   kiroQuota: Record<string, KiroQuotaState>;
   opencodeGoQuota: Record<string, OpenCodeGoQuotaState>;
+  opendesignQuota: Record<string, OpenDesignQuotaState>;
   copilotQuota: Record<string, CopilotQuotaState>;
   metaQuota: Record<string, MetaQuotaState>;
   pluginQuota: Record<string, PluginQuotaState>;
@@ -63,6 +66,7 @@ export interface QuotaStore {
   setKimiQuota: (updater: QuotaUpdater<Record<string, KimiQuotaState>>) => void;
   setKiroQuota: (updater: QuotaUpdater<Record<string, KiroQuotaState>>) => void;
   setOpenCodeGoQuota: (updater: QuotaUpdater<Record<string, OpenCodeGoQuotaState>>) => void;
+  setOpendesignQuota: (updater: QuotaUpdater<Record<string, OpenDesignQuotaState>>) => void;
   setCopilotQuota: (updater: QuotaUpdater<Record<string, CopilotQuotaState>>) => void;
   setMetaQuota: (updater: QuotaUpdater<Record<string, MetaQuotaState>>) => void;
   setPluginQuota: (updater: QuotaUpdater<Record<string, PluginQuotaState>>) => void;

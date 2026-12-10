@@ -8,6 +8,7 @@ import type {
   ProviderKeyConfig,
   ProviderSource,
   QuotaReserveConfig,
+  LoadLimitConfig,
 } from '@/types';
 import type { MemberModes } from '@/services/api/nativeProviderGroups';
 import type { ThinkingLevel } from './thinkingLevels';
@@ -247,6 +248,8 @@ export interface ProviderEntryFormInput extends ProviderBehaviorOptions, NativeK
   usageProbe?: '' | 'zai' | 'opencode-go';
   quotaReserves?: QuotaReserveConfig['quotaReserves'];
   quotaReserveBypassKeys?: QuotaReserveConfig['quotaReserveBypassKeys'];
+  /** undefined preserves an untouched key; null removes it; 0 is explicit unlimited. */
+  loadLimit?: LoadLimitConfig['maxConcurrent'] | null;
   apiKeyEntries?: ApiKeyEntryInput[];
   /** APIKEY.FUN stores one grouped key per platform protocol. */
   sponsorKeyEntries?: SponsorKeyEntryInput[];

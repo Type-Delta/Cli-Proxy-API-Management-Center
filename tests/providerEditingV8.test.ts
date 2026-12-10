@@ -315,3 +315,41 @@ describe('v8 model row identity', () => {
     expect(JSON.stringify(b.writes)).not.toContain('sourceIndex');
   });
 });
+
+describe('v8 load limits', () => {
+  test('API-key load limits survive an unrelated edit', async () => {
+    const b = backend('gemini', {
+      name: 'fixture',
+      keys: [{ 'api-key': 'fixture-key', 'load-limit': { 'max-concurrent': 7 } }],
+    });
+    const config = row(b.group());
+    expect(config.loadLimit).toEqual({ maxConcurrent: 7 });
+    await providersApi.updateGeminiKey(config.apiKey, config.baseUrl, { ...config, weight: 7 });
+    expect(key(b.group())['load-limit']).toEqual({ 'max-concurrent': 7 });
+  });
+
+  test('OpenAI provider load limits preserve absence, write unlimited, then clear', async () => {
+    const b = backend('openai-compatibility', {
+      name: 'fixture',
+      'base-url': 'https://example.invalid',
+      keys: [{ 'api-key': 'fixture-key' }],
+    });
+    const config = openai(b.group());
+    await providersApi.updateOpenAIProvider(config.name, 0, { ...config, priority: 3 });
+    expect('load-limit' in b.group()).toBe(false);
+
+    const withLimit = openai(b.group());
+    await providersApi.updateOpenAIProvider(withLimit.name, 0, {
+      ...withLimit,
+      loadLimit: { maxConcurrent: 0 },
+    });
+    expect(b.group()['load-limit']).toEqual({ 'max-concurrent': 0 });
+
+    const explicitUnlimited = openai(b.group());
+    await providersApi.updateOpenAIProvider(explicitUnlimited.name, 0, {
+      ...explicitUnlimited,
+      loadLimit: null,
+    });
+    expect(b.group()['load-limit']).toBeNull();
+  });
+});

@@ -29,6 +29,8 @@ import { KIRO_CONFIG } from './kiro/data';
 import { KiroQuotaBody } from './kiro/KiroQuotaBody';
 import { OPENCODE_GO_CONFIG } from './opencode-go/data';
 import { OpenCodeGoQuotaBody } from './opencode-go/OpenCodeGoQuotaBody';
+import { OPENDESIGN_CONFIG } from './opendesign/data';
+import { OpenDesignQuotaBody } from './opendesign/OpenDesignQuotaBody';
 import { PLUGIN_CONFIG } from './plugin/data';
 import { PluginQuotaBody } from './plugin/PluginQuotaBody';
 import { XAI_CONFIG } from './xai/data';
@@ -74,6 +76,7 @@ export const QUOTA_ADAPTERS: Record<QuotaProviderType, QuotaAdapter> = {
     ...OPENCODE_GO_CONFIG,
     Body: OpenCodeGoQuotaBody,
   } as unknown as QuotaAdapter,
+  opendesign: { ...OPENDESIGN_CONFIG, Body: OpenDesignQuotaBody } as unknown as QuotaAdapter,
   copilot: { ...COPILOT_CONFIG, Body: CopilotQuotaBody } as unknown as QuotaAdapter,
   meta: { ...META_CONFIG, Body: MetaQuotaBody } as unknown as QuotaAdapter,
   plugin: { ...PLUGIN_CONFIG, Body: PluginQuotaBody } as unknown as QuotaAdapter,

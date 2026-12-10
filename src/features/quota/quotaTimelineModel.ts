@@ -665,11 +665,12 @@ export function buildTimelineLane(input: TimelineLaneInput): TimelineLane {
     };
   }
 
-  if (provider === 'zai' || provider === 'opencode-go') {
+  if (provider === 'zai' || provider === 'opencode-go' || provider === 'opendesign') {
     // Both store percent USED. OpenCode Go reports fixed rolling / weekly / monthly windows
     // without a length, so the period comes from the window id.
     const periodFor = (window: WindowLike & { periodHours?: number | null }) => {
       if (provider === 'zai') return window.periodHours ?? null;
+      if (provider === 'opendesign') return window.periodHours ?? null;
       if (window.id === 'opencode-go-rolling') return SESSION_PERIOD_HOURS;
       if (window.id === 'opencode-go-weekly') return 7 * 24;
       return monthlyPeriodHours(window.resetAtMs as number);

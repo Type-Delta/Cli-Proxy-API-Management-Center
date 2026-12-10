@@ -10,6 +10,7 @@ export const QUOTA_TAB_ORDER: readonly QuotaProviderType[] = [
   'kiro',
   'zai',
   'opencode-go',
+  'opendesign',
   'devin',
   'copilot',
   'meta',

@@ -14,6 +14,7 @@ import type {
   KiroQuotaState,
   KimiQuotaState,
   OpenCodeGoQuotaState,
+  OpenDesignQuotaState,
   CopilotQuotaState,
   MetaQuotaState,
   PluginQuotaState,
@@ -40,6 +41,7 @@ interface QuotaStoreState {
   kimiQuota: Record<string, KimiQuotaState>;
   kiroQuota: Record<string, KiroQuotaState>;
   opencodeGoQuota: Record<string, OpenCodeGoQuotaState>;
+  opendesignQuota: Record<string, OpenDesignQuotaState>;
   copilotQuota: Record<string, CopilotQuotaState>;
   metaQuota: Record<string, MetaQuotaState>;
   pluginQuota: Record<string, PluginQuotaState>;
@@ -58,6 +60,7 @@ interface QuotaStoreState {
   setKimiQuota: (updater: QuotaUpdater<Record<string, KimiQuotaState>>) => void;
   setKiroQuota: (updater: QuotaUpdater<Record<string, KiroQuotaState>>) => void;
   setOpenCodeGoQuota: (updater: QuotaUpdater<Record<string, OpenCodeGoQuotaState>>) => void;
+  setOpendesignQuota: (updater: QuotaUpdater<Record<string, OpenDesignQuotaState>>) => void;
   setCopilotQuota: (updater: QuotaUpdater<Record<string, CopilotQuotaState>>) => void;
   setMetaQuota: (updater: QuotaUpdater<Record<string, MetaQuotaState>>) => void;
   setPluginQuota: (updater: QuotaUpdater<Record<string, PluginQuotaState>>) => void;
@@ -85,6 +88,7 @@ export const useQuotaStore = create<QuotaStoreState>((set) => ({
   kimiQuota: {},
   kiroQuota: {},
   opencodeGoQuota: {},
+  opendesignQuota: {},
   copilotQuota: {},
   metaQuota: {},
   pluginQuota: {},
@@ -164,6 +168,10 @@ export const useQuotaStore = create<QuotaStoreState>((set) => ({
     set((state) => ({
       opencodeGoQuota: resolveUpdater(updater, state.opencodeGoQuota),
     })),
+  setOpendesignQuota: (updater) =>
+    set((state) => ({
+      opendesignQuota: resolveUpdater(updater, state.opendesignQuota),
+    })),
   setCopilotQuota: (updater) =>
     set((state) => ({ copilotQuota: resolveUpdater(updater, state.copilotQuota) })),
   setMetaQuota: (updater) =>
@@ -209,6 +217,7 @@ export const useQuotaStore = create<QuotaStoreState>((set) => ({
           copilotQuota: omitNames(state.copilotQuota),
           metaQuota: omitNames(state.metaQuota),
           opencodeGoQuota: omitNames(state.opencodeGoQuota),
+          opendesignQuota: omitNames(state.opendesignQuota),
           pluginQuota: omitNames(state.pluginQuota),
           xaiQuota: omitNames(state.xaiQuota),
           zaiQuota: omitNames(state.zaiQuota),
@@ -227,6 +236,7 @@ export const useQuotaStore = create<QuotaStoreState>((set) => ({
         copilotQuota: {},
         metaQuota: {},
         opencodeGoQuota: {},
+        opendesignQuota: {},
         pluginQuota: {},
         xaiQuota: {},
         zaiQuota: {},

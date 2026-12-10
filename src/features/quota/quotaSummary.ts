@@ -59,6 +59,7 @@ export const LONGEST_RECOVERY_WINDOW_MAP: Readonly<
   kimi: ['weekly', 'monthly', 'daily'],
   meta: ['weekly', 'monthly', 'window'],
   'opencode-go': ['opencode-go-monthly', 'monthly', 'opencode-go-weekly', 'weekly'],
+  opendesign: ['opendesign-weekly', 'weekly', 'opendesign-five-hour'],
   xai: ['weekly', 'monthly'],
   zai: ['weekly', 'daily'],
 };
@@ -76,6 +77,8 @@ const PLAN_VALUE: Partial<Record<QuotaProviderType, Record<string, number>>> = {
   codex: { plus: 1, team: 1, prolite: 10, pro: 20, promax: 50 },
   // Credits per 5 hours (docs.z.ai/devpack/overview).
   zai: { lite: 2000, pro: 12000, max: 28000 },
+  // OpenDesign Go/Plus/Pro/Max relative weekly request allowances.
+  opendesign: { go: 1, plus: 1.33, pro: 3, max: 5 },
 };
 
 const asRecord = (value: unknown): Record<string, unknown> | null =>
@@ -136,6 +139,12 @@ const getQuotaPlanLabel = (
   if (type === 'xai') return planLabel(asRecord(state.billing)?.planLabel);
   if (type === 'zai') return planLabel(state.level);
   if (type === 'opencode-go') return 'opencode_go_quota.plan_value';
+  if (type === 'opendesign') {
+    const tier = planLabel(state.tier)?.toLowerCase();
+    return tier && ['go', 'plus', 'pro', 'max'].includes(tier)
+      ? `opendesign_quota.plan_${tier}`
+      : null;
+  }
   if (type === 'codex') return codexPlanLabelKey(asString(state.planType));
   return planLabel(state.planType);
 };
@@ -185,6 +194,24 @@ export const windowsFor = (
           },
         ];
       });
+    });
+  }
+  if (type === 'opendesign') {
+    const windows = Array.isArray(state.windows) ? state.windows : [];
+    return windows.flatMap((item): QuotaSummaryWindow[] => {
+      const row = asRecord(item);
+      if (!row) return [];
+      const used = asNumber(row.usedPercent);
+      return [
+        {
+          id: String(row.id ?? ''),
+          label: String(row.labelKey ?? row.id ?? ''),
+          remainingPercent: used === null ? null : clamp(100 - used),
+          resetAtMs: asNumber(row.resetAtMs),
+          periodHours: asNumber(row.periodHours),
+          disabled: row.disabled === true,
+        },
+      ];
     });
   }
   if (type === 'devin') {
@@ -384,6 +411,7 @@ export const rawPlanId = (type: QuotaProviderType, state: Record<string, unknown
   if (type === 'meta') return asRecord(state.data)?.planName;
   if (type === 'xai') return asRecord(state.billing)?.planLabel;
   if (type === 'zai') return state.level;
+  if (type === 'opendesign') return state.tier;
   return state.planType;
 };
 

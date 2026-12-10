@@ -591,6 +591,7 @@ export function AuthFilesPage() {
       cooldownResetting={cooldownResetting}
       quotaFilterType={activeQuotaFilter}
       statusBarCache={statusBarCache}
+      loadPoolMembers={files}
       entranceDelayMs={cardEntranceDelay(index)}
       onShowModels={showModels}
       onDownload={handleDownload}
@@ -795,6 +796,7 @@ export function AuthFilesPage() {
       <AuthFileDetailsSheet
         disableControls={disableControls}
         editor={prefixProxyEditor}
+        loadPoolMembers={files}
         updatedText={prefixProxyUpdatedText}
         dirty={prefixProxyDirty}
         onClose={closePrefixProxyEditor}

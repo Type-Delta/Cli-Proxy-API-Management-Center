@@ -52,6 +52,7 @@ export const BUILT_IN_QUOTA_PROVIDERS: ReadonlySet<string> = new Set([
   'kiro',
   'meta',
   'xai',
+  'opendesign',
 ]);
 
 /** Fork usage-probe providers (API-key credentials) that also have built-in cards. */

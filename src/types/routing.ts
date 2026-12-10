@@ -211,6 +211,7 @@ export type RoutingGateReason =
   | 'tried'
   | 'weight'
   | 'reserve'
+  | 'load_limit'
   | 'policy'
   | 'pinned'
   | 'gone';

@@ -35,6 +35,8 @@ import type { AuthFileStatusBarData } from '@/features/authFiles/hooks/useAuthFi
 import { AuthFileQuotaSection } from '@/features/authFiles/components/AuthFileQuotaSection';
 import { quotaReserveBadgeTitle } from '@/features/quota/quotaReserve';
 import { AuthFileCooldownSection } from './AuthFileCooldownSection';
+import { LoadLimitStatusFromFile } from './LoadLimitStatus';
+import { readLoadLimitStatus } from '@/features/quota/loadLimit';
 import { getSiwcBindingStatus, supportsSiwcBinding } from '@/features/oauth/siwcBinding';
 import { SiwcStatusBadge } from '@/features/oauth/components/SiwcStatusBadge';
 import styles from './AuthFileCard.module.scss';
@@ -51,6 +53,8 @@ export type AuthFileCardProps = {
   cooldownResetting: Record<string, boolean>;
   quotaFilterType: AuthFileQuotaFilter;
   statusBarCache: Map<string, AuthFileStatusBarData>;
+  /** Complete credential list, used to count this credential's shared load pool. */
+  loadPoolMembers?: AuthFileItem[];
   /** One-time entrance delay; null/undefined disables entrance motion. */
   entranceDelayMs?: number | null;
   onShowModels: (file: AuthFileItem) => void;
@@ -77,6 +81,7 @@ export function AuthFileCard(props: AuthFileCardProps) {
     cooldownResetting,
     quotaFilterType,
     statusBarCache,
+    loadPoolMembers = [],
     entranceDelayMs,
     onShowModels,
     onDownload,
@@ -207,6 +212,16 @@ export function AuthFileCard(props: AuthFileCardProps) {
           {t('quota_management.quota_reserve_badge')}
         </div>
       )}
+
+      {(() => {
+        const loadStatus = readLoadLimitStatus(file as unknown as Record<string, unknown>);
+        return loadStatus.inFlight !== null || loadStatus.effectiveLimit !== null ? (
+          <LoadLimitStatusFromFile
+            file={file as unknown as Record<string, unknown>}
+            files={loadPoolMembers as unknown as Record<string, unknown>[]}
+          />
+        ) : null;
+      })()}
 
       <AuthFileCooldownSection
         snapshot={file.cooldownSnapshot}

@@ -90,6 +90,15 @@ const applyPolicyIntent = (
   }
 };
 
+const serializeLoadLimit = (config: { loadLimit?: { maxConcurrent?: number } | null }) => {
+  const payload: Record<string, unknown> = {};
+  if (config.loadLimit !== undefined) {
+    payload['load-limit'] =
+      config.loadLimit === null ? null : { 'max-concurrent': config.loadLimit.maxConcurrent ?? 0 };
+  }
+  return payload;
+};
+
 const serializeQuotaReserves = (config: {
   quotaReserves?: Record<string, number>;
   quotaReserveBypassKeys?: string[];
@@ -142,7 +151,7 @@ const serializeProviderKey = (config: ProviderKeyConfig, family: ProviderFamily)
     payload['excluded-models'] = config.excludedModels;
   }
   if (config.pricingCatalog?.trim()) payload['pricing-catalog'] = config.pricingCatalog.trim();
-  Object.assign(payload, serializeQuotaReserves(config));
+  Object.assign(payload, serializeLoadLimit(config), serializeQuotaReserves(config));
   if (config.usageProbe !== undefined) payload['usage-probe'] = config.usageProbe;
   if (config.cloak) {
     const cloakPayload: Record<string, unknown> = {};
@@ -214,7 +223,7 @@ const serializeVertexKey = (config: ProviderKeyConfig) => {
     payload['excluded-models'] = config.excludedModels;
   }
   if (config.pricingCatalog?.trim()) payload['pricing-catalog'] = config.pricingCatalog.trim();
-  Object.assign(payload, serializeQuotaReserves(config));
+  Object.assign(payload, serializeLoadLimit(config), serializeQuotaReserves(config));
   if (config.usageProbe !== undefined) payload['usage-probe'] = config.usageProbe;
   return payload;
 };
@@ -240,7 +249,7 @@ const serializeGeminiKey = (config: GeminiKeyConfig) => {
     payload['excluded-models'] = config.excludedModels;
   }
   if (config.pricingCatalog?.trim()) payload['pricing-catalog'] = config.pricingCatalog.trim();
-  Object.assign(payload, serializeQuotaReserves(config));
+  Object.assign(payload, serializeLoadLimit(config), serializeQuotaReserves(config));
   if (config.usageProbe !== undefined) payload['usage-probe'] = config.usageProbe;
   return payload;
 };
@@ -267,7 +276,7 @@ const serializeOpenAIProvider = (provider: OpenAIProviderConfig) => {
   if (provider.priority !== undefined) payload.priority = provider.priority;
   if (provider.disableCooling !== undefined) payload['disable-cooling'] = provider.disableCooling;
   if (provider.pricingCatalog?.trim()) payload['pricing-catalog'] = provider.pricingCatalog.trim();
-  Object.assign(payload, serializeQuotaReserves(provider));
+  Object.assign(payload, serializeLoadLimit(provider), serializeQuotaReserves(provider));
   if (provider.usageProbe !== undefined) payload['usage-probe'] = provider.usageProbe;
   return payload;
 };

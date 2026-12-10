@@ -19,8 +19,8 @@ import { normalizeAuthFileCooldowns, normalizeCooldownTimestamp } from './authFi
 import {
   normalizeQuotaReserveBypassKeys,
   normalizeQuotaReserveState,
-  normalizeQuotaReserves,
 } from '@/features/quota/quotaReserve';
+import { readLoadLimit } from '@/features/quota/loadLimit';
 
 type AuthFileStatusResponse = { status: string; disabled: boolean };
 export type AuthFileLookup = { name: string; authIndex?: string };
@@ -59,6 +59,7 @@ export type AuthFileFieldsPatch = {
   expired?: string;
   quota_reserve?: Record<string, number> | null;
   quota_reserve_bypass_keys?: string[] | null;
+  load_limit?: { max_concurrent: number } | null;
 };
 type AuthFileBatchFailure = { name: string; error: string };
 type AuthFileBatchUploadResponse = {
@@ -329,9 +330,27 @@ const normalizeAuthFileEntry = (
     displayName,
     ...(label ? { label } : {}),
     ...(usageProbe ? { usageProbe } : {}),
-    ...(Object.keys(normalizeQuotaReserves(entry.quota_reserve)).length
-      ? { quotaReserves: normalizeQuotaReserves(entry.quota_reserve) }
+    ...(readLoadLimit(entry) ? { loadLimit: readLoadLimit(entry) } : {}),
+    ...(typeof entry.load_in_flight === 'number' &&
+    Number.isSafeInteger(entry.load_in_flight) &&
+    entry.load_in_flight >= 0
+      ? { loadInFlight: entry.load_in_flight }
       : {}),
+    ...(typeof entry.load_in_flight_self === 'number' &&
+    Number.isSafeInteger(entry.load_in_flight_self) &&
+    entry.load_in_flight_self >= 0
+      ? { loadInFlightSelf: entry.load_in_flight_self }
+      : {}),
+    ...(typeof entry.load_limit_effective === 'number' &&
+    Number.isSafeInteger(entry.load_limit_effective) &&
+    entry.load_limit_effective >= 0
+      ? { loadLimitEffective: entry.load_limit_effective }
+      : {}),
+    ...(entry.load_limit_source === 'explicit' || entry.load_limit_source === 'default'
+      ? { loadLimitSource: entry.load_limit_source }
+      : {}),
+    ...(readTextField(entry, 'load_pool') ? { loadPool: readTextField(entry, 'load_pool') } : {}),
+
     ...(normalizeQuotaReserveBypassKeys(entry.quota_reserve_bypass_keys).length
       ? { quotaReserveBypassKeys: normalizeQuotaReserveBypassKeys(entry.quota_reserve_bypass_keys) }
       : {}),

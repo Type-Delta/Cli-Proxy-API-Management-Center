@@ -68,6 +68,11 @@ export interface ModelAlias {
   thinking?: Record<string, unknown>;
 }
 
+export interface LoadLimitConfig {
+  /** Zero is an explicit unlimited override. */
+  maxConcurrent?: number;
+}
+
 export interface QuotaReserveConfig {
   quotaReserves?: Record<string, number>;
   quotaReserveBypassKeys?: string[];
@@ -92,7 +97,11 @@ export interface CloakConfig {
 }
 
 export interface GeminiKeyConfig
-  extends ProviderRuntimePolicy, Pick<NativeKeyOptions, 'connectionPool'>, QuotaReserveConfig {
+  extends
+    ProviderRuntimePolicy,
+    Pick<NativeKeyOptions, 'connectionPool'>,
+    QuotaReserveConfig,
+    LoadLimitConfig {
   source?: ProviderSource;
   apiKey: string;
   label?: string;
@@ -108,10 +117,16 @@ export interface GeminiKeyConfig
   authIndex?: string;
   pricingCatalog?: string;
   usageProbe?: '' | 'zai' | 'opencode-go';
+  loadLimit?: LoadLimitConfig | null;
 }
 
 export interface ProviderKeyConfig
-  extends ProviderRuntimePolicy, NativeKeyOptions, ProviderBehaviorOptions, QuotaReserveConfig {
+  extends
+    ProviderRuntimePolicy,
+    NativeKeyOptions,
+    ProviderBehaviorOptions,
+    QuotaReserveConfig,
+    LoadLimitConfig {
   source?: ProviderSource;
   apiKey: string;
   label?: string;
@@ -130,10 +145,11 @@ export interface ProviderKeyConfig
   authIndex?: string;
   pricingCatalog?: string;
   usageProbe?: '' | 'zai' | 'opencode-go';
+  loadLimit?: LoadLimitConfig | null;
 }
 
 export interface OpenAIProviderConfig
-  extends ProviderRuntimePolicy, ProviderBehaviorOptions, QuotaReserveConfig {
+  extends ProviderRuntimePolicy, ProviderBehaviorOptions, QuotaReserveConfig, LoadLimitConfig {
   source?: ProviderSource;
   name: string;
   prefix?: string;
@@ -141,6 +157,7 @@ export interface OpenAIProviderConfig
   apiKeyEntries: ApiKeyEntry[];
   pricingCatalog?: string;
   usageProbe?: '' | 'zai' | 'opencode-go';
+  loadLimit?: LoadLimitConfig | null;
   disabled?: boolean;
   headers?: Record<string, string>;
   models?: ModelAlias[];

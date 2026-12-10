@@ -7,6 +7,7 @@ import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { Input } from '@/components/ui/Input';
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
 import { useNotificationStore } from '@/stores';
+import type { AuthFileItem } from '@/types';
 import type {
   PrefixProxyEditorField,
   PrefixProxyEditorFieldValue,
@@ -20,6 +21,9 @@ import {
 import { MAX_CREDENTIAL_WEIGHT } from '@/utils/credentialWeight';
 import { quotaReserveProviderType } from '@/features/quota/quotaReserve';
 import { QuotaReserveEditor } from '@/features/quota/components/QuotaReserveEditor';
+import { LoadLimitEditor } from '@/features/quota/components/LoadLimitEditor';
+import { countLoadPoolMembers, readLoadLimitStatus } from '@/features/quota/loadLimit';
+import { LoadLimitStatus } from './LoadLimitStatus';
 import { AuthFileExcludedModelsField } from './AuthFileExcludedModelsField';
 import { AuthFilePolicyFields } from './AuthFilePolicyFields';
 import { FieldLabel } from '@/components/ui/FieldLabel';
@@ -42,6 +46,8 @@ const DERIVED_INFO_KEYS = [
 export type AuthFileDetailsSheetProps = {
   disableControls: boolean;
   editor: PrefixProxyEditorState | null;
+  /** Complete credential list, used to count shared load pools accurately. */
+  loadPoolMembers?: AuthFileItem[];
   updatedText: string;
   dirty: boolean;
   onClose: () => void;
@@ -55,8 +61,17 @@ export function AuthFileDetailsSheet(props: AuthFileDetailsSheetProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const hintIdBase = useId();
-  const { disableControls, editor, updatedText, dirty, onClose, onCopyText, onSave, onChange } =
-    props;
+  const {
+    disableControls,
+    editor,
+    loadPoolMembers = [],
+    updatedText,
+    dirty,
+    onClose,
+    onCopyText,
+    onSave,
+    onChange,
+  } = props;
   const showConfirmation = useNotificationStore((state) => state.showConfirmation);
 
   const confirmClose = useCallback((): boolean | Promise<boolean> => {
@@ -101,8 +116,25 @@ export function AuthFileDetailsSheet(props: AuthFileDetailsSheetProps) {
     }
   };
   const previewText = formatJsonText(updatedText);
-  const invalidContentPreview = editor?.invalidContentPreview ?? '';
   const fileInfoText = editor?.fileInfoText ?? '';
+  const initialFileInfo = useMemo(() => {
+    try {
+      const parsed: unknown = JSON.parse(fileInfoText);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? (parsed as Record<string, unknown>)
+        : null;
+    } catch {
+      return null;
+    }
+  }, [fileInfoText]);
+  const initialLoadStatus = useMemo(
+    () => (initialFileInfo ? readLoadLimitStatus(initialFileInfo) : null),
+    [initialFileInfo]
+  );
+  const loadPoolMemberCount = initialFileInfo
+    ? countLoadPoolMembers(initialFileInfo, loadPoolMembers as unknown as Record<string, unknown>[])
+    : 1;
+  const invalidContentPreview = editor?.invalidContentPreview ?? '';
   const displayInfoText = useMemo(() => {
     if (!fileInfoText) return '';
     try {
@@ -179,6 +211,18 @@ export function AuthFileDetailsSheet(props: AuthFileDetailsSheetProps) {
           ) : (
             <>
               {editor.error && <div className={styles.error}>{editor.error}</div>}
+              {initialLoadStatus &&
+              (initialLoadStatus.inFlight !== null || initialLoadStatus.effectiveLimit !== null) ? (
+                <LoadLimitStatus
+                  file={{
+                    type: editor?.providerKey,
+                    provider: editor?.providerKey,
+                    tier: initialFileInfo?.tier,
+                  }}
+                  status={initialLoadStatus}
+                  poolMemberCount={loadPoolMemberCount}
+                />
+              ) : null}
               <Input
                 label={t('auth_files.rename_label')}
                 value={editor.label}
@@ -339,6 +383,13 @@ export function AuthFileDetailsSheet(props: AuthFileDetailsSheetProps) {
                     />
                     {editor.headersError && <div className="error-box">{editor.headersError}</div>}
                   </div>
+                  <LoadLimitEditor
+                    providerKey={editor.providerKey}
+                    tier={editor.json?.tier}
+                    value={editor.loadLimit === '' ? null : Number(editor.loadLimit)}
+                    disabled={disableControls || editor.saving}
+                    onChange={(value) => onChange('loadLimit', value === null ? '' : String(value))}
+                  />
                   <AuthFilePolicyFields
                     draft={editor.policy ?? readCredentialPolicy(editor.json)}
                     disabled={disableControls || editor.saving}

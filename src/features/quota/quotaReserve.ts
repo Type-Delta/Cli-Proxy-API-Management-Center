@@ -4,13 +4,14 @@ import type {
   CodexQuotaState,
   KiroQuotaState,
   OpenCodeGoQuotaState,
+  OpenDesignQuotaState,
   ZaiQuotaState,
 } from '@/types';
 import { isRecord } from '@/utils/helpers';
 import { antigravityWindowLabel } from './providers/antigravity/labels';
 
 export type QuotaReserveProviderType =
-  'claude' | 'codex' | 'zai' | 'opencode-go' | 'kiro' | 'antigravity';
+  'claude' | 'codex' | 'zai' | 'opencode-go' | 'opendesign' | 'kiro' | 'antigravity';
 
 export type QuotaReserves = Record<string, number>;
 export type QuotaReserveHit = {
@@ -229,7 +230,7 @@ export const extractQuotaCapBars = (
         },
       ];
     }
-    if (providerType === 'zai' || providerType === 'opencode-go') {
+    if (providerType === 'zai' || providerType === 'opencode-go' || providerType === 'opendesign') {
       const used = typeof rawWindow.usedPercent === 'number' ? rawWindow.usedPercent : null;
       return [
         {
@@ -327,6 +328,7 @@ export type SupportedQuotaState =
   | CodexQuotaState
   | ZaiQuotaState
   | OpenCodeGoQuotaState
+  | OpenDesignQuotaState
   | KiroQuotaState
   | AntigravityQuotaState;
 
@@ -343,6 +345,7 @@ export const quotaReserveProviderType = (providerKey: string): QuotaReserveProvi
     'codex',
     'zai',
     'opencode-go',
+    'opendesign',
     'kiro',
     'antigravity',
   ];

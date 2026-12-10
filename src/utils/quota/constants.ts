@@ -54,6 +54,11 @@ export const TYPE_COLORS: Record<string, TypeColorSet> = {
     light: { bg: '#eceff3', text: '#334155' },
     dark: { bg: '#273241', text: '#cbd5e1' },
   },
+  opendesign: {
+    // Darkened from the brand #218c00 to keep badge text readable on its pale tint.
+    light: { bg: '#e8ffe0', text: '#1e7d00' },
+    dark: { bg: '#10360a', text: '#63fe13' },
+  },
   xai: {
     light: { bg: '#f3f4f6', text: '#111827', border: '1px solid #d1d5db' },
     dark: { bg: '#111827', text: '#f9fafb', border: '1px solid #374151' },

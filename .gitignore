@@ -32,3 +32,6 @@ settings.local.json
 *.njsproj
 *.sln
 *.sw?
+
+# Local Playwright CLI page state and screenshots
+.playwright-cli/
