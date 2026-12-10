@@ -355,7 +355,8 @@ export type RoutingCredentialsResponse = {
 /** POST /v8/management/routing/dry-run */
 export type RoutingDryRunRequest = {
   model: string;
-  api_key_label?: string;
+  /** Configured label, full key ID, or raw client-key secret. */
+  api_key?: string;
   client_type?: string;
   headers?: Record<string, string>;
   session_id?: string;

@@ -90,6 +90,19 @@ test('projects HTTP details on the Dry run outcome and accepts older responses',
   }
 });
 
+test('sends api_key in the dry-run request body', async () => {
+  const post = spyOn(apiClient, 'post').mockResolvedValueOnce({ trace: GSR_DRY_RUN_TRACE });
+  try {
+    await dryRunRouting({ model: 'claude-opus-5-5', api_key: 'client-key-secret' });
+    expect(post).toHaveBeenCalledWith('/routing/dry-run', {
+      model: 'claude-opus-5-5',
+      api_key: 'client-key-secret',
+    });
+  } finally {
+    post.mockRestore();
+  }
+});
+
 test('uses the credential card for successful predictions and cached estimates', () => {
   const predicted: RoutingTrace = {
     ...GSR_DRY_RUN_TRACE,
