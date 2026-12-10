@@ -106,11 +106,11 @@ export function RoutingDryRunFields({
         </span>
         <Select
           size="sm"
-          value={value.apiKeyLabel}
+          value={value.apiKey}
           options={keyOptions}
           disabled={disabled}
           ariaLabel={t('config_management.visual.routing_trace.api_key')}
-          onChange={(apiKeyLabel) => set({ apiKeyLabel })}
+          onChange={(apiKey) => set({ apiKey })}
         />
       </div>
       <div className={styles.field}>
