@@ -46,6 +46,9 @@
   --primary-color: #8b8680; // Primary action color
   --primary-hover: #7f7a74;
   --primary-active: #726d67;
+  // Filled controls need a darker fill than the accent used for text and focus rings.
+  --primary-solid: #5e5a56;
+  --primary-solid-hover: #6a655f;
   --primary-contrast: #ffffff;
 
   --success-color: #1b7d52;
@@ -211,11 +214,11 @@
   --border-primary: #d9d9d9;
   --border-hover: #c6c6c6;
 
-  --primary-color: #0e3f66;
-  --primary-hover: #15507f;
-  --primary-active: #0a3051;
-  --primary-solid: var(--primary-color);
-  --primary-solid-hover: var(--primary-hover);
+  --primary-color: #8b8680;
+  --primary-hover: #7f7a74;
+  --primary-active: #726d67;
+  --primary-solid: #5e5a56;
+  --primary-solid-hover: #6a655f;
   --primary-contrast: #ffffff;
 
   --success-color: #1b7d52;
@@ -282,24 +285,23 @@
   --floating-surface: #2a2723;
   --floating-shadow: 0 14px 30px rgba(0, 0, 0, 0.4);
 
-  --text-primary: #eeeef2;
-  --text-secondary: #adaeb8;
-  --text-tertiary: #858794;
-  --text-quaternary: #565865;
+  --text-primary: #f6f4f1;
+  --text-secondary: #c9c3bb;
+  --text-tertiary: #9c958d;
+  --text-quaternary: #6f6962;
   --text-muted: var(--text-tertiary);
 
-  --border-color: #2a2b32;
+  --border-color: #3a3530;
   --border-secondary: var(--border-color);
-  --border-primary: #383a44;
-  --border-hover: #4a4d59;
+  --border-primary: #4a453f;
+  --border-hover: #5a544d;
 
-  // 文字/描边用提亮的普鲁士蓝；填充仍是深普鲁士蓝 + 白字
-  --primary-color: #5fa8de;
-  --primary-hover: #7bbbe8;
-  --primary-active: #9ccbee;
-  --primary-solid: #1d5f8f;
-  --primary-solid-hover: #246ea4;
-  --primary-contrast: #f1f7fc;
+  --primary-color: #8b8680;
+  --primary-hover: #9a948e;
+  --primary-active: #a6a099;
+  --primary-solid: #5e5a56;
+  --primary-solid-hover: #6a655f;
+  --primary-contrast: #ffffff;
 
   --success-color: #3fb67f;
   --quota-medium-color: #ffd862;

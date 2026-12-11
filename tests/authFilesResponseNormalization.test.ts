@@ -49,6 +49,14 @@ describe('auth-files response normalization', () => {
     expect(result.files.map((file) => file.priority)).toEqual([undefined, -3]);
   });
 
+  test('maps quota_reserve to quotaReserves so quota bars can stripe the reserve', () => {
+    const [file] = normalizeAuthFilesResponse(
+      responseWithRawFiles([{ name: 'codex.json', quota_reserve: { weekly: 20, '5h': 10 } }])
+    ).files;
+
+    expect(file.quotaReserves).toEqual({ weekly: 20, '5h': 10 });
+  });
+
   test('surfaces the trimmed account email', () => {
     const result = normalizeAuthFilesResponse(
       responseWithRawFiles([{ name: 'codex-a.json', email: '  user@example.com  ' }])

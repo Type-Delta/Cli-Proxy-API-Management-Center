@@ -176,6 +176,8 @@
   --action-bg: var(--primary-color);
   --action-text: var(--primary-contrast);
   --action-hover: var(--primary-hover);
+  --primary-solid: var(--action-bg);
+  --primary-solid-hover: var(--action-hover);
 
   --success-color: #{$success};
   --warning-color: #{$error-text};
