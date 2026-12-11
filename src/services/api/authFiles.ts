@@ -20,6 +20,7 @@ import { normalizeAuthFileCooldowns, normalizeCooldownTimestamp } from './authFi
 import {
   normalizeQuotaReserveBypassKeys,
   normalizeQuotaReserveState,
+  normalizeQuotaReserves,
 } from '@/features/quota/quotaReserve';
 import { readLoadLimit } from '@/features/quota/loadLimit';
 
@@ -382,7 +383,9 @@ const normalizeAuthFileEntry = (
       ? { loadLimitSource: entry.load_limit_source }
       : {}),
     ...(readTextField(entry, 'load_pool') ? { loadPool: readTextField(entry, 'load_pool') } : {}),
-
+    ...(Object.keys(normalizeQuotaReserves(entry.quota_reserve)).length
+      ? { quotaReserves: normalizeQuotaReserves(entry.quota_reserve) }
+      : {}),
     ...(normalizeQuotaReserveBypassKeys(entry.quota_reserve_bypass_keys).length
       ? { quotaReserveBypassKeys: normalizeQuotaReserveBypassKeys(entry.quota_reserve_bypass_keys) }
       : {}),

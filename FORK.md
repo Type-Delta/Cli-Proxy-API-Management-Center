@@ -1231,13 +1231,15 @@ OpenAI-compatible provider rows now take their auth index from the first key ent
 reports it as `auth_index`; the provider transformers accept both `auth_index` and `auth-index`.
 The reserve editor uses that index to find the credential's quota bars.
 
+The auth-files list normalizer maps each entry's `quota_reserve` to `quotaReserves`, which is what the quota page and auth-file meters read. Commit `17cb75ba` dropped that mapping while adding load-limit fields, so bars lost their stripes while the editor still saved reserves; it is restored with a normalization test.
+
 The reserve editor derives available bars from the observed windows. A verified Ultra response without a five-hour window exposes its weekly reserves only; saved settings for unavailable bars remain removable rather than being silently discarded.
 
 **Implementation evidence:** `src/features/quota/quotaReserve.ts`, `src/services/api/transformers.ts`. Tests: `tests/quotaReserve.test.ts`, `tests/providerEditingV8.test.ts`, `tests/quotaSummary.test.ts`, `tests/claudeUltraQuota.test.ts`. `src/features/quota/quotaReserve.ts`, `src/features/quota/components/{QuotaReserveEditor.tsx,QuotaMeter.tsx,QuotaCard.tsx,QuotaSummary.tsx}`, `src/services/api/{transformers.ts,authFiles.ts}`, `src/features/providers/sheets/forms/BaseProviderForm.tsx`; tests: `tests/quotaReserve.test.ts`, `tests/providerEditingV8.test.ts`, `tests/quotaSummary.test.ts`, `tests/claudeUltraQuota.test.ts`, `tests/fixtures/claude-ultra-usage.json`.
 
-**Recorded validation:** On 2026-11-26, the upstream sync at `3866a168` passes pinned Bun 1.4.3 `bun run verify` (tests, ESLint, TypeScript and the production build). On 2026-11-18, Reserve bars, bypass keys, plugin/probe classification and first-key auth indexes remain; provider form changes preserve these fields. The pinned Bun 1.4.3 verification passes tests, ESLint, TypeScript and the production build; the post-repair run passes 3,539 tests.
+**Recorded validation:** On 2026-12-11, `tests/authFilesResponseNormalization.test.ts` failed before the mapping was restored and passes after; isolated headless Chrome with a mocked Codex usage response showed 2 quota fills and 0 reserve stripes on the deployed `43dda4c6` build, and 2 striped fills (stops 33.33% and 66.67%) plus striped summary segments on the Quota and Auth Files pages after the fix. On 2026-11-26, the upstream sync at `3866a168` passes pinned Bun 1.4.3 `bun run verify` (tests, ESLint, TypeScript and the production build). On 2026-11-18, Reserve bars, bypass keys, plugin/probe classification and first-key auth indexes remain; provider form changes preserve these fields. The pinned Bun 1.4.3 verification passes tests, ESLint, TypeScript and the production build; the post-repair run passes 3,539 tests.
 
-**Last updated:** 2026-11-26
+**Last updated:** 2026-12-11
 
 ### DL056 — Analytics reads revalidate against a cached response
 
@@ -2512,3 +2514,32 @@ compilation and the production build. Against a live local CPA the auth-file car
 the single-member pool and singular and plural peer counts. With two busy limit-1 credentials the dry run and event details showed the scale icon on the blocked credential, with the hover text "Routing gate: Load limit reached."
 
 **Last updated:** 2026-12-10
+
+### DL097 — Theme accent token completion after the upstream panel sync
+
+The v8 panel sync introduced `--primary-solid` and `--primary-solid-hover` for filled
+controls, but the merge replaced the fork's warm-gray dark accent with upstream Prussian blue.
+The built-in Wool Paper, Pure White, and Dark themes now declare both solid-action tokens. Their
+darker warm-gray fills keep white button labels above 4.5:1 while `--primary-color` remains the
+warm-gray accent used for text, focus rings, tabs, links, and badges. Dark restores the fork's
+warm ink and brown borders. Imported palettes derive both solid tokens from their own
+`--action-bg` and `--action-hover`, so toggles, selection checkboxes, provider actions, plugin
+actions, and shared form buttons change with the selected palette instead of retaining the
+built-in blue.
+The Analytics Pricing primary button (`Analytics.module.scss` `.btnPrimary`) uses the same solid tokens.
+
+**Implementation evidence:** `src/styles/{themes.scss,_palette.scss}`,
+`src/features/analytics/Analytics.module.scss`; test
+`tests/themeAccent.test.ts`.
+
+**Recorded validation:** On 2026-12-11, Bun 1.4.3 `bun run verify` passed 3,966 tests with 8
+optional browser checks skipped, ESLint (one existing `react-hooks/exhaustive-deps` warning),
+TypeScript compilation, and the single-file production build. An isolated headless Chrome audit
+at 1440px captured AI Providers, Dashboard, Config Panel, Quota, Routing, OAuth, Auth Files,
+Usage/Analytics, Management Keys, and Plugins in built-in light, built-in dark, Terra, and Lilac
+Mist. Before the fix, 6 dark-theme screenshots still contained the merged blue fill; after the
+fix, none did. The AI Providers Add provider action and enabled toggle, Config Panel Add API Key
+action and checked toggles, and Management Keys Add key action resolved the warm-gray or selected
+palette accent, with no console errors.
+
+**Last updated:** 2026-12-11

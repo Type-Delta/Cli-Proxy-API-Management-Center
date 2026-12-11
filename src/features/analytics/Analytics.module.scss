@@ -72,11 +72,11 @@
 }
 
 .btnPrimary {
-  background: var(--primary-color);
+  background: var(--primary-solid);
   color: var(--primary-contrast);
 
   &:hover:not(:disabled) {
-    background: var(--primary-hover);
+    background: var(--primary-solid-hover);
   }
 
   &:active:not(:disabled) {
