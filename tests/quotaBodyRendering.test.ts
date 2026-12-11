@@ -459,8 +459,9 @@ describe('ZaiQuotaBody', () => {
     };
     const markup = renderToStaticMarkup(createElement(ZaiQuotaBody, { quota, classes }));
 
-    expect(markup).toContain('5-hour');
-    expect(markup).toContain('Weekly');
+    // Window names follow the shared "<period> limit" wording used by every provider.
+    expect(markup).toContain('5-hour limit');
+    expect(markup).toContain('Weekly limit');
     expect(markup).toContain(
       'class="planMetaLabel">Plan</span><span class="planMetaValue">lite</span>'
     );
@@ -510,6 +511,8 @@ describe('OpenCodeGoQuotaBody', () => {
     expect(markup).toContain(
       'class="planMetaLabel">Plan</span><span class="planMetaValue">Go</span>'
     );
+    expect(markup).toContain('Rolling limit');
+    expect(markup).toContain('Weekly limit');
     expect(markup).toContain('36%');
     expect(markup).toContain('35%');
     expect(markup).not.toContain('% used');
@@ -668,5 +671,43 @@ describe('quota group notes', () => {
     );
     expect(markup).toContain('hidden="">Shared by every model</span>');
     expect(markup).not.toContain('antigravityQuotaGroupDescription');
+  });
+});
+
+describe('quota window wording', () => {
+  test('every provider names its usage windows "<period> limit"', async () => {
+    const en = (await Bun.file('src/i18n/locales/en.json').json()) as Record<
+      string,
+      Record<string, unknown>
+    >;
+    const windowKeys = [
+      'antigravity_quota.five_hour_limit',
+      'antigravity_quota.daily_limit',
+      'antigravity_quota.weekly_limit',
+      'antigravity_quota.monthly_limit',
+      'claude_quota.five_hour',
+      'claude_quota.seven_day',
+      'codex_quota.primary_window',
+      'codex_quota.secondary_window',
+      'codex_quota.team_secondary_window',
+      'copilot_quota.premium',
+      'devin_quota.daily',
+      'devin_quota.weekly',
+      'kimi_quota.weekly_limit',
+      'kimi_quota.monthly_limit',
+      'meta_quota.weekly',
+      'opencode_go_quota.rolling',
+      'opencode_go_quota.weekly',
+      'opencode_go_quota.monthly',
+      'opendesign_quota.five_hour',
+      'opendesign_quota.weekly',
+      'xai_quota.weekly_limit',
+      'zai_quota.five_hour',
+      'zai_quota.weekly',
+    ];
+    for (const key of windowKeys) {
+      const [namespace, name] = key.split('.');
+      expect(`${key}: ${String(en[namespace]?.[name])}`).toMatch(/: .+ limit$/);
+    }
   });
 });

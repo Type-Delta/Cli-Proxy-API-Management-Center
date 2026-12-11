@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useInterval } from '@/hooks/useInterval';
 import { useHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { useRevealOnScroll } from '@/hooks/motion';
@@ -22,6 +22,7 @@ import {
   type QuotaProviderType,
   type ResolvedTheme,
 } from '@/features/authFiles/constants';
+import { readAuthFilesFocus } from './focusCredential';
 import { apiClient } from '@/services/api/client';
 import { CredentialRecoveryDialog } from './components/CredentialRecoveryDialog';
 import { AuthFileCard } from '@/features/authFiles/components/AuthFileCard';
@@ -265,6 +266,21 @@ export function AuthFilesPage() {
     setLayout(readCardLayout(AUTH_FILES_CARD_LAYOUT_KEY, compactFallback ? 'compact' : 'even'));
     setUiStateHydrated(true);
   }, []);
+
+  // Another page (e.g. Quota) can open this page focused on one credential. Applied after
+  // hydration so it wins over the persisted filters, then cleared so a reload does not repeat it.
+  const location = useLocation();
+  const focusRequest = readAuthFilesFocus(location.state);
+  useEffect(() => {
+    if (!uiStateHydrated || !focusRequest) return;
+    setFilter(focusRequest.type || 'all');
+    setStatusFilterMode('all');
+    setSearch(focusRequest.name);
+    setPage(1);
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+    // focusRequest is re-read from location.state on every render; key on the state object.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uiStateHydrated, location.state]);
 
   useEffect(() => {
     if (!uiStateHydrated) return;

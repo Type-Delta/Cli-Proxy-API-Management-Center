@@ -100,6 +100,24 @@
   @include text-ellipsis;
 }
 
+/* The name opens Auth Files filtered to this credential. */
+.fileLink {
+  border-radius: 3px;
+  text-decoration: none;
+  text-underline-offset: 3px;
+  transition: color var(--dur-hover) var(--ease-out-strong);
+
+  &:hover {
+    color: var(--primary-color);
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+  }
+}
+
 /* ---------- Body: meta column + quota area ---------- */
 
 /* The row's second line carries two groups: the meta column (plan chips plus the Codex

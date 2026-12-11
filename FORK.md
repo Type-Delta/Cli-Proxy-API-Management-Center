@@ -2524,3 +2524,22 @@ compilation and the production build. Against a live local CPA the auth-file car
 the single-member pool and singular and plural peer counts. With two busy limit-1 credentials the dry run and event details showed the scale icon on the blocked credential, with the hover text "Routing gate: Load limit reached."
 
 **Last updated:** 2026-12-10
+
+### DL097 — Quota credential links and shared window wording
+
+Each Quota Management card's credential name is a link to Auth Files. It passes the file name and
+provider type in router history state (not the URL, so credential file names stay out of shareable
+links). Auth Files applies the request after restoring its persisted UI state: it selects that
+provider tab, resets the status filter to All, searches for the file name, returns to page one, then
+clears the history state so a reload keeps the user's own filters.
+
+Quota windows use one wording across providers and locales: "<period> limit" ("5-hour limit",
+"Weekly limit", "Monthly limit", "Rolling limit"). Z.ai, OpenCode Go and OpenDesign previously showed
+bare period names and Copilot showed "Monthly quota"; Chinese Codex labels now use the same monthly
+term as the other providers, and Vietnamese no longer leaves some window names untranslated.
+
+**Implementation evidence:** `src/features/authFiles/{focusCredential.ts,AuthFilesPage.tsx}`, `src/features/quota/components/{QuotaCard.tsx,QuotaCard.module.scss}`, `src/i18n/locales/**`; tests: `tests/authFilesFocus.test.ts`, `tests/quotaBodyRendering.test.ts` (rendered labels and a wording guard over every provider's window keys).
+
+**Recorded validation:** Focused tests, locale parity, ESLint and TypeScript pass. In a browser against a loopback CPA with four OAuth credentials, clicking `codex-dave.json` on Quota opened Auth Files on the Codex tab with status All and search `codex-dave.json`, showing only that card, with router state cleared afterwards.
+
+**Last updated:** 2026-12-11

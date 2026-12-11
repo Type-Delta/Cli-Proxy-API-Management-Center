@@ -2146,7 +2146,7 @@
     "loading": "Querying GitHub Copilot quota…",
     "load_failed": "Failed to query quota: {{message}}",
     "remaining": "{{percent}}% remaining",
-    "premium": "Monthly quota",
+    "premium": "Monthly limit",
     "unavailable": "Quota unavailable. Check the Copilot credential and try again.",
     "read_only_unavailable": "Copilot quota refresh reads the credential file and is unavailable in read-only sessions."
   },
@@ -2207,8 +2207,8 @@
     "load_failed": "Failed to load quota: {{message}}",
     "missing_auth_index": "Auth file missing auth_index",
     "empty_data": "No Z.AI quota data available",
-    "five_hour": "{{number}}-hour",
-    "weekly": "Weekly",
+    "five_hour": "{{number}}-hour limit",
+    "weekly": "Weekly limit",
     "remaining_credits": "{{remaining}} / {{limit}} credits left",
     "plan_label": "Plan"
   },
@@ -2221,9 +2221,9 @@
     "load_failed": "Failed to load quota: {{message}}",
     "missing_auth_index": "Auth file missing auth_index",
     "empty_data": "No OpenCode Go quota data available",
-    "rolling": "Rolling",
-    "weekly": "Weekly",
-    "monthly": "Monthly",
+    "rolling": "Rolling limit",
+    "weekly": "Weekly limit",
+    "monthly": "Monthly limit",
     "plan_label": "Plan",
     "plan_value": "Go"
   },
@@ -2239,8 +2239,8 @@
     "empty_data": "No OpenDesign quota data available",
     "workspace_mismatch": "The quota response belongs to a different workspace",
     "no_plan": "No Design Plan quota",
-    "five_hour": "5-hour",
-    "weekly": "Weekly",
+    "five_hour": "5-hour limit",
+    "weekly": "Weekly limit",
     "remaining_credits": "{{remaining}} / {{limit}} credits left",
     "plan_label": "Plan",
     "plan_unknown": "Unknown",
@@ -3898,7 +3898,8 @@
     "weekday_wed": "Wed",
     "weekday_thu": "Thu",
     "weekday_fri": "Fri",
-    "weekday_sat": "Sat"
+    "weekday_sat": "Sat",
+    "open_in_auth_files": "Open {{name}} in Auth Files"
   },
   "routing": {
     "title": "Routing",

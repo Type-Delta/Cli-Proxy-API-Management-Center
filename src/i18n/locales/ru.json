@@ -2125,7 +2125,7 @@
     "loading": "Запрос квоты GitHub Copilot…",
     "load_failed": "Не удалось запросить квоту: {{message}}",
     "remaining": "Осталось {{percent}}%",
-    "premium": "Месячная квота",
+    "premium": "Месячный лимит",
     "unavailable": "Квота недоступна. Проверьте учётные данные Copilot и повторите попытку.",
     "read_only_unavailable": "Обновление квоты Copilot читает файл учётных данных и недоступно в сеансах только для чтения."
   },
@@ -2207,8 +2207,8 @@
     "load_failed": "Не удалось загрузить квоту: {{message}}",
     "missing_auth_index": "В файле авторизации отсутствует auth_index",
     "empty_data": "Данные квоты Z.AI отсутствуют",
-    "five_hour": "{{number}}-часовое окно",
-    "weekly": "Недельное окно",
+    "five_hour": "Лимит на {{number}} ч.",
+    "weekly": "Недельный лимит",
     "remaining_credits": "осталось {{remaining}} / {{limit}} кредитов",
     "plan_label": "План"
   },
@@ -2221,9 +2221,9 @@
     "load_failed": "Не удалось загрузить квоту: {{message}}",
     "missing_auth_index": "В файле авторизации отсутствует auth_index",
     "empty_data": "Данные квоты OpenCode Go отсутствуют",
-    "rolling": "Скользящее окно",
-    "weekly": "Недельное окно",
-    "monthly": "Месячное окно",
+    "rolling": "Скользящий лимит",
+    "weekly": "Недельный лимит",
+    "monthly": "Месячный лимит",
     "plan_label": "План",
     "plan_value": "Go"
   },
@@ -2239,8 +2239,8 @@
     "empty_data": "Данные квоты OpenDesign отсутствуют",
     "workspace_mismatch": "Ответ о квоте относится к другому рабочему пространству",
     "no_plan": "Нет квоты Design Plan",
-    "five_hour": "5 часов",
-    "weekly": "Недельное окно",
+    "five_hour": "Лимит на 5 часов",
+    "weekly": "Недельный лимит",
     "remaining_credits": "Осталось {{remaining}} / {{limit}} кредитов",
     "plan_label": "План",
     "plan_unknown": "Неизвестно",
@@ -3898,7 +3898,8 @@
     "weekday_wed": "Ср",
     "weekday_thu": "Чт",
     "weekday_fri": "Пт",
-    "weekday_sat": "Сб"
+    "weekday_sat": "Сб",
+    "open_in_auth_files": "Открыть {{name}} в разделе «Файлы аутентификации»"
   },
   "routing": {
     "title": "Маршрутизация",

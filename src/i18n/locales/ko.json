@@ -2146,7 +2146,7 @@
     "loading": "GitHub Copilot 할당량 조회 중…",
     "load_failed": "할당량 조회 실패: {{message}}",
     "remaining": "{{percent}}% 남음",
-    "premium": "월간 할당량",
+    "premium": "월간 한도",
     "unavailable": "할당량을 확인할 수 없습니다. Copilot 자격 증명을 확인한 후 다시 시도하세요.",
     "read_only_unavailable": "Copilot 할당량 새로 고침은 자격 증명 파일을 읽어야 하므로 읽기 전용 세션에서는 사용할 수 없습니다."
   },
@@ -2207,8 +2207,8 @@
     "load_failed": "할당량 로드 실패: {{message}}",
     "missing_auth_index": "인증 파일에 auth_index가 없습니다",
     "empty_data": "사용 가능한 Z.AI 할당량 데이터가 없습니다",
-    "five_hour": "{{number}}시간",
-    "weekly": "주간",
+    "five_hour": "{{number}}시간 한도",
+    "weekly": "주간 한도",
     "remaining_credits": "{{remaining}} / {{limit}} 크레딧 남음",
     "plan_label": "플랜"
   },
@@ -2221,9 +2221,9 @@
     "load_failed": "할당량 로드 실패: {{message}}",
     "missing_auth_index": "인증 파일에 auth_index가 없습니다",
     "empty_data": "사용 가능한 OpenCode Go 할당량 데이터가 없습니다",
-    "rolling": "롤링",
-    "weekly": "주간",
-    "monthly": "월간",
+    "rolling": "롤링 한도",
+    "weekly": "주간 한도",
+    "monthly": "월간 한도",
     "plan_label": "플랜",
     "plan_value": "Go"
   },
@@ -2239,8 +2239,8 @@
     "empty_data": "사용 가능한 OpenDesign 할당량 데이터가 없습니다",
     "workspace_mismatch": "할당량 응답이 다른 작업 공간에 속합니다",
     "no_plan": "Design Plan 할당량이 없습니다",
-    "five_hour": "5시간",
-    "weekly": "주간",
+    "five_hour": "5시간 한도",
+    "weekly": "주간 한도",
     "remaining_credits": "{{remaining}} / {{limit}} 크레딧 남음",
     "plan_label": "플랜",
     "plan_unknown": "알 수 없음",
@@ -3898,7 +3898,8 @@
     "weekday_wed": "수",
     "weekday_thu": "목",
     "weekday_fri": "금",
-    "weekday_sat": "토"
+    "weekday_sat": "토",
+    "open_in_auth_files": "인증 파일에서 {{name}} 열기"
   },
   "routing": {
     "title": "라우팅",

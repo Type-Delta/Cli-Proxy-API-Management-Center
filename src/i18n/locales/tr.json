@@ -2146,7 +2146,7 @@
     "loading": "GitHub Copilot Kotası Sorgulanıyor…",
     "load_failed": "Kota Sorgulanamadı: {{message}}",
     "remaining": "%{{percent}} Kaldı",
-    "premium": "Aylık kota",
+    "premium": "Aylık Sınır",
     "unavailable": "Kota alınamadı. Copilot kimlik bilgilerini kontrol edip tekrar deneyin.",
     "read_only_unavailable": "Copilot kota yenilemesi kimlik bilgisi dosyasını okur ve salt okunur oturumlarda kullanılamaz."
   },
@@ -2207,8 +2207,8 @@
     "load_failed": "Kota yüklenemedi: {{message}}",
     "missing_auth_index": "Kimlik doğrulama dosyasında auth_index eksik",
     "empty_data": "Z.AI kota verisi mevcut değil",
-    "five_hour": "{{number}}-saat",
-    "weekly": "Haftalık",
+    "five_hour": "{{number}} Saatlik Sınır",
+    "weekly": "Haftalık Sınır",
     "remaining_credits": "{{remaining}} / {{limit}} kredi kaldı",
     "plan_label": "Planı"
   },
@@ -2221,9 +2221,9 @@
     "load_failed": "Kota yüklenemedi: {{message}}",
     "missing_auth_index": "Kimlik doğrulama dosyasında auth_index eksik",
     "empty_data": "OpenCode Go kota verisi yok",
-    "rolling": "Yuvarlanma",
-    "weekly": "Haftalık",
-    "monthly": "Aylık",
+    "rolling": "Kayan Sınır",
+    "weekly": "Haftalık Sınır",
+    "monthly": "Aylık Sınır",
     "plan_label": "Planı",
     "plan_value": "Git"
   },
@@ -2239,8 +2239,8 @@
     "empty_data": "OpenDesign kota verisi yok",
     "workspace_mismatch": "Kota yanıtı farklı bir çalışma alanına ait",
     "no_plan": "Design Plan kotası yok",
-    "five_hour": "5 saat",
-    "weekly": "Haftalık",
+    "five_hour": "5 Saatlik Sınır",
+    "weekly": "Haftalık Sınır",
     "remaining_credits": "{{remaining}} / {{limit}} kredi kaldı",
     "plan_label": "Planı",
     "plan_unknown": "Bilinmiyor",
@@ -3898,7 +3898,8 @@
     "weekday_wed": "Çar",
     "weekday_thu": "Per",
     "weekday_fri": "Cum",
-    "weekday_sat": "Cmt"
+    "weekday_sat": "Cmt",
+    "open_in_auth_files": "{{name}} öğesini Kimlik Dosyaları sayfasında aç"
   },
   "routing": {
     "title": "Yönlendirme",

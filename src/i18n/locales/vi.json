@@ -2150,8 +2150,8 @@
     "load_failed": "Failed to load quota: {{message}}",
     "missing_auth_index": "Auth file missing auth_index",
     "empty_data": "No Z.AI quota data available",
-    "five_hour": "{{number}}-hour",
-    "weekly": "Weekly",
+    "five_hour": "Giới hạn {{number}} giờ",
+    "weekly": "Giới hạn tuần",
     "remaining_credits": "{{remaining}} / {{limit}} credits left",
     "plan_label": "Plan"
   },
@@ -2164,9 +2164,9 @@
     "load_failed": "Failed to load quota: {{message}}",
     "missing_auth_index": "Auth file missing auth_index",
     "empty_data": "No OpenCode Go quota data available",
-    "rolling": "Rolling",
-    "weekly": "Weekly",
-    "monthly": "Monthly",
+    "rolling": "Giới hạn cuộn",
+    "weekly": "Giới hạn tuần",
+    "monthly": "Giới hạn tháng",
     "plan_label": "Plan",
     "plan_value": "Go"
   },
@@ -2182,8 +2182,8 @@
     "empty_data": "Không có dữ liệu hạn mức OpenDesign",
     "workspace_mismatch": "Phản hồi hạn mức thuộc không gian làm việc khác",
     "no_plan": "Không có hạn mức Design Plan",
-    "five_hour": "5 giờ",
-    "weekly": "Hàng tuần",
+    "five_hour": "Giới hạn 5 giờ",
+    "weekly": "Giới hạn tuần",
     "remaining_credits": "Còn {{remaining}} / {{limit}} tín dụng",
     "plan_label": "Gói",
     "plan_unknown": "Không rõ",
@@ -3841,7 +3841,8 @@
     "search_empty_title": "Không có tài khoản phù hợp",
     "search_empty_desc": "Hãy thử tên file hoặc email khác, hoặc xóa tìm kiếm.",
     "search_clear": "Xóa tìm kiếm",
-    "description": "Theo dõi trạng thái quota OAuth của credential Antigravity, Codex, Claude, Kimi và xAI."
+    "description": "Theo dõi trạng thái quota OAuth của credential Antigravity, Codex, Claude, Kimi và xAI.",
+    "open_in_auth_files": "Mở {{name}} trong File xác thực"
   },
   "routing": {
     "title": "Định tuyến",
@@ -4832,7 +4833,7 @@
     "loading": "Đang truy vấn quota GitHub Copilot…",
     "load_failed": "Truy vấn quota thất bại: {{message}}",
     "remaining": "Còn lại {{percent}}%",
-    "premium": "Hạn mức hằng tháng",
+    "premium": "Giới hạn tháng",
     "unavailable": "Không thể lấy hạn mức. Hãy kiểm tra thông tin xác thực Copilot và thử lại.",
     "read_only_unavailable": "Làm mới hạn mức Copilot cần đọc tệp thông tin xác thực nên không khả dụng trong phiên chỉ đọc."
   },
