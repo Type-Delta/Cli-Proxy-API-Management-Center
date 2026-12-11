@@ -2,6 +2,8 @@ import type {
   AnalyticsJobResult,
   AnalyticsRange as AnalyticsResolvedRange,
   AnalyticsRepriceChange,
+  AnalyticsRollupModelChange,
+  AnalyticsModelAlias,
   AnalyticsRepriceRequest,
   PricingRule,
   PricingSnapshot,
@@ -291,6 +293,11 @@ export function pricingDraftForMissing(
 export type RepriceSummary = {
   dryRun: boolean;
   matched: number;
+  /** Retained rollup rows merged (or, for a dry run, to merge) by model aliases. Permanent. */
+  rollupChanges: AnalyticsRollupModelChange[];
+  rollupGroups: number;
+  rollupBuckets: number;
+  rollupsMerged: boolean;
   /** Absent when CPA predates before/after reporting. */
   changedEvents?: number;
   beforeCost?: string;
@@ -315,6 +322,8 @@ function readRepriceChange(value: unknown): AnalyticsRepriceChange | null {
   return {
     provider: typeof row.provider === 'string' ? row.provider : '',
     model: row.model,
+    before_model:
+      typeof row.before_model === 'string' && row.before_model ? row.before_model : undefined,
     before_rule_id: typeof row.before_rule_id === 'string' ? row.before_rule_id : undefined,
     after_rule_id: typeof row.after_rule_id === 'string' ? row.after_rule_id : undefined,
     events,
@@ -322,6 +331,19 @@ function readRepriceChange(value: unknown): AnalyticsRepriceChange | null {
     after_cost_usd: after,
     before_unpriced_tokens: finiteNumber(row.before_unpriced_tokens) ?? 0,
     after_unpriced_tokens: finiteNumber(row.after_unpriced_tokens) ?? 0,
+  };
+}
+
+function readRollupChange(value: unknown): AnalyticsRollupModelChange | null {
+  if (!value || typeof value !== 'object') return null;
+  const row = value as Record<string, unknown>;
+  if (typeof row.model !== 'string' || typeof row.target !== 'string') return null;
+  return {
+    provider: typeof row.provider === 'string' ? row.provider : '',
+    model: row.model,
+    target: row.target,
+    buckets: finiteNumber(row.buckets) ?? 0,
+    attempts: finiteNumber(row.attempts) ?? 0,
   };
 }
 
@@ -333,9 +355,16 @@ export function readRepriceSummary(result: AnalyticsJobResult | undefined): Repr
   const changes = Array.isArray(result.changes)
     ? result.changes.map(readRepriceChange).filter((row) => row !== null)
     : [];
+  const rollupChanges = Array.isArray(result.rollup_changes)
+    ? result.rollup_changes.map(readRollupChange).filter((row) => row !== null)
+    : [];
   return {
     dryRun: result.dry_run === true,
     matched,
+    rollupChanges,
+    rollupGroups: finiteNumber(result.rollup_change_groups) ?? rollupChanges.length,
+    rollupBuckets: finiteNumber(result.rollup_buckets) ?? 0,
+    rollupsMerged: result.rollups_merged === true,
     changedEvents: finiteNumber(result.changed_events),
     beforeCost: decimalString(result.before_cost_usd),
     afterCost: decimalString(result.after_cost_usd),
@@ -359,4 +388,112 @@ export function usdDelta(before: string, after: string): string {
   const whole = magnitude / 1_000_000_000n;
   const fraction = (magnitude % 1_000_000_000n).toString().padStart(9, '0').replace(/0+$/, '');
   return `${sign}${whole}${fraction ? `.${fraction}` : ''}`;
+}
+
+/** Reprocess every stored event and retained rollup, beyond the 400-day query range. */
+export function buildAllHistoryRepriceRequest(
+  dryRun: boolean,
+  timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+): AnalyticsRepriceRequest {
+  return { all_history: true, time_zone: timeZone, dry_run: dryRun };
+}
+
+/**
+ * Glob match where each '*' matches any run of characters and '/' has no special meaning.
+ * Mirrors CPA's analytics model alias matching.
+ */
+export function matchModelPattern(pattern: string, value: string): boolean {
+  const parts = pattern.split('*');
+  if (parts.length === 1) return pattern === value;
+  if (!value.startsWith(parts[0])) return false;
+  let rest = value.slice(parts[0].length);
+  const last = parts[parts.length - 1];
+  for (const part of parts.slice(1, -1)) {
+    const index = rest.indexOf(part);
+    if (index < 0) return false;
+    rest = rest.slice(index + part.length);
+  }
+  return rest.length >= last.length && rest.endsWith(last);
+}
+
+/**
+ * The model CPA records for an observed model: exact patterns beat globs, provider-scoped
+ * aliases beat global ones, and list order breaks ties.
+ */
+export function resolveModelAlias(aliases: AnalyticsModelAlias[], provider: string, model: string) {
+  for (const exact of [true, false]) {
+    for (const providerSpecific of [true, false]) {
+      for (const alias of aliases) {
+        const aliasProvider = alias.provider ?? '';
+        if (alias.pattern.includes('*') === exact) continue;
+        if (providerSpecific ? !aliasProvider || aliasProvider !== provider : aliasProvider)
+          continue;
+        if (exact ? alias.pattern === model : matchModelPattern(alias.pattern, model))
+          return alias.target;
+      }
+    }
+  }
+  return model;
+}
+
+export type ModelAliasDraft = { provider: string; pattern: string; target: string };
+
+export type ModelAliasError =
+  'required' | 'wildcard_only' | 'target_pattern' | 'self' | 'duplicate' | 'chain';
+
+export const modelAliasFromDraft = (draft: ModelAliasDraft): AnalyticsModelAlias => ({
+  ...(draft.provider.trim() ? { provider: draft.provider.trim() } : {}),
+  pattern: draft.pattern.trim(),
+  target: draft.target.trim(),
+});
+
+/**
+ * Validates a draft against the other aliases, as CPA does on save: every target must resolve
+ * to itself, so one resolution is final.
+ */
+export function validateModelAliasDraft(
+  draft: ModelAliasDraft,
+  aliases: AnalyticsModelAlias[],
+  editingIndex?: number
+): ModelAliasError | null {
+  const alias = modelAliasFromDraft(draft);
+  if (!alias.pattern || !alias.target) return 'required';
+  if (!alias.pattern.split('*').join('')) return 'wildcard_only';
+  if (alias.target.includes('*')) return 'target_pattern';
+  if (alias.pattern === alias.target) return 'self';
+  const others = aliases.filter((_, index) => index !== editingIndex);
+  if (
+    others.some(
+      (other) =>
+        (other.provider ?? '') === (alias.provider ?? '') && other.pattern === alias.pattern
+    )
+  )
+    return 'duplicate';
+  const next = [...others, alias];
+  const providers = ['', ...next.map((entry) => entry.provider ?? '').filter(Boolean)];
+  for (const entry of next) {
+    const scopes = entry.provider ? [entry.provider] : providers;
+    if (scopes.some((provider) => resolveModelAlias(next, provider, entry.target) !== entry.target))
+      return 'chain';
+  }
+  return null;
+}
+
+/** Known model IDs a pattern would record under its target, for the editor preview. */
+export function modelAliasMatches(
+  alias: AnalyticsModelAlias,
+  known: { provider: string; model: string }[]
+) {
+  const matches = new Set<string>();
+  for (const entry of known) {
+    if (alias.provider && entry.provider !== alias.provider) continue;
+    if (entry.model === alias.target) continue;
+    if (
+      alias.pattern.includes('*')
+        ? matchModelPattern(alias.pattern, entry.model)
+        : alias.pattern === entry.model
+    )
+      matches.add(entry.model);
+  }
+  return [...matches].sort((left, right) => left.localeCompare(right));
 }
