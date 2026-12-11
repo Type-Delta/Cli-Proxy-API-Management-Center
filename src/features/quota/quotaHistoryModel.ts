@@ -55,11 +55,13 @@ export function quotaHistoryInputs(
             window_id:
               entry.type === 'opencode-go'
                 ? window.id.replace(/^opencode-go-/, '')
-                : entry.type === 'zai'
-                  ? window.id.includes('week')
-                    ? 'weekly'
-                    : window.id.replace(/^zai-hour-(\d+)$/, '$1h')
-                  : window.id,
+                : entry.type === 'opendesign'
+                  ? window.id
+                  : entry.type === 'zai'
+                    ? window.id.includes('week')
+                      ? 'weekly'
+                      : window.id.replace(/^zai-hour-(\d+)$/, '$1h')
+                    : window.id,
             remaining_percent: window.remainingPercent,
             reset_at: window.resetAtMs === null ? null : new Date(window.resetAtMs).toISOString(),
             period_hours: window.periodHours ?? null,

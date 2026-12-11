@@ -16,6 +16,7 @@ import {
   readQuotaReserveBypassKeys,
   readQuotaReserves,
 } from '@/features/quota/quotaReserve';
+import { buildLoadLimitPatch, readLoadLimitDraft } from '@/features/quota/loadLimit';
 import type { AuthFileItem } from '@/types';
 import { useNotificationStore } from '@/stores';
 import {
@@ -63,7 +64,8 @@ export type PrefixProxyEditorField =
   | 'excludedModelsText'
   | 'headersText'
   | 'quotaReserves'
-  | 'quotaReserveBypassKeys';
+  | 'quotaReserveBypassKeys'
+  | 'loadLimit';
 
 export type PrefixProxyEditorFieldValue =
   string | boolean | CredentialPolicyValue | Record<string, number> | string[];
@@ -107,6 +109,8 @@ export type PrefixProxyEditorState = {
   quotaReservesTouched: boolean;
   quotaReserveBypassKeys: string[];
   quotaReserveBypassKeysTouched: boolean;
+  loadLimit: string;
+  loadLimitTouched: boolean;
 };
 
 export type UseAuthFilesPrefixProxyEditorOptions = {
@@ -438,6 +442,14 @@ export const buildAuthFileFieldsPatch = (
     )
   );
 
+  Object.assign(
+    patch,
+    buildLoadLimitPatch({
+      limit: editor.loadLimit,
+      touched: editor.loadLimitTouched,
+    })
+  );
+
   Object.assign(patch, buildCredentialPolicyPatch(original, editor.policy));
   return patch;
 };
@@ -524,6 +536,14 @@ const buildPrefixProxyUpdatedText = (
       next.quota_reserve_bypass_keys = patch.quota_reserve_bypass_keys;
     } else {
       delete next.quota_reserve_bypass_keys;
+    }
+  }
+
+  if (patch.load_limit !== undefined) {
+    if (patch.load_limit) {
+      next.load_limit = patch.load_limit;
+    } else {
+      delete next.load_limit;
     }
   }
 
@@ -629,6 +649,8 @@ export function useAuthFilesPrefixProxyEditor(
       quotaReservesTouched: false,
       quotaReserveBypassKeys: [],
       quotaReserveBypassKeysTouched: false,
+      loadLimit: '',
+      loadLimitTouched: false,
     });
 
     try {
@@ -680,6 +702,7 @@ export function useAuthFilesPrefixProxyEditor(
       const headers = json.headers;
       const quotaReserves = readQuotaReserves(json);
       const quotaReserveBypassKeys = readQuotaReserveBypassKeys(json);
+      const loadLimit = readLoadLimitDraft(json);
       let headersText = '';
       let headersError: string | null = null;
       if (headers !== undefined) {
@@ -723,6 +746,8 @@ export function useAuthFilesPrefixProxyEditor(
           quotaReservesTouched: false,
           quotaReserveBypassKeys,
           quotaReserveBypassKeysTouched: false,
+          loadLimit: loadLimit.limit === null ? '' : String(loadLimit.limit),
+          loadLimitTouched: false,
           error: null,
         };
       });
@@ -804,6 +829,14 @@ export function useAuthFilesPrefixProxyEditor(
           ...prev,
           quotaReserveBypassKeys: value.filter((item): item is string => typeof item === 'string'),
           quotaReserveBypassKeysTouched: true,
+        };
+      }
+      if (field === 'loadLimit') {
+        const limit = String(value);
+        return {
+          ...prev,
+          loadLimit: limit.trim(),
+          loadLimitTouched: true,
         };
       }
       if (field === 'headersText') {

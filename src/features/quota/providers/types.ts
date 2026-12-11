@@ -18,6 +18,7 @@ import type {
   CopilotQuotaState,
   GoogleUltraQuotaState,
   MetaQuotaState,
+  OpenDesignQuotaState,
   PluginQuotaState,
   XaiQuotaState,
   ZaiQuotaState,
@@ -39,6 +40,7 @@ export type QuotaProviderType =
   | 'google-ultra'
   | 'meta'
   | 'opencode-go'
+  | 'opendesign'
   | 'plugin'
   | 'xai'
   | 'zai'
@@ -53,6 +55,7 @@ export interface QuotaStore {
   kimiQuota: Record<string, KimiQuotaState>;
   kiroQuota: Record<string, KiroQuotaState>;
   opencodeGoQuota: Record<string, OpenCodeGoQuotaState>;
+  opendesignQuota: Record<string, OpenDesignQuotaState>;
   copilotQuota: Record<string, CopilotQuotaState>;
   googleUltraQuota: Record<string, GoogleUltraQuotaState>;
   metaQuota: Record<string, MetaQuotaState>;
@@ -66,6 +69,7 @@ export interface QuotaStore {
   setKimiQuota: (updater: QuotaUpdater<Record<string, KimiQuotaState>>) => void;
   setKiroQuota: (updater: QuotaUpdater<Record<string, KiroQuotaState>>) => void;
   setOpenCodeGoQuota: (updater: QuotaUpdater<Record<string, OpenCodeGoQuotaState>>) => void;
+  setOpendesignQuota: (updater: QuotaUpdater<Record<string, OpenDesignQuotaState>>) => void;
   setCopilotQuota: (updater: QuotaUpdater<Record<string, CopilotQuotaState>>) => void;
   setGoogleUltraQuota: (updater: QuotaUpdater<Record<string, GoogleUltraQuotaState>>) => void;
   setMetaQuota: (updater: QuotaUpdater<Record<string, MetaQuotaState>>) => void;

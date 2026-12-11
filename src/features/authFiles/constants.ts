@@ -5,6 +5,8 @@ import iconCodex from '@/assets/icons/codex.svg';
 import iconMeta from '@/assets/icons/meta.svg';
 import iconOpencode from '@/assets/icons/opencode.svg';
 import iconOpencodeDark from '@/assets/icons/opencode-dark.svg';
+import iconOpendesign from '@/assets/icons/opendesign.svg';
+import iconOpendesignDark from '@/assets/icons/opendesign-dark.svg';
 import iconCopilot from '@/assets/icons/copilot.svg';
 import iconDevin from '@/assets/icons/devin.svg';
 import iconDevinDark from '@/assets/icons/devin-dark.svg';
@@ -45,6 +47,7 @@ export type QuotaProviderType =
   | 'meta'
   | 'google-ultra'
   | 'opencode-go'
+  | 'opendesign'
   | 'plugin'
   | 'xai'
   | 'zai';
@@ -64,6 +67,7 @@ export const QUOTA_PROVIDER_TYPES = new Set<QuotaProviderType>([
   'plugin',
   'xai',
   'opencode-go',
+  'opendesign',
   'zai',
 ]);
 
@@ -80,6 +84,7 @@ export const OAUTH_PROVIDER_PRESETS = [
   'devin',
   'kiro',
   'kimi',
+  'opendesign',
 ];
 
 const OAUTH_PROVIDER_EXCLUDES = new Set(['all', 'unknown', 'empty']);
@@ -124,6 +129,7 @@ export const AUTH_FILE_ICONS: Record<string, AuthFileIconAsset> = {
   vertex: iconVertex,
   zai: { light: iconZai, dark: iconZaiDark },
   'opencode-go': { light: iconOpencode, dark: iconOpencodeDark },
+  opendesign: { light: iconOpendesign, dark: iconOpendesignDark },
 };
 
 export const clampCardPageSize = (value: number) =>

@@ -150,6 +150,7 @@ export function QuotaPage() {
   const kimiQuota = useQuotaStore((state) => state.kimiQuota);
   const kiroQuota = useQuotaStore((state) => state.kiroQuota);
   const opencodeGoQuota = useQuotaStore((state) => state.opencodeGoQuota);
+  const opendesignQuota = useQuotaStore((state) => state.opendesignQuota);
   const copilotQuota = useQuotaStore((state) => state.copilotQuota);
   const googleUltraQuota = useQuotaStore((state) => state.googleUltraQuota);
   const metaQuota = useQuotaStore((state) => state.metaQuota);
@@ -167,6 +168,7 @@ export function QuotaPage() {
         kimi: kimiQuota,
         kiro: kiroQuota,
         'opencode-go': opencodeGoQuota,
+        opendesign: opendesignQuota,
         copilot: copilotQuota,
         'google-ultra': googleUltraQuota,
         meta: metaQuota,
@@ -185,6 +187,7 @@ export function QuotaPage() {
       googleUltraQuota,
       metaQuota,
       opencodeGoQuota,
+      opendesignQuota,
       pluginQuota,
       xaiQuota,
       zaiQuota,

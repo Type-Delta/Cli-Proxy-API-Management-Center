@@ -18,6 +18,7 @@ export type AuthFileType =
   | 'antigravity'
   | 'google-ultra'
   | 'xai'
+  | 'opendesign'
   | 'iflow'
   | 'vertex'
   | 'empty'
@@ -107,6 +108,14 @@ export interface AuthFileItem {
   quotaProvider?: string;
   /** Backend-selected quota plugin; authoritative when supplied by v8 credentials. */
   quotaPluginId?: string;
+  /** Generic concurrent-request routing limit; null/zero means unlimited. */
+  loadLimit?: { maxConcurrent?: number } | null;
+  loadInFlight?: number | null;
+  loadInFlightSelf?: number | null;
+  loadLimitEffective?: number | null;
+  loadLimitSource?: 'explicit' | 'default' | '';
+  /** Credentials sharing this non-empty pool share one concurrency budget. */
+  loadPool?: string;
   runtimeOnly?: boolean | string;
   disabled?: boolean;
   unavailable?: boolean;

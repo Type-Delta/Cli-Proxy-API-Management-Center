@@ -11,6 +11,7 @@ import { DEVIN_CONFIG } from './providers/devin/data';
 import { KIMI_CONFIG } from './providers/kimi/data';
 import { KIRO_CONFIG } from './providers/kiro/data';
 import { OPENCODE_GO_CONFIG } from './providers/opencode-go/data';
+import { OPENDESIGN_CONFIG } from './providers/opendesign/data';
 import { COPILOT_CONFIG } from './providers/copilot/data';
 import { GOOGLE_ULTRA_CONFIG } from './providers/googleUltra/data';
 import { META_CONFIG } from './providers/meta/data';
@@ -28,6 +29,7 @@ const QUOTA_FILTER_MAP: Record<QuotaProviderType, (file: AuthFileItem) => boolea
   kimi: KIMI_CONFIG.filterFn,
   kiro: KIRO_CONFIG.filterFn,
   'opencode-go': OPENCODE_GO_CONFIG.filterFn,
+  opendesign: OPENDESIGN_CONFIG.filterFn,
   copilot: COPILOT_CONFIG.filterFn,
   'google-ultra': GOOGLE_ULTRA_CONFIG.filterFn,
   meta: META_CONFIG.filterFn,

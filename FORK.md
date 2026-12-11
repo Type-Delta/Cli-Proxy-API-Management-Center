@@ -1581,7 +1581,7 @@ The Rules precedence stack runs weakest to strongest: strategy, read-only priori
 
 Rules owns a fresh visual-config draft on mount, accepting updates only for strategy, rules, session-affinity enable/TTL/rebind/subagents and force-model-prefix. It reuses `useVisualConfig`, `useConfigDocument`, the config diff confirmation, and `buildConfigPatch`/`applyConfigPatch`: saves re-read the server before preview and again before writing, merge only edited fields, preserve unknown config and concurrent credential changes, recover partial writes, and clear/refresh the config cache. The shared RoutingSaveBar provides save/discard, routing-rule validation blocks save inline, the navigation guard protects dirty drafts including tab switches, and header refresh asks before discarding and is ignored while saving. Disconnected and read-only sessions cannot edit; the scoped route allowlist also excludes Routing for read-only sessions.
 
-Custom rules use a client-id draft list. A dashed placeholder adds a rule: it is the empty state, then sits under the last rule and appears only while every rule is valid, so drafts are finished one at a time. Each rule has an inline name, enable switch, duplicate/delete, keyboard move up/down plus native drag reordering, a WHEN → ROUTE TO summary, and a recursive ALL/ANY/NOT condition builder over model, api-key, client and header with the server's operator set and limits. The field and operator menus open at least 300px wide and describe every option (for example, "is" is an exact case-insensitive value, "matches" a `*`/`?` wildcard, "regex" a case-sensitive regular expression); `Select` gained an optional `dropdownMinWidth` for this, and its trigger text now fills the space after an option icon. Condition selects, inputs and the `in` token box share one 36px height. Model, API key, client and header carry an icon in the field menu, its trigger, the rule summary and the event condition line; one splitter places the icons in both panel-rendered and CPA-rendered condition text, skipping quoted values, list values and header names. `routing.rules` is written with an AST-preserving writer that reuses baseline nodes, so unchanged rule nodes retain their fields and comments in the generated YAML preview; serialization may reformat them (the server rejects unknown rule fields, so none reach the editor from a valid config). Comments outside the rules list are kept; comments inside the list, on or between rule items, are lost when a save applies the JSON PATCH, exactly as with the existing payload rule lists. The null `routing` section is normalized on first write, rebases re-align editor ids, and every server save checks the edited list against the loaded or recovered baseline with `assertConfigListsUnchanged(['routing','rules'])`, including confirmation retries. Concurrent list changes block the save with the existing conflict notification; discard/reload recovers the draft. The shared hook applies the same protection to Config Panel payload lists. Client validation mirrors the server's structure rules (one operator, non-empty values, regex length, non-empty route-to, depth/node/target/rule limits counted on the serialized tree) plus a conservative RE2 check (inline flags and `(?P<name>` are rewritten before a JS parse; lookarounds and backreferences are rejected) that flags only patterns Go would reject, so the server's save error stays the final word, and blocks saving with an inline message per rule. Route targets are picked from `GET /routing/credentials`; configured API-key names are normalized into credential labels at the API boundary and chips show provider and a disabled badge, and unknown ids render as removable missing chips; Home mode shows a notice that custom rules are ignored. The side panel posts the current draft rules to `POST /routing/dry-run` (debounced, side-effect free) and renders the trace as the winner card plus the existing rules, strategy/tier, affinity and gate trace rows, including rule statuses, tier pool and pick (or "not predictable"), affinity state, and blocked candidates with reasons; a rejected draft shows the endpoint's message and path inline. All seven locales carry the new copy.
+Custom rules use a client-id draft list. A dashed placeholder adds a rule: it is the empty state, then sits under the last rule and appears only while every rule is valid, so drafts are finished one at a time. Each rule has an inline name, enable switch, duplicate/delete, keyboard move up/down plus native drag reordering, a WHEN → ROUTE TO summary, and a recursive ALL/ANY/NOT condition builder over model, api-key, client and header with the server's operator set and limits. The field and operator menus open at least 300px wide and describe every option (for example, "is" is an exact case-insensitive value, "matches" a `*`/`?` wildcard, "regex" a case-sensitive regular expression); `Select` gained an optional `dropdownMinWidth` for this, and its trigger text now fills the space after an option icon. Condition selects, inputs and the `in` token box share one 36px height. Model, API key, client and header carry an icon in the field menu, its trigger, the rule summary and the event condition line; one splitter places the icons in both panel-rendered and CPA-rendered condition text, skipping quoted values, list values and header names. `routing.rules` is written with an AST-preserving writer that reuses baseline nodes, so unchanged rule nodes retain their fields and comments in the generated YAML preview; serialization may reformat them (the server rejects unknown rule fields, so none reach the editor from a valid config). Comments outside the rules list are kept; comments inside the list, on or between rule items, are lost when a save applies the JSON PATCH, exactly as with the existing payload rule lists. The null `routing` section is normalized on first write, rebases re-align editor ids, and every server save checks the edited list against the loaded or recovered baseline with `assertConfigListsUnchanged(['routing','rules'])`, including confirmation retries. Concurrent list changes block the save with the existing conflict notification; discard/reload recovers the draft. The shared hook applies the same protection to Config Panel payload lists. Client validation mirrors the server's structure rules (one operator, non-empty values, regex length, non-empty route-to, depth/node/target/rule limits counted on the serialized tree) plus a conservative RE2 check (inline flags and `(?P<name>` are rewritten before a JS parse; lookarounds and backreferences are rejected) that flags only patterns Go would reject, so the server's save error stays the final word, and blocks saving with an inline message per rule. Route targets are picked from `GET /routing/credentials`; configured API-key names are normalized into credential labels at the API boundary and chips show provider and a disabled badge, and unknown ids render as removable missing chips; Home mode shows a notice that custom rules are ignored. The side panel posts the current draft rules to `POST /routing/dry-run` (debounced, side-effect free) and renders the trace as the winner card plus the existing rules, strategy/tier, affinity and gate trace rows, including rule statuses, tier pool and pick (or "not predictable"), affinity state, and blocked candidates with reasons; a rejected draft shows the endpoint's message and path inline. Both dry-run surfaces send the selected key label as the renamed `api_key` request field, which CPA also accepts as a full key ID or raw key secret. All seven locales carry the new copy.
 
 Usage → Events → Event details gains a "Routing decision" section directly after "Request path", fed by the event-detail `routing_trace`. A verdict line shows the routed credential and how it was chosen (strategy, session binding, pin, plugin, paid credits, or Home) with the applied rule; the applied rule's rendered condition sits on its own muted line, with a fell-through marker when a matching rule could not be used. A compact dot matrix has one column per candidate and lists its existing layers from weakest to strongest (strategy, custom rules, session affinity, routing gate), matching the Rules stack and aligned with CSS subgrid; glyphs show wanted, overridden, bound, kept, broken, held, gate-passed and blocked states, with each blocked cell drawing its gate reason's icon in red (a piggy bank for a quota-reserve hold, a snowflake for cooldown, and so on), the deciding row carries a crown chip, and the routed column has an accent band. Every cell, row and the verdict explain themselves in tooltips on hover and keyboard focus. More than 16 candidates collapse untargeted blocked credentials into one "+N blocked" cell. Traces are normalized at read time (null arrays become empty, malformed traces hide the section), and events without a trace omit the section.
 
@@ -1589,7 +1589,7 @@ The two tabs share strategy and session-affinity keys and load fresh on mount. T
 
 `replace` participates in every payload-list dirty, baseline, rebase and concurrent-list guard alongside Routing rules. Ordered role/path replacements, RE2 patterns, explicit empty operands and unknown siblings survive coordinated saves with the matching backend; structured keys, analytics and canonical Signature Stabilization remain preserved.
 
-**Implementation evidence:** `src/features/routing/rules/RulesPage.tsx`, `src/hooks/useVisualConfig.ts`. Tests: `tests/routingRulesPage.test.ts`, `tests/visualConfigRoutingRules.test.ts`, `tests/configSaveLifecycle.test.ts`, `tests/analyticsEventRouting.test.ts`. `src/features/routing/{RoutingPage,RoutingTabs}.tsx`, `src/features/routing/rules/**`, `src/features/config/{ConfigPage.tsx,constants.ts,searchIndex.ts,hooks/useConfigDocument.ts}`, `src/features/analytics/views/events/**`, `src/components/ui/{icons,Select,RoutingConditionText}.tsx`, `src/components/ui/routingIcons.ts`, `src/hooks/useVisualConfig.ts`, `src/types/{visualConfig,routing}.ts`, `src/services/api/routing.ts`, `src/i18n/locales/**`, `tests/{routingRulesPage,routingSection,visualConfigRoutingRules,visualConfigRebase,configSaveLifecycle,configFieldParity,configUiState,configSettingLayout,configOAuthBehaviorUi,configServerUi,analyticsEventRouting}.test.ts`.
+**Implementation evidence:** `src/features/routing/rules/RulesPage.tsx`, `src/hooks/useVisualConfig.ts`. Tests: `tests/routingRulesPage.test.ts`, `tests/routingStrategyViz.test.ts`, `tests/visualConfigRoutingRules.test.ts`, `tests/configSaveLifecycle.test.ts`, `tests/analyticsEventRouting.test.ts`. `src/features/routing/{RoutingPage,RoutingTabs}.tsx`, `src/features/routing/rules/**`, `src/features/config/{ConfigPage.tsx,constants.ts,searchIndex.ts,hooks/useConfigDocument.ts}`, `src/features/analytics/views/events/**`, `src/components/ui/{icons,Select,RoutingConditionText}.tsx`, `src/components/ui/routingIcons.ts`, `src/hooks/useVisualConfig.ts`, `src/types/{visualConfig,routing}.ts`, `src/services/api/routing.ts`, `src/i18n/locales/**`, `tests/{routingRulesPage,routingSection,visualConfigRoutingRules,visualConfigRebase,configSaveLifecycle,configFieldParity,configUiState,configSettingLayout,configOAuthBehaviorUi,configServerUi,analyticsEventRouting,routingStrategyViz}.test.ts`.
 
 **Recorded validation:** On 2026-11-18, Unified Routing tabs, scoped draft saves, list conflicts, rule dry runs and event decisions remain integrated. The pinned Bun 1.4.3 verification passes tests, ESLint, TypeScript and the production build; the post-repair run passes 3,539 tests.
 
@@ -1597,7 +1597,7 @@ The priority-chip follow-up passes `bun x bun@1.4.3 run verify`: 2,645 tests acr
 
 An isolated Chrome check against a Docker-hosted CPA fixture shows the custom rule pool with both P0 and P-10 in Rules dry runs at 1440 px and 390 px. The fixture confirms six fresh requests match their dry-run picks, with three selections from each tier under weighted round robin.
 
-**Last updated:** 2026-11-18
+**Last updated:** 2026-12-10
 
 ### DL074 — Scoped management keys and read-only sessions
 
@@ -2441,3 +2441,74 @@ quota page uses the same list-then-load path as manual refreshes.
 the single-file production build passed.
 
 **Last updated:** 2026-12-09
+
+### DL095 — OpenDesign OAuth provider and Design Plan quota
+
+CPAMC adds `opendesign` as a built-in device-flow OAuth provider. Its sign-in dialog uses the
+v8 OAuth start and status flow, displays OpenDesign's activation URL and user code, and keeps
+polling after the dialog is closed. The quota page and auth-file quota area recognize native
+OpenDesign credentials and render the control-plane preflight as remaining-percentage five-hour
+and weekly bars using the agreed bar IDs. The shared tooltip carries credit usage and the reset
+time; the plan line shows the authoritative Go/Go Plus/Go Pro/Go Max tier and wallet balance.
+Eligibility false or no recognized window is shown as "No Design Plan quota" rather than as a
+zero bar or fetch error. Preflight credit strings are parsed as non-negative decimals,
+windows are selected by duration, a workspace mismatch fails the card, and exhausts on one
+window gray both shared-pool bars.
+
+OpenDesign participates in quota reserves, reset schedules, the timeline, history inputs,
+credential/live branding, and plan-weighted quota summaries. Plan weights are Go 1, Go Plus
+1.33, Go Pro 3, and Go Max 5. Brand assets use the monochrome OpenDesign mark in
+theme-appropriate near-black and near-white variants; badge colors use the brand lime family
+with a slightly darker light-theme text shade for readable contrast. Localization is added to
+all seven locales.
+
+The Workbench usage-probe selector intentionally has no `opendesign` value: OpenDesign quota is
+native to its OAuth credential and the legacy OpenAI-compatible probe cannot provide the
+workspace identity required by the preflight endpoint.
+
+**Implementation evidence:** `src/features/oauth/providers.ts`,
+`src/features/quota/providers/opendesign/**`, `src/features/quota/**`,
+`src/features/authFiles/**`, `src/features/liveHandle/liveBrands.ts`,
+`src/services/api/oauth.ts`, `src/stores/useQuotaStore.ts`, `src/types/**`,
+`src/utils/quota/**`, `src/i18n/locales/*.json`; tests `tests/opendesignQuota.test.ts` and
+updated `tests/{oauthPage,quotaPageLogic,quotaSummary}.test.ts`.
+
+**Recorded validation:** On 2026-12-10, `bun run verify` passed 3,696 tests across 290 files,
+ESLint, TypeScript compilation, and the single-file production build. An isolated headless
+Chrome session against the dev server with mocked v8 Management responses showed the OpenDesign
+device-code card and activation/user-code flow, then the quota card's Go Plus plan, wallet,
+95% five-hour and 87% weekly meters, and weekly timeline at 1440×900 in light mode and
+390×844 in dark mode. The checks reported no console errors or horizontal overflow. Parser tests cover reordered and unknown
+windows, strict decimal strings, zero limits, shared exhaustion, raw JSON strings, URL and
+header construction, workspace mismatch, and ineligible plans; summary tests cover weekly
+recovery selection and plan weights. A later check of the rebuilt CPA bundle against a live local
+CPA with a device-issued Go credential showed the plan, wallet, five-hour and weekly bars and
+timeline from real preflight data at desktop light and mobile dark, without horizontal overflow.
+
+**Last updated:** 2026-12-10
+
+### DL096 — Credential load limits in the panel
+
+Credential cards and the details sheet show live load-limit use from the v8 credential list, such
+as "3 / 10 in use", or "4 in use · unlimited" without a cap. A limit taken from the provider default
+carries an "Auto" badge, with the OpenDesign plan when known ("Auto · Go Plus"). Credentials in a
+shared pool show "shared with N other credentials", counting only the other listed members of
+the same `load_pool`, and a tooltip explains that the budget is shared and how many requests this
+credential holds. The details sheet and API-key provider forms edit `load_limit.max_concurrent`
+through one adapter; an empty value removes the explicit limit so the provider default applies.
+Routing traces in the dry run and event details label the `load_limit` gate with the Lucide `scale` icon and the reason "Load limit reached." Plural strings use i18next plural forms in all seven
+locales.
+
+**Implementation evidence:** `src/features/quota/loadLimit.ts`,
+`src/features/quota/components/LoadLimitEditor.tsx`,
+`src/features/authFiles/components/{LoadLimitStatus.tsx,AuthFileCard.tsx,AuthFileDetailsSheet.tsx}`,
+`src/features/providers/sheets/forms/BaseProviderForm.tsx`, `src/services/api/{authFiles.ts,providers.ts,transformers.ts}`,
+`src/features/routing/rules/SectionRouting.tsx`, `src/components/ui/{icons.tsx,routingIcons.ts}`, `src/i18n/locales/*.json`; tests
+`tests/{loadLimit,loadLimitStatus,providerEditingV8}.test.ts`.
+
+**Recorded validation:** On 2026-12-10, `bun run verify` passed 3,709 tests, ESLint, TypeScript
+compilation and the production build. Against a live local CPA the auth-file card showed
+"0 / 10 in use · Auto · Go" for a single OpenDesign credential with no pool-peer note; tests cover
+the single-member pool and singular and plural peer counts. With two busy limit-1 credentials the dry run and event details showed the scale icon on the blocked credential, with the hover text "Routing gate: Load limit reached."
+
+**Last updated:** 2026-12-10

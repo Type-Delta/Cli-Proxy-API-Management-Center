@@ -19,6 +19,8 @@ import iconGrokDark from '@/assets/icons/grok-dark.svg';
 import iconDevin from '@/assets/icons/devin.svg';
 import iconDevinDark from '@/assets/icons/devin-dark.svg';
 import iconKiro from '@/assets/icons/kiro.svg';
+import iconOpendesign from '@/assets/icons/opendesign.svg';
+import iconOpendesignDark from '@/assets/icons/opendesign-dark.svg';
 
 export type ThemedIcon = string | { light: string; dark: string };
 
@@ -166,6 +168,15 @@ export const OAUTH_PROVIDERS: BuiltInOAuthProviderCard[] = [
     icon: iconKiro,
     flow: 'browser',
     requiresSetup: true,
+  },
+  {
+    kind: 'builtin',
+    id: 'opendesign',
+    label: 'OpenDesign',
+    titleKey: 'auth_login.opendesign_oauth_title',
+    icon: { light: iconOpendesign, dark: iconOpendesignDark },
+    flow: 'device',
+    signInNoteKey: 'auth_login.opendesign_oauth_hint',
   },
 ];
 

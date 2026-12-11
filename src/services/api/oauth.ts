@@ -19,7 +19,8 @@ export type BuiltInOAuthProvider =
   | 'devin'
   | 'meta'
   | 'kiro'
-  | 'copilot';
+  | 'copilot'
+  | 'opendesign';
 
 export interface OAuthStartResponse {
   url: string;

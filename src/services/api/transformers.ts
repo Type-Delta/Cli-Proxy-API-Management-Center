@@ -19,6 +19,7 @@ import {
   normalizeQuotaReserveBypassKeys,
   normalizeQuotaReserves,
 } from '@/features/quota/quotaReserve';
+import { normalizeLoadLimit } from '@/features/quota/loadLimit';
 
 const normalizeBoolean = (value: unknown): boolean | undefined =>
   typeof value === 'boolean' ? value : undefined;
@@ -211,6 +212,8 @@ const normalizeProviderKeyConfig = (
     record?.['quota-reserve-bypass-keys']
   );
   if (quotaReserveBypassKeys.length) config.quotaReserveBypassKeys = quotaReserveBypassKeys;
+  const loadLimit = normalizeLoadLimit(record?.['load-limit']);
+  if (loadLimit || record?.['load-limit'] === null) config.loadLimit = loadLimit;
 
   const cloakRaw = record?.cloak;
   if (isRecord(cloakRaw)) {
@@ -310,6 +313,8 @@ const normalizeGeminiKeyConfig = (item: unknown): GeminiKeyConfig | null => {
     record?.['quota-reserve-bypass-keys']
   );
   if (quotaReserveBypassKeys.length) config.quotaReserveBypassKeys = quotaReserveBypassKeys;
+  const loadLimit = normalizeLoadLimit(record?.['load-limit']);
+  if (loadLimit || record?.['load-limit'] === null) config.loadLimit = loadLimit;
   return config;
 };
 
@@ -365,6 +370,8 @@ const normalizeOpenAIProvider = (
     provider['quota-reserve-bypass-keys']
   );
   if (quotaReserveBypassKeys.length) result.quotaReserveBypassKeys = quotaReserveBypassKeys;
+  const loadLimit = normalizeLoadLimit(provider['load-limit']);
+  if (loadLimit || provider['load-limit'] === null) result.loadLimit = loadLimit;
   const authIndex = normalizeAuthIndex(provider['auth_index'] ?? provider['auth-index']);
   if (authIndex) result.authIndex = authIndex;
   if (sourceIndex !== undefined) result.sourceIndex = sourceIndex;

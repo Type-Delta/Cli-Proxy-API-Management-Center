@@ -309,6 +309,43 @@ describe('quota summary selection', () => {
     expect(summary.lines.map((line) => line.capacityPercent)).toEqual([100, 2]);
   });
 
+  test('weights OpenDesign plans by Go-to-Max allowance and prefers weekly recovery', () => {
+    const openDesign = (tier: string, usedPercent: number) => ({
+      status: 'success' as const,
+      tier,
+      windows: [
+        {
+          id: 'opendesign-five-hour',
+          label: '5-hour',
+          labelKey: 'opendesign_quota.five_hour',
+          usedPercent,
+          resetAtMs: 1,
+          periodHours: 5,
+        },
+        {
+          id: 'opendesign-weekly',
+          label: 'Weekly',
+          labelKey: 'opendesign_quota.weekly',
+          usedPercent,
+          resetAtMs: 2,
+          periodHours: 168,
+        },
+      ],
+    });
+    const entries = [entry('go.json', 'opendesign'), entry('max.json', 'opendesign')];
+    const quotas = [openDesign('go', 0), openDesign('max', 0)];
+    const [summary] = aggregateQuotaSummaries(entries, (item) => quotas[entries.indexOf(item)]);
+
+    expect(selectLongestRecoveryWindow('opendesign', quotas[1].windows)?.id).toBe(
+      'opendesign-weekly'
+    );
+    expect(historyPlanValue('opendesign', 'plus')).toBeCloseTo(1.33);
+    expect(summary.tierLabel).toBe('opendesign_quota.plan_max');
+    expect(summary.tierCapacityPercent).toBe(120);
+    expect(summary.primaryRemainingPercent).toBe(120);
+    expect(summary.lines.map((line) => line.capacityPercent)).toEqual([20, 100]);
+  });
+
   test('names a shared plan of unknown size but not a mix of unknown plans', () => {
     const entries = [entry('a.json', 'zai'), entry('b.json', 'zai')];
     const zaiQuota = (level: string) => ({

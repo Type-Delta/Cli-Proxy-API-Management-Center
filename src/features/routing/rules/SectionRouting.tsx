@@ -34,6 +34,7 @@ const GATE_CHIPS = [
   ['gate_cooldown', ROUTING_GATE_ICONS.cooldown],
   ['gate_quota', ROUTING_GATE_ICONS.quota],
   ['gate_reserve', ROUTING_GATE_ICONS.reserve],
+  ['gate_load_limit', ROUTING_GATE_ICONS.load_limit],
   ['gate_unsupported', ROUTING_GATE_ICONS.unsupported],
   ['gate_prefix', IconTag],
   ['gate_retry', ROUTING_GATE_ICONS.retry_limit],

@@ -255,7 +255,7 @@ describe('OAuth dialog secondary text', () => {
   test('only providers with something non-obvious to say carry a sign-in note', () => {
     const withNotes = OAUTH_PROVIDERS.filter((provider) => provider.signInNoteKey);
     expect(withNotes.map((provider) => provider.id).sort()).toEqual(
-      ['antigravity', 'devin', 'kimi', 'kimi-ai'].sort()
+      ['antigravity', 'devin', 'kimi', 'kimi-ai', 'opendesign'].sort()
     );
     const messages = en.auth_login as Record<string, string>;
     for (const provider of withNotes) {

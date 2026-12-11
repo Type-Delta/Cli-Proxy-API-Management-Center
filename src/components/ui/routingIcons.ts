@@ -14,6 +14,7 @@ import {
   IconPiggyBank,
   IconPin,
   IconRepeat,
+  IconScale,
   IconSnowflake,
   IconWeight,
 } from './icons';
@@ -24,6 +25,7 @@ export const ROUTING_GATE_ICONS: Record<RoutingGateReason, typeof IconBan> = {
   cooldown: IconSnowflake,
   quota: IconGauge,
   reserve: IconPiggyBank,
+  load_limit: IconScale,
   unauthorized: IconKeyRound,
   unsupported: IconBox,
   retry_limit: IconRepeat,

@@ -38,7 +38,7 @@ import styles from './QuotaTimeline.module.scss';
 
 export const WEEKDAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
 /** Providers whose lane limit labels are i18n keys rather than display text. */
-const KEYED_LIMIT_PROVIDERS = new Set(['meta', 'kiro', 'zai', 'opencode-go']);
+const KEYED_LIMIT_PROVIDERS = new Set(['meta', 'kiro', 'zai', 'opencode-go', 'opendesign']);
 
 const pad = (value: number) => String(value).padStart(2, '0');
 const formatDay = (ms: number) => {

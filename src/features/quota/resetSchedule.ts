@@ -149,7 +149,7 @@ export function collectQuotaRowInstants(
     return collectRows((quota as { windows?: WindowLike[] }).windows ?? [], 'window');
   }
 
-  if (provider === 'zai') {
+  if (provider === 'zai' || provider === 'opendesign') {
     return collectRows((quota as { windows?: WindowLike[] }).windows ?? [], 'window');
   }
 

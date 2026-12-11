@@ -12,7 +12,7 @@ import type {
 /** The simulated request a dry run describes. */
 export type RoutingDryRunInput = {
   model: string;
-  apiKeyLabel: string;
+  apiKey: string;
   clientType: string;
   headerName: string;
   headerValue: string;
@@ -23,7 +23,7 @@ export type RoutingDryRunInput = {
 
 export const EMPTY_DRY_RUN_INPUT: RoutingDryRunInput = {
   model: '',
-  apiKeyLabel: '',
+  apiKey: '',
   clientType: '',
   headerName: 'x-team',
   headerValue: '',
@@ -74,7 +74,7 @@ export function useRoutingDryRun({
   }, [rules]);
   const lastRequest = useRef('');
 
-  const { model, apiKeyLabel, clientType, headerName, headerValue, sessionId, websocket } = input;
+  const { model, apiKey, clientType, headerName, headerValue, sessionId, websocket } = input;
   useEffect(() => {
     const requestedModel = model.trim();
     if (!requestedModel || disabled) {
@@ -91,7 +91,7 @@ export function useRoutingDryRun({
     let cancelled = false;
     const requestKey = JSON.stringify([
       requestedModel,
-      apiKeyLabel,
+      apiKey,
       clientType,
       headerName,
       headerValue,
@@ -109,7 +109,7 @@ export function useRoutingDryRun({
       routingApi
         .dryRunRouting({
           model: requestedModel,
-          ...(apiKeyLabel ? { api_key_label: apiKeyLabel } : {}),
+          ...(apiKey ? { api_key: apiKey } : {}),
           ...(clientType ? { client_type: clientType } : {}),
           ...(headers ? { headers } : {}),
           ...(sessionId.trim() ? { session_id: sessionId.trim() } : {}),
@@ -152,7 +152,7 @@ export function useRoutingDryRun({
     };
   }, [
     model,
-    apiKeyLabel,
+    apiKey,
     clientType,
     headerName,
     headerValue,

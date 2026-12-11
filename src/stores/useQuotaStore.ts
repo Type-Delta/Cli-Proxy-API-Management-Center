@@ -14,6 +14,7 @@ import type {
   KiroQuotaState,
   KimiQuotaState,
   OpenCodeGoQuotaState,
+  OpenDesignQuotaState,
   CopilotQuotaState,
   GoogleUltraQuotaState,
   MetaQuotaState,
@@ -41,6 +42,7 @@ interface QuotaStoreState {
   kimiQuota: Record<string, KimiQuotaState>;
   kiroQuota: Record<string, KiroQuotaState>;
   opencodeGoQuota: Record<string, OpenCodeGoQuotaState>;
+  opendesignQuota: Record<string, OpenDesignQuotaState>;
   copilotQuota: Record<string, CopilotQuotaState>;
   googleUltraQuota: Record<string, GoogleUltraQuotaState>;
   metaQuota: Record<string, MetaQuotaState>;
@@ -60,6 +62,7 @@ interface QuotaStoreState {
   setKimiQuota: (updater: QuotaUpdater<Record<string, KimiQuotaState>>) => void;
   setKiroQuota: (updater: QuotaUpdater<Record<string, KiroQuotaState>>) => void;
   setOpenCodeGoQuota: (updater: QuotaUpdater<Record<string, OpenCodeGoQuotaState>>) => void;
+  setOpendesignQuota: (updater: QuotaUpdater<Record<string, OpenDesignQuotaState>>) => void;
   setCopilotQuota: (updater: QuotaUpdater<Record<string, CopilotQuotaState>>) => void;
   setGoogleUltraQuota: (updater: QuotaUpdater<Record<string, GoogleUltraQuotaState>>) => void;
   setMetaQuota: (updater: QuotaUpdater<Record<string, MetaQuotaState>>) => void;
@@ -88,6 +91,7 @@ export const useQuotaStore = create<QuotaStoreState>((set) => ({
   kimiQuota: {},
   kiroQuota: {},
   opencodeGoQuota: {},
+  opendesignQuota: {},
   copilotQuota: {},
   googleUltraQuota: {},
   metaQuota: {},
@@ -168,6 +172,10 @@ export const useQuotaStore = create<QuotaStoreState>((set) => ({
     set((state) => ({
       opencodeGoQuota: resolveUpdater(updater, state.opencodeGoQuota),
     })),
+  setOpendesignQuota: (updater) =>
+    set((state) => ({
+      opendesignQuota: resolveUpdater(updater, state.opendesignQuota),
+    })),
   setCopilotQuota: (updater) =>
     set((state) => ({ copilotQuota: resolveUpdater(updater, state.copilotQuota) })),
   setGoogleUltraQuota: (updater) =>
@@ -216,6 +224,7 @@ export const useQuotaStore = create<QuotaStoreState>((set) => ({
           googleUltraQuota: omitNames(state.googleUltraQuota),
           metaQuota: omitNames(state.metaQuota),
           opencodeGoQuota: omitNames(state.opencodeGoQuota),
+          opendesignQuota: omitNames(state.opendesignQuota),
           pluginQuota: omitNames(state.pluginQuota),
           xaiQuota: omitNames(state.xaiQuota),
           zaiQuota: omitNames(state.zaiQuota),
@@ -235,6 +244,7 @@ export const useQuotaStore = create<QuotaStoreState>((set) => ({
         googleUltraQuota: {},
         metaQuota: {},
         opencodeGoQuota: {},
+        opendesignQuota: {},
         pluginQuota: {},
         xaiQuota: {},
         zaiQuota: {},

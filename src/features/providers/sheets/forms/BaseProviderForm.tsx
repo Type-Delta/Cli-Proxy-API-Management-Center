@@ -66,6 +66,7 @@ import { ProviderBehaviorEditor } from './ProviderBehaviorEditor';
 import { pickProviderBehavior } from '../../providerBehavior';
 import { quotaReserveProviderType } from '@/features/quota/quotaReserve';
 import { QuotaReserveEditor } from '@/features/quota/components/QuotaReserveEditor';
+import { LoadLimitEditor } from '@/features/quota/components/LoadLimitEditor';
 
 import type { MemberField, MemberMode } from '@/services/api/nativeProviderGroups';
 import type { NativeProviderFamily } from '@/services/api/providers';
@@ -173,6 +174,7 @@ function buildInitialForm(
       pricingCatalog: descriptor.supportsPricingCatalog ? '' : undefined,
       usageProbe: descriptor.supportsUsageProbe ? '' : undefined,
       apiKeyEntries: brand === 'openaiCompatibility' ? [emptyApiKeyEntry()] : undefined,
+      loadLimit: undefined,
     };
   }
 
@@ -223,6 +225,12 @@ function buildInitialForm(
       usageProbe: cfg.usageProbe ?? '',
       quotaReserves: cfg.quotaReserves ?? {},
       quotaReserveBypassKeys: cfg.quotaReserveBypassKeys ?? [],
+      loadLimit:
+        cfg.loadLimit === null
+          ? null
+          : typeof cfg.loadLimit?.maxConcurrent === 'number'
+            ? cfg.loadLimit.maxConcurrent
+            : undefined,
     };
   }
 
@@ -303,6 +311,12 @@ function buildInitialForm(
     )
       ? (cfg.quotaReserveBypassKeys ?? [])
       : undefined,
+    loadLimit:
+      cfg.loadLimit === null
+        ? null
+        : typeof cfg.loadLimit?.maxConcurrent === 'number'
+          ? cfg.loadLimit.maxConcurrent
+          : undefined,
   };
 }
 
@@ -970,6 +984,16 @@ function ProviderFields({
               disabled={mutating}
             />
           </div>
+        ) : null}
+
+        {scope === 'member' || scope === 'standard' ? (
+          <LoadLimitEditor
+            providerKey={brand}
+            tier={(resource?.raw as { tier?: unknown } | undefined)?.tier}
+            value={form.loadLimit}
+            disabled={mutating}
+            onChange={(loadLimit) => updateField('loadLimit', loadLimit)}
+          />
         ) : null}
 
         {scope !== 'shared' && isClaudeLikeBrand(brand) ? (
