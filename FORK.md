@@ -384,25 +384,35 @@ only at its string boundary.
 
 **Last updated:** 2026-11-18
 
-### DL025 — Lazy models.dev pricing catalog and manual overrides
+### DL025 — Searchable pricing catalog, manual overrides, and reprice preview
 
-Pricing displays the effective catalog while keeping discovered `models.dev` rows separate from
-manual overrides. Editing a discovered row creates a management override, and removing an override
-sends only the remaining overrides so the discovered rate returns. Provider-scoped model and alias
-matches remain distinct from global matches. The page explains the six-hour lazy cache and active-user
-refresh behavior and shows catalog update and expiry times when CPA supplies them. All four locales
-carry the added pricing copy.
+Pricing keeps discovered `models.dev` rows separate from manual overrides. Editing a discovered row
+creates a management override, and removing an override sends only the remaining overrides so the
+discovered rate returns. Provider-scoped model and alias matches remain distinct from global matches.
+
+The page leads with a Missing prices card when usage has no matching price; each row's "Add price"
+opens the editor prefilled with that provider and model. The rules card shows catalog source, sync
+state, update and expiry times, rounding, and the unpriced-model count as one compact summary, with
+the provenance and lazy-cache explanation behind an InfoTip. A toolbar searches model, alias,
+provider, `provider/model`, and rule ID (every whitespace-separated term must match), filters by
+source (all, overrides, catalog) and provider, and reports the visible count. Rows show the model ID
+in monospace with the provider in its own muted column, so the two are not read as one string.
+
+Reprice defaults to a preview. CPA reports, for dry runs and applied runs, the changed event count,
+total cost before and after, and the largest provider/model/rule-transition groups. The panel shows
+these as summary tiles and a before/after table with exact nano-USD differences, and offers "Apply
+these changes" for the previewed range. An older CPA that reports only a matched count gets a short
+upgrade note. An applied reprice reloads the pricing snapshot so Missing prices reflects new costs.
 
 The first asynchronous catalog response is shown as a loading state and triggers at most twelve
 one-second refreshes while `sync_state` is `refreshing`; polling stops after readiness, failure,
-unmount, or the bounded attempt limit. Shared analytics cost labels now identify API-equivalent
-estimates, with a pricing note explaining that subscription billing is not measured.
+unmount, or the bounded attempt limit.
 
-**Implementation evidence:** `src/features/analytics/views/Pricing.tsx`, `src/features/analytics/views/manage/pricingValidation.ts`, `src/types/analytics.ts`, `src/i18n/locales/**`; tests: `tests/analyticsPricing.test.ts`.
+**Implementation evidence:** `src/features/analytics/views/{Pricing.tsx,Pricing.module.scss}`, `src/features/analytics/views/manage/pricingValidation.ts`, `src/types/analytics.ts`, `src/i18n/locales/**`; CPA `internal/cpauk/backend/reprice_diff.go`; tests: `tests/analyticsPricing.test.ts`.
 
-**Recorded validation:** Targeted pricing/API tests, ESLint, TypeScript compilation, and the Impeccable detector pass.
+**Recorded validation:** `bun test tests/analyticsPricing.test.ts`, locale parity, TypeScript, and ESLint pass. Against a local CPA with ClickHouse analytics and 559 catalog rules, the search "openai mini" returned 9 rows; "Add price" on an unpriced model saved a provider-scoped override; the preview reported 6 changing events and +$0.0018, applying wrote those costs, and a second preview reported no changes.
 
-**Last updated:** 2026-09-07
+**Last updated:** 2026-12-11
 
 ### DL026 — Compact latency tiles and animated analysis metrics
 

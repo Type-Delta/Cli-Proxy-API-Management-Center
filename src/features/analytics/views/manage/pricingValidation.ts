@@ -1,5 +1,7 @@
 import type {
+  AnalyticsJobResult,
   AnalyticsRange as AnalyticsResolvedRange,
+  AnalyticsRepriceChange,
   AnalyticsRepriceRequest,
   PricingRule,
   PricingSnapshot,
@@ -218,4 +220,143 @@ export function duplicatePricingMatch(
     const match = draft.match_type === 'model' ? rule.match.model : rule.match.alias;
     return match?.trim() === value;
   });
+}
+
+export type PricingSourceFilter = 'all' | 'overrides' | 'catalog';
+
+export type PricingRuleFilter = {
+  query: string;
+  source: PricingSourceFilter;
+  /** Provider to keep; '' keeps every provider, '*' keeps rules without one. */
+  provider: string;
+};
+
+/** Text a catalog search matches against: model or alias, provider, and rule ID. */
+const pricingSearchText = (rule: PricingRule) => {
+  const target = rule.match.model ?? rule.match.alias ?? '';
+  const provider = rule.match.provider ?? '';
+  return [target, provider, provider ? `${provider}/${target}` : '', rule.rule_id]
+    .join('\n')
+    .toLowerCase();
+};
+
+/**
+ * Filters pricing rows for the catalog table. Every whitespace-separated query term
+ * must appear somewhere in the row, so "openai mini" finds openai/gpt-4o-mini.
+ */
+export function filterPricingRules(
+  rules: PricingRule[],
+  overrideIds: ReadonlySet<string>,
+  filter: PricingRuleFilter
+): PricingRule[] {
+  const terms = filter.query.toLowerCase().split(/\s+/).filter(Boolean);
+  return rules.filter((rule) => {
+    const isOverride = overrideIds.has(rule.rule_id);
+    if (filter.source === 'overrides' && !isOverride) return false;
+    if (filter.source === 'catalog' && isOverride) return false;
+    const provider = rule.match.provider ?? '';
+    if (filter.provider === '*' ? provider !== '' : filter.provider && provider !== filter.provider)
+      return false;
+    if (terms.length === 0) return true;
+    const text = pricingSearchText(rule);
+    return terms.every((term) => text.includes(term));
+  });
+}
+
+/** Distinct providers named by pricing rules, sorted for a filter menu. */
+export function pricingRuleProviders(rules: PricingRule[]): string[] {
+  const providers = new Set<string>();
+  for (const rule of rules) if (rule.match.provider) providers.add(rule.match.provider);
+  return [...providers].sort((left, right) => left.localeCompare(right));
+}
+
+/** Draft for pricing a model that has usage but no price yet. */
+export function pricingDraftForMissing(
+  missing: { provider: string; model: string },
+  now = Date.now()
+): PricingRuleDraft {
+  return {
+    rule_id: `rule-${now}`,
+    provider: missing.provider,
+    match_type: 'model',
+    match_value: missing.model,
+    input_per_million_usd: '',
+    output_per_million_usd: '',
+    cache_read_multiplier: '1',
+    cache_creation_multiplier: '1',
+    source: 'management-api',
+  };
+}
+
+export type RepriceSummary = {
+  dryRun: boolean;
+  matched: number;
+  /** Absent when CPA predates before/after reporting. */
+  changedEvents?: number;
+  beforeCost?: string;
+  afterCost?: string;
+  changeGroups?: number;
+  changes: AnalyticsRepriceChange[];
+};
+
+const finiteNumber = (value: unknown) =>
+  typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+const decimalString = (value: unknown) =>
+  typeof value === 'string' && /^-?\d+(?:\.\d+)?$/.test(value) ? value : undefined;
+
+function readRepriceChange(value: unknown): AnalyticsRepriceChange | null {
+  if (!value || typeof value !== 'object') return null;
+  const row = value as Record<string, unknown>;
+  const before = decimalString(row.before_cost_usd);
+  const after = decimalString(row.after_cost_usd);
+  const events = finiteNumber(row.events);
+  if (typeof row.model !== 'string' || before === undefined || after === undefined || !events)
+    return null;
+  return {
+    provider: typeof row.provider === 'string' ? row.provider : '',
+    model: row.model,
+    before_rule_id: typeof row.before_rule_id === 'string' ? row.before_rule_id : undefined,
+    after_rule_id: typeof row.after_rule_id === 'string' ? row.after_rule_id : undefined,
+    events,
+    before_cost_usd: before,
+    after_cost_usd: after,
+    before_unpriced_tokens: finiteNumber(row.before_unpriced_tokens) ?? 0,
+    after_unpriced_tokens: finiteNumber(row.after_unpriced_tokens) ?? 0,
+  };
+}
+
+/** Reads the before/after report from a finished reprice job result. */
+export function readRepriceSummary(result: AnalyticsJobResult | undefined): RepriceSummary | null {
+  if (!result) return null;
+  const matched = finiteNumber(result.matched);
+  if (matched === undefined) return null;
+  const changes = Array.isArray(result.changes)
+    ? result.changes.map(readRepriceChange).filter((row) => row !== null)
+    : [];
+  return {
+    dryRun: result.dry_run === true,
+    matched,
+    changedEvents: finiteNumber(result.changed_events),
+    beforeCost: decimalString(result.before_cost_usd),
+    afterCost: decimalString(result.after_cost_usd),
+    changeGroups: finiteNumber(result.change_groups),
+    changes,
+  };
+}
+
+/** Exact decimal difference of two USD strings, avoiding float drift on nano amounts. */
+export function usdDelta(before: string, after: string): string {
+  const toNanos = (value: string) => {
+    const negative = value.startsWith('-');
+    const [whole, fraction = ''] = value.replace('-', '').split('.');
+    const nanos =
+      BigInt(whole || '0') * 1_000_000_000n + BigInt(fraction.padEnd(9, '0').slice(0, 9));
+    return negative ? -nanos : nanos;
+  };
+  const delta = toNanos(after) - toNanos(before);
+  const sign = delta < 0n ? '-' : '';
+  const magnitude = delta < 0n ? -delta : delta;
+  const whole = magnitude / 1_000_000_000n;
+  const fraction = (magnitude % 1_000_000_000n).toString().padStart(9, '0').replace(/0+$/, '');
+  return `${sign}${whole}${fraction ? `.${fraction}` : ''}`;
 }
