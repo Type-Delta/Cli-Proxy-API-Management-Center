@@ -63,9 +63,7 @@ import styles from './Pricing.module.scss';
 type Notify = (message: string, type: 'success' | 'error' | 'info') => void;
 type Translate = ReturnType<typeof useTranslation>['t'];
 
-const newRule = (): PricingRuleDraft => ({
-  ...pricingDraftForMissing({ provider: '', model: '' }),
-});
+const newRule = () => pricingDraftForMissing({ provider: '', model: '' });
 
 const errorText = (key: string | undefined, t: Translate) =>
   key ? t(`analytics.pricing_validation_${key}`) : undefined;
