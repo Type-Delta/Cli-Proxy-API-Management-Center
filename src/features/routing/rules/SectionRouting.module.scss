@@ -402,3 +402,142 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+// ─── Priority tier chip details ─────────────────────────────
+
+.tierChip {
+  cursor: default;
+  outline: none;
+  transition: border-color var(--dur-hover) var(--ease-out-strong);
+
+  &:hover {
+    border-color: var(--border-hover);
+  }
+
+  &:focus-visible {
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color) 25%, transparent);
+  }
+}
+
+// Rendered inside the shared tooltip panel (max 320px).
+.credentialTip {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 220px;
+  text-align: left;
+}
+
+.credentialTipHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.credentialTipName {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+// The tooltip panel is dark in both themes: tint the state over it, keep light text.
+.credentialTipState {
+  flex: 0 0 auto;
+  padding: 0 7px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--viz-tooltip-text);
+  background: color-mix(in srgb, var(--success-color) 55%, transparent);
+}
+
+.credentialTipState_cooling {
+  background: color-mix(in srgb, var(--warning-color) 60%, transparent);
+}
+
+.credentialTipState_error {
+  background: color-mix(in srgb, var(--error-color) 65%, transparent);
+}
+
+.credentialTipState_disabled {
+  background: var(--viz-tooltip-border);
+}
+
+.credentialTipSub,
+.credentialTipMore {
+  margin: 0;
+  font-size: 11px;
+  color: var(--viz-tooltip-text-dim);
+}
+
+.credentialTipList {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 10px;
+  margin: 0;
+  font-size: 12px;
+
+  dt {
+    color: var(--viz-tooltip-text-dim);
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.credentialTipProblem {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--viz-tooltip-border);
+}
+
+.credentialTipError {
+  font-weight: 600;
+  color: color-mix(in srgb, var(--error-color) 45%, var(--viz-tooltip-text));
+}
+
+.credentialTipMessage {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font-family: $font-mono;
+  font-size: 11px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+}
+
+.credentialTipFlag {
+  font-weight: 600;
+  color: color-mix(in srgb, var(--amber-color) 55%, var(--viz-tooltip-text));
+}
+
+.credentialTipLabel {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--viz-tooltip-text-dim);
+}
+
+.credentialTipCooldowns {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.credentialTipModel {
+  font-family: $font-mono;
+  font-size: 11px;
+}

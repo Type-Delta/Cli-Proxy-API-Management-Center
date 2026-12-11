@@ -3409,7 +3409,26 @@
           "fallback": "Fallback {{count}}",
           "edit_tiers": "Edit tiers",
           "credential_error": "Error",
-          "credential_usable": "Usable"
+          "credential_usable": "Usable",
+          "detail_kind_oauth": "OAuth",
+          "detail_kind_api_key": "API key",
+          "detail_account": "Account",
+          "detail_endpoint": "Endpoint",
+          "detail_weight": "Weight",
+          "detail_prefix": "prefix",
+          "detail_requests": "Requests",
+          "detail_requests_value": "{{success}} succeeded · {{failed}} failed",
+          "detail_last_refresh": "Last refresh",
+          "detail_error": "Error",
+          "detail_retry": "Retry after",
+          "detail_cooldowns": "Cooldowns",
+          "detail_cooldown_credential": "Whole credential",
+          "detail_more": "+{{extra}} more",
+          "detail_quota": "Quota",
+          "detail_sign_in": "Sign-in required",
+          "detail_unavailable": "Skipped by routing until it recovers",
+          "detail_unsupported": "Update CPA to see credential details.",
+          "detail_key_label": "Key label"
         }
       },
       "api_keys": {

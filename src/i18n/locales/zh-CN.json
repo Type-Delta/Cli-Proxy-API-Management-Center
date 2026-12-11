@@ -3409,7 +3409,26 @@
           "fallback": "回退 {{count}}",
           "edit_tiers": "编辑层级",
           "credential_error": "错误",
-          "credential_usable": "可用"
+          "credential_usable": "可用",
+          "detail_kind_oauth": "OAuth",
+          "detail_kind_api_key": "API 密钥",
+          "detail_account": "账号",
+          "detail_endpoint": "端点",
+          "detail_weight": "权重",
+          "detail_prefix": "前缀",
+          "detail_requests": "请求",
+          "detail_requests_value": "成功 {{success}} · 失败 {{failed}}",
+          "detail_last_refresh": "上次刷新",
+          "detail_error": "错误",
+          "detail_retry": "重试时间",
+          "detail_cooldowns": "冷却",
+          "detail_cooldown_credential": "整个凭证",
+          "detail_more": "还有 {{extra}} 项",
+          "detail_quota": "配额",
+          "detail_sign_in": "需要重新登录",
+          "detail_unavailable": "恢复前路由会跳过此凭证",
+          "detail_unsupported": "更新 CPA 以查看凭证详情。",
+          "detail_key_label": "密钥标签"
         }
       },
       "api_keys": {

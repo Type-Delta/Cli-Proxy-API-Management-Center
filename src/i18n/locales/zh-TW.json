@@ -3409,7 +3409,26 @@
           "fallback": "備援 {{count}}",
           "edit_tiers": "編輯層級",
           "credential_error": "錯誤",
-          "credential_usable": "可用"
+          "credential_usable": "可用",
+          "detail_kind_oauth": "OAuth",
+          "detail_kind_api_key": "API 金鑰",
+          "detail_account": "帳號",
+          "detail_endpoint": "端點",
+          "detail_weight": "權重",
+          "detail_prefix": "前綴",
+          "detail_requests": "請求",
+          "detail_requests_value": "成功 {{success}} · 失敗 {{failed}}",
+          "detail_last_refresh": "上次重新整理",
+          "detail_error": "錯誤",
+          "detail_retry": "重試時間",
+          "detail_cooldowns": "冷卻",
+          "detail_cooldown_credential": "整個憑證",
+          "detail_more": "還有 {{extra}} 項",
+          "detail_quota": "配額",
+          "detail_sign_in": "需要重新登入",
+          "detail_unavailable": "恢復前路由會略過此憑證",
+          "detail_unsupported": "更新 CPA 以查看憑證詳細資訊。",
+          "detail_key_label": "金鑰標籤"
         }
       },
       "api_keys": {

@@ -3409,7 +3409,26 @@
           "fallback": "대체 {{count}}",
           "edit_tiers": "계층 편집",
           "credential_error": "오류",
-          "credential_usable": "사용 가능"
+          "credential_usable": "사용 가능",
+          "detail_kind_oauth": "OAuth",
+          "detail_kind_api_key": "API 키",
+          "detail_account": "계정",
+          "detail_endpoint": "엔드포인트",
+          "detail_weight": "가중치",
+          "detail_prefix": "접두사",
+          "detail_requests": "요청",
+          "detail_requests_value": "성공 {{success}} · 실패 {{failed}}",
+          "detail_last_refresh": "마지막 새로 고침",
+          "detail_error": "오류",
+          "detail_retry": "재시도 시각",
+          "detail_cooldowns": "쿨다운",
+          "detail_cooldown_credential": "전체 자격 증명",
+          "detail_more": "외 {{extra}}개",
+          "detail_quota": "할당량",
+          "detail_sign_in": "다시 로그인 필요",
+          "detail_unavailable": "복구될 때까지 라우팅에서 제외됨",
+          "detail_unsupported": "자격 증명 세부 정보를 보려면 CPA를 업데이트하세요.",
+          "detail_key_label": "키 레이블"
         }
       },
       "api_keys": {

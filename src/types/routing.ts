@@ -340,6 +340,8 @@ export type RoutingCredential = {
   label: string;
   /** Configured API-key entry name; absent on OAuth credentials and older servers. */
   name?: string;
+  /** The key's own label when `name` replaced it as `label`; tells keys in one entry apart. */
+  keyLabel?: string;
   /** Non-secret auth lifecycle status; absent on older servers. */
   status?: string;
   provider: string;
@@ -350,6 +352,30 @@ export type RoutingCredential = {
   prefix?: string;
   /** Unexpired cooldown timers from the live registry; empty means none are active. */
   cooldowns?: AuthFileCooldown[];
+  /** Secret-free health and identity context; absent on older servers. */
+  detail?: RoutingCredentialDetail;
+};
+
+/** What an operator needs to judge a credential without opening Auth Files. */
+export type RoutingCredentialDetail = {
+  /** OAuth account email. API-key credentials never carry one. */
+  account?: string;
+  /** Upstream endpoint for API-key credentials. */
+  baseUrl?: string;
+  /** Sanitized upstream or refresh failure text. */
+  statusMessage?: string;
+  unavailable: boolean;
+  nextRetryAfter?: string;
+  errorCode?: string;
+  /** Sanitized last upstream error; explains an error after the status message clears. */
+  errorMessage?: string;
+  errorHttpStatus?: number;
+  quotaExceeded: boolean;
+  quotaReason?: string;
+  requiresSignIn: boolean;
+  lastRefresh?: string;
+  success: number;
+  failed: number;
 };
 
 export type RoutingCredentialsResponse = {

@@ -3409,7 +3409,26 @@
           "fallback": "Резерв {{count}}",
           "edit_tiers": "Изменить уровни",
           "credential_error": "Ошибка",
-          "credential_usable": "Доступен"
+          "credential_usable": "Доступен",
+          "detail_kind_oauth": "OAuth",
+          "detail_kind_api_key": "API-ключ",
+          "detail_account": "Аккаунт",
+          "detail_endpoint": "Эндпоинт",
+          "detail_weight": "Вес",
+          "detail_prefix": "префикс",
+          "detail_requests": "Запросы",
+          "detail_requests_value": "успешно {{success}} · ошибок {{failed}}",
+          "detail_last_refresh": "Последнее обновление",
+          "detail_error": "Ошибка",
+          "detail_retry": "Повтор после",
+          "detail_cooldowns": "Охлаждение",
+          "detail_cooldown_credential": "Весь учётный ключ",
+          "detail_more": "ещё {{extra}}",
+          "detail_quota": "Квота",
+          "detail_sign_in": "Требуется вход",
+          "detail_unavailable": "Маршрутизация пропускает его до восстановления",
+          "detail_unsupported": "Обновите CPA, чтобы видеть подробности.",
+          "detail_key_label": "Метка ключа"
         }
       },
       "api_keys": {

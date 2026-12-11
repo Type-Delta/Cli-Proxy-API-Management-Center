@@ -3409,7 +3409,26 @@
           "fallback": "Yedek {{count}}",
           "edit_tiers": "Katmanları düzenle",
           "credential_error": "Hata",
-          "credential_usable": "Kullanılabilir"
+          "credential_usable": "Kullanılabilir",
+          "detail_kind_oauth": "OAuth",
+          "detail_kind_api_key": "API anahtarı",
+          "detail_account": "Hesap",
+          "detail_endpoint": "Uç nokta",
+          "detail_weight": "Ağırlık",
+          "detail_prefix": "önek",
+          "detail_requests": "İstekler",
+          "detail_requests_value": "{{success}} başarılı · {{failed}} başarısız",
+          "detail_last_refresh": "Son yenileme",
+          "detail_error": "Hata",
+          "detail_retry": "Yeniden deneme",
+          "detail_cooldowns": "Bekleme süreleri",
+          "detail_cooldown_credential": "Tüm kimlik bilgisi",
+          "detail_more": "+{{extra}} tane daha",
+          "detail_quota": "Kota",
+          "detail_sign_in": "Yeniden oturum açılmalı",
+          "detail_unavailable": "Düzelene kadar yönlendirme atlar",
+          "detail_unsupported": "Kimlik bilgisi ayrıntıları için CPA'yı güncelleyin.",
+          "detail_key_label": "Anahtar etiketi"
         }
       },
       "api_keys": {

@@ -3139,7 +3139,26 @@
           "fallback": "Dự phòng {{count}}",
           "edit_tiers": "Sửa các cấp",
           "credential_error": "Lỗi",
-          "credential_usable": "Có thể dùng"
+          "credential_usable": "Có thể dùng",
+          "detail_kind_oauth": "OAuth",
+          "detail_kind_api_key": "Khóa API",
+          "detail_account": "Tài khoản",
+          "detail_endpoint": "Endpoint",
+          "detail_weight": "Trọng số",
+          "detail_prefix": "tiền tố",
+          "detail_requests": "Yêu cầu",
+          "detail_requests_value": "{{success}} thành công · {{failed}} thất bại",
+          "detail_last_refresh": "Làm mới lần cuối",
+          "detail_error": "Lỗi",
+          "detail_retry": "Thử lại sau",
+          "detail_cooldowns": "Thời gian chờ",
+          "detail_cooldown_credential": "Toàn bộ thông tin xác thực",
+          "detail_more": "thêm {{extra}}",
+          "detail_quota": "Hạn mức",
+          "detail_sign_in": "Cần đăng nhập lại",
+          "detail_unavailable": "Định tuyến bỏ qua cho đến khi phục hồi",
+          "detail_unsupported": "Cập nhật CPA để xem chi tiết thông tin xác thực.",
+          "detail_key_label": "Nhãn khóa"
         }
       },
       "api_keys": {
