@@ -46,9 +46,13 @@
  *   children: ReactElement    One element that accepts ref, pointer/focus handlers and
  *                             aria-describedby (DOM elements and forwardRef/ref-prop components).
  *   delay?: number            Hover delay in ms (default 300). Focus always opens immediately.
+ *   pinOnClick?: boolean      Clicking or tapping the trigger pins the tooltip open (and a second
+ *                             click closes it), like InfoTip. Use it when the trigger has no
+ *                             action of its own and the content must be reachable on touch.
  *
  * - Hover (mouse/pen) and keyboard focus only; touch does not open it, and pressing the
- *   trigger closes it. Use InfoTip when the text must be reachable on touch devices.
+ *   trigger closes it. Use InfoTip, or `pinOnClick` on an action-free trigger, when the text
+ *   must be reachable on touch devices.
  * - While open, the child gets `aria-describedby` pointing at the tooltip (merged with any
  *   value it already has). The tooltip is supplementary: the child still needs its own
  *   accessible name.
@@ -309,6 +313,7 @@ type TriggerProps = {
   onPointerDown?: (event: PointerEvent<HTMLElement>) => void;
   onFocus?: (event: FocusEvent<HTMLElement>) => void;
   onBlur?: (event: FocusEvent<HTMLElement>) => void;
+  onClick?: (event: MouseEvent<HTMLElement>) => void;
 };
 
 function assignRef<T>(ref: Ref<T> | undefined, value: T | null) {
@@ -321,11 +326,18 @@ export type TooltipProps = {
   children: ReactElement<TriggerProps>;
   /** Hover delay in ms. Keyboard focus opens immediately regardless. */
   delay?: number;
+  /** Click or tap pins the tooltip instead of closing it; for triggers without an action. */
+  pinOnClick?: boolean;
 };
 
-export function Tooltip({ content, children, delay = OPEN_DELAY }: TooltipProps) {
+export function Tooltip({
+  content,
+  children,
+  delay = OPEN_DELAY,
+  pinOnClick = false,
+}: TooltipProps) {
   const tooltip = useTooltipController(content, delay);
-  const { triggerRef, triggerHandlers, close } = tooltip;
+  const { triggerRef, triggerHandlers, close, reasonRef, show } = tooltip;
   const childProps = children.props;
   const childRef = childProps.ref;
 
@@ -365,7 +377,14 @@ export function Tooltip({ content, children, delay = OPEN_DELAY }: TooltipProps)
         onPointerDown={(event: PointerEvent<HTMLElement>) => {
           childProps.onPointerDown?.(event);
           // Pressing the trigger performs its own action; get out of the way.
-          close();
+          if (!pinOnClick) close();
+        }}
+        onClick={(event: MouseEvent<HTMLElement>) => {
+          childProps.onClick?.(event);
+          if (!pinOnClick) return;
+          // Hover- or focus-opened: the click pins it. Already pinned: the click closes it.
+          if (reasonRef.current === 'pinned') close();
+          else show('pinned');
         }}
         onFocus={(event: FocusEvent<HTMLElement>) => {
           childProps.onFocus?.(event);

@@ -405,8 +405,12 @@
 
 // ─── Priority tier chip details ─────────────────────────────
 
+// Chips are buttons (tap pins the details tooltip); keep the chip look, not button chrome.
 .tierChip {
-  cursor: default;
+  font: inherit;
+  font-size: 11.5px;
+  text-align: left;
+  cursor: pointer;
   outline: none;
   transition: border-color var(--dur-hover) var(--ease-out-strong);
 

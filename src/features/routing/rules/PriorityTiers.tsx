@@ -59,13 +59,14 @@ export function PriorityTiers({
                   const stateText = t(CREDENTIAL_STATE_KEYS[state]);
                   return (
                     <li key={credential.id}>
-                      {/* Focusable so keyboard users can open the same details as hover. */}
+                      {/* A button so keyboard focus and touch taps reach the same details as hover. */}
                       <Tooltip
                         content={<CredentialDetails credential={credential} state={state} />}
                         delay={150}
+                        pinOnClick
                       >
-                        <span
-                          tabIndex={0}
+                        <button
+                          type="button"
                           className={`${styles.gateChip} ${styles.tierChip} ${
                             state === 'disabled' ? styles.tierChipDisabled : ''
                           }`}
@@ -82,7 +83,7 @@ export function PriorityTiers({
                           {credential.disabled ? (
                             <span className={styles.tierChipBadge}>{t(`${key}gate_disabled`)}</span>
                           ) : null}
-                        </span>
+                        </button>
                       </Tooltip>
                     </li>
                   );

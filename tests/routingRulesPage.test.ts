@@ -132,7 +132,7 @@ describe('standalone routing rules', () => {
     expect(markup).toContain('Claude · Paused');
     // State details moved from native titles into a rich tooltip on a focusable chip.
     expect(markup).not.toContain('title="Error"');
-    expect(markup.match(/tabindex="0"/g)).toHaveLength(4);
+    expect(markup.match(/<button type="button"/g)).toHaveLength(4);
     expect(markup).toContain('>Error: </span>Codex · Broken');
     expect(markup).toContain('>Disabled: </span>Claude · Paused');
     expect(markup).toContain('>Cooling down: </span>Codex · Research');
