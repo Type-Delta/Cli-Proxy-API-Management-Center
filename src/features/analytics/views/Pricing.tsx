@@ -451,7 +451,7 @@ function PricingRulesCard({
                     const isOverride = overrideIds.has(rule.rule_id);
                     return (
                       <TableRow key={rule.rule_id}>
-                        <TableCell>
+                        <TableCell className={styles.modelCell}>
                           <span className={styles.modelId}>
                             {rule.match.model ?? rule.match.alias}
                           </span>
@@ -461,7 +461,9 @@ function PricingRulesCard({
                         </TableCell>
                         <TableCell>
                           {rule.match.provider ? (
-                            <span className={styles.provider}>{rule.match.provider}</span>
+                            <span className={styles.provider} title={rule.match.provider}>
+                              {rule.match.provider}
+                            </span>
                           ) : (
                             <span className={styles.muted}>
                               {t('analytics.pricing_any_provider')}
@@ -575,11 +577,13 @@ function MissingPricesCard({
         <TableBody>
           {pageSlice(missing, page).map((row) => (
             <TableRow key={`${row.provider}:${row.model}`}>
-              <TableCell>
+              <TableCell className={styles.modelCell}>
                 <span className={styles.modelId}>{row.model}</span>
               </TableCell>
               <TableCell>
-                <span className={styles.provider}>{row.provider}</span>
+                <span className={styles.provider} title={row.provider}>
+                  {row.provider}
+                </span>
               </TableCell>
               <TableCell alignRight className={styles.number}>
                 {formatNumber(row.requests, locale)}
@@ -999,7 +1003,7 @@ function RepriceResult({
                 <TableRow
                   key={`${change.provider}\0${change.model}\0${change.before_rule_id}\0${change.after_rule_id}`}
                 >
-                  <TableCell>
+                  <TableCell className={styles.modelCell}>
                     <span className={styles.modelId}>{change.model}</span>
                     <span className={styles.subline}>{change.provider}</span>
                   </TableCell>

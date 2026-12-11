@@ -410,7 +410,7 @@ unmount, or the bounded attempt limit.
 
 **Implementation evidence:** `src/features/analytics/views/{Pricing.tsx,Pricing.module.scss}`, `src/features/analytics/views/manage/pricingValidation.ts`, `src/types/analytics.ts`, `src/i18n/locales/**`; CPA `internal/cpauk/backend/reprice_diff.go`; tests: `tests/analyticsPricing.test.ts`.
 
-**Recorded validation:** `bun test tests/analyticsPricing.test.ts`, locale parity, TypeScript, and ESLint pass. Against a local CPA with ClickHouse analytics and 559 catalog rules, the search "openai mini" returned 9 rows; "Add price" on an unpriced model saved a provider-scoped override; the preview reported 6 changing events and +$0.0018, applying wrote those costs, and a second preview reported no changes.
+**Recorded validation:** `bun test tests/analyticsPricing.test.ts`, locale parity, TypeScript, ESLint and the production build pass. At 390 px the page has no horizontal overflow, model IDs keep a 180 px column inside the horizontally scrolling table, and the catalog summary uses two columns. Against a local CPA with ClickHouse analytics and 559 catalog rules, the search "openai mini" returned 9 rows; "Add price" on an unpriced model saved a provider-scoped override; the preview reported 6 changing events and +$0.0018, applying wrote those costs, and a second preview reported no changes.
 
 **Last updated:** 2026-12-11
 

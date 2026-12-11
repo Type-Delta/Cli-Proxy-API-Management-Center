@@ -49,6 +49,11 @@
     margin-bottom: 2px;
   }
 
+  @include mobile {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: $spacing-sm 12px;
+  }
+
   dd {
     margin: 0;
     display: flex;
@@ -178,12 +183,18 @@
   }
 }
 
+// The table scrolls horizontally on narrow screens; keep IDs readable instead of
+// letting the sticky action column squeeze them to one character per line.
+.modelCell {
+  min-width: 180px;
+}
+
 .modelId {
   font-family: $font-mono;
   font-size: 13px;
   font-weight: 600;
   color: var(--text-primary);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .aliasTag {
