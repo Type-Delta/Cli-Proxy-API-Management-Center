@@ -411,3 +411,59 @@
   font-weight: 600;
   color: var(--text-primary);
 }
+
+// ─── Model aliases and reprocess scope ──────────────────────
+
+.scopeRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: $spacing-sm $spacing-md;
+  margin-bottom: $spacing-md;
+
+  .rangeLine {
+    margin: 0;
+    flex: 1 1 260px;
+  }
+}
+
+.modelTransition {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--text-tertiary);
+}
+
+.rollupMerge {
+  margin-top: $spacing-lg;
+
+  h5 {
+    margin: 0 0 $spacing-sm;
+    font-size: 14px;
+    color: var(--text-primary);
+  }
+}
+
+.aliasPattern {
+  font-family: $font-mono;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow-wrap: break-word;
+}
+
+.matchPreview {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: $radius-md;
+  background: var(--bg-secondary);
+  font-size: 13px;
+  color: var(--text-secondary);
+
+  code {
+    font-family: $font-mono;
+    font-size: 12px;
+  }
+}

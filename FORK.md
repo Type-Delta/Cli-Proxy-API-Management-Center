@@ -2574,3 +2574,29 @@ term as the other providers, and Vietnamese no longer leaves some window names u
 **Recorded validation:** Focused tests, locale parity, ESLint and TypeScript pass. In a browser against a loopback CPA with four OAuth credentials, clicking `codex-dave.json` on Quota opened Auth Files on the Codex tab with status All and search `codex-dave.json`, showing only that card, with router state cleared afterwards.
 
 **Last updated:** 2026-12-11
+
+### DL099 — Analytics model aliases and history reprocessing
+
+Analytics Management → Pricing has a Model aliases card, between Missing prices and Pricing rules,
+for CPA's analytics model aliases (CPA DL091): model variants such as `deepseek-v4.1-flash-eco` are
+recorded and priced as one model ID. The card states that routing aliases are unaffected. Each alias
+has a pattern (an exact ID or `*` globs), a target ("Recorded as"), and an optional provider. The
+editor validates like CPA (required fields, wildcard-only patterns, pattern targets, self-maps,
+duplicates, and chains where a target is itself aliased) and previews which known models (catalog,
+overrides, unpriced usage) the pattern matches. Saving sends the full alias list. Pricing rule and
+Kiro rate writes omit `model_aliases`, so they keep the stored aliases. Older CPA versions without the
+field hide the card.
+
+"Reprice historical usage" becomes "Reprocess history", with an Active range / All history scope;
+saving aliases switches it to All history, which sends `all_history: true`. The before/after table
+shows `before_model → model` for alias moves. Retained history that a reprocess merges is listed
+separately with bucket and attempt counts and marked permanent. Applying a preview that merges
+retained buckets, or applying all history without a preview, asks for confirmation first. The
+retained-cutoff message is an informational notice with a formatted date. Event detail shows the
+observed model when an alias recorded the event under another ID.
+
+**Implementation evidence:** `src/features/analytics/views/{ModelAliases.tsx,Pricing.tsx,Pricing.module.scss}`, `src/features/analytics/views/manage/pricingValidation.ts`, `src/features/analytics/views/events/EventDetailSheet.tsx`, `src/types/analytics.ts`, `src/i18n/locales/**`; tests: `tests/analyticsPricing.test.ts`, `tests/analyticsModelAliases.test.ts`.
+
+**Recorded validation:** Bun tests (glob matching and precedence parity with CPA, draft validation including chains, match preview, all-history request, rollup report parsing, card rendering), locale parity, ESLint, TypeScript, and the production build pass. Against a loopback CPA with ClickHouse and a fake upstream serving `deepseek-v4.1-flash` and `deepseek-v4.1-flash-eco`: the editor previewed the `-eco` match for `deepseek-v4.1-flash*`, saving switched the scope to All history, a new `-eco` request was stored as `deepseek-v4.1-flash` with `model_original`, the preview listed `deepseek-v4.1-flash-eco → deepseek-v4.1-flash` for 6 events, applying left all 10 events under one model, Missing prices showed one model, and event detail showed the observed model. With an injected rollup report the Retained history section rendered, and declining the permanent-merge confirmation left the preview in place.
+
+**Last updated:** 2026-12-11

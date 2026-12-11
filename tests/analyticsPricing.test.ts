@@ -8,8 +8,13 @@ import {
   pricingDraftForMissing,
   pricingOverrideRule,
   pricingRuleProviders,
+  buildAllHistoryRepriceRequest,
+  matchModelPattern,
+  modelAliasMatches,
   readRepriceSummary,
+  resolveModelAlias,
   usdDelta,
+  validateModelAliasDraft,
   pricingOverridesForWrite,
   pricingRulesForDisplay,
   isPricingCatalogRefreshing,
@@ -259,5 +264,100 @@ describe('analytics reprice before/after summary', () => {
     expect(usdDelta('1.000000001', '1')).toBe('-0.000000001');
     expect(usdDelta('0.3', '0.1')).toBe('-0.2');
     expect(usdDelta('2', '2')).toBe('0');
+  });
+});
+
+describe('analytics model aliases', () => {
+  test('matches exact IDs and * globs the way CPA does, with / as an ordinary character', () => {
+    expect(matchModelPattern('deepseek-v4.1-flash*', 'deepseek-v4.1-flash-eco')).toBe(true);
+    expect(matchModelPattern('deepseek-v4.1-flash*', 'deepseek-v4.1-flash')).toBe(true);
+    expect(matchModelPattern('*-eco', 'deepseek-v4.1-flash')).toBe(false);
+    expect(matchModelPattern('gpt-*-mini*', 'gpt-4o-mini-2024')).toBe(true);
+    expect(matchModelPattern('ab*ba', 'aba')).toBe(false);
+    expect(matchModelPattern('openai/*', 'openai/gpt-oss')).toBe(true);
+  });
+
+  test('resolves exact before glob and provider-scoped before global', () => {
+    const aliases = [
+      { pattern: 'flash*', target: 'flash' },
+      { provider: 'od', pattern: 'flash-*', target: 'flash-od' },
+      { pattern: 'flash-eco', target: 'flash-exact' },
+    ];
+    expect(resolveModelAlias(aliases, 'od', 'flash-eco')).toBe('flash-exact');
+    expect(resolveModelAlias(aliases, 'od', 'flash-lite')).toBe('flash-od');
+    expect(resolveModelAlias(aliases, 'other', 'flash-lite')).toBe('flash');
+    expect(resolveModelAlias(aliases, 'other', 'pro')).toBe('pro');
+  });
+
+  test('rejects drafts CPA would refuse, including chains through another alias', () => {
+    const existing = [{ pattern: 'a', target: 'b' }];
+    const draft = (pattern: string, target: string, provider = '') => ({
+      provider,
+      pattern,
+      target,
+    });
+    expect(validateModelAliasDraft(draft('', 'x'), existing)).toBe('required');
+    expect(validateModelAliasDraft(draft('**', 'x'), existing)).toBe('wildcard_only');
+    expect(validateModelAliasDraft(draft('x', 'y*'), existing)).toBe('target_pattern');
+    expect(validateModelAliasDraft(draft('x', 'x'), existing)).toBe('self');
+    expect(validateModelAliasDraft(draft('a', 'c'), existing)).toBe('duplicate');
+    expect(validateModelAliasDraft(draft('b', 'c'), existing)).toBe('chain');
+    expect(validateModelAliasDraft(draft('b*', 'c', 'p'), existing)).toBe('chain');
+    // Editing the alias in place is not a duplicate of itself.
+    expect(validateModelAliasDraft(draft('a', 'c'), existing, 0)).toBeNull();
+    expect(validateModelAliasDraft(draft('flash*', 'flash'), existing)).toBeNull();
+  });
+
+  test('previews the known models a pattern would record under its target', () => {
+    const known = [
+      { provider: 'od', model: 'flash' },
+      { provider: 'od', model: 'flash-eco' },
+      { provider: 'od', model: 'flash-eco' },
+      { provider: 'other', model: 'flash-lite' },
+    ];
+    expect(modelAliasMatches({ pattern: 'flash*', target: 'flash' }, known)).toEqual([
+      'flash-eco',
+      'flash-lite',
+    ]);
+    expect(
+      modelAliasMatches({ provider: 'od', pattern: 'flash*', target: 'flash' }, known)
+    ).toEqual(['flash-eco']);
+  });
+
+  test('builds an all-history reprocess request and reads its rollup merge report', () => {
+    expect(buildAllHistoryRepriceRequest(true, 'UTC')).toEqual({
+      all_history: true,
+      time_zone: 'UTC',
+      dry_run: true,
+    });
+    const summary = readRepriceSummary({
+      matched: 4,
+      dry_run: true,
+      changed_events: 1,
+      before_cost_usd: '0',
+      after_cost_usd: '0',
+      changes: [
+        {
+          provider: 'od',
+          model: 'flash',
+          before_model: 'flash-eco',
+          events: 1,
+          before_cost_usd: '0',
+          after_cost_usd: '0',
+        },
+      ],
+      rollup_changes: [
+        { provider: 'od', model: 'flash-eco', target: 'flash', buckets: 2, attempts: 9 },
+        { model: 'broken' },
+      ],
+      rollup_change_groups: 1,
+      rollup_buckets: 2,
+      rollups_merged: false,
+    });
+    expect(summary?.changes[0].before_model).toBe('flash-eco');
+    expect(summary?.rollupChanges).toEqual([
+      { provider: 'od', model: 'flash-eco', target: 'flash', buckets: 2, attempts: 9 },
+    ]);
+    expect(summary).toMatchObject({ rollupBuckets: 2, rollupsMerged: false, rollupGroups: 1 });
   });
 });
