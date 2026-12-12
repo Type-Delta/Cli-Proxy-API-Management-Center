@@ -659,6 +659,13 @@ export function EventDetailSheet({
                 label={t('analytics.requested_alias', { defaultValue: 'Requested alias' })}
                 value={event.requested_alias}
               />
+              {event.model_original ? (
+                <Fact
+                  label={t('analytics.model_original')}
+                  value={event.model_original}
+                  mono
+                />
+              ) : null}
               <Fact
                 label={t('analytics.endpoint', { defaultValue: 'Endpoint' })}
                 value={formatAnalyticsEnum(t, 'endpoint', event.endpoint_class)}

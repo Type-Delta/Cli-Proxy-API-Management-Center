@@ -253,6 +253,8 @@ export type AnalyticsEvent = {
   provider: string;
   executor_type: string;
   model: string;
+  /** Observed model when an analytics model alias recorded the event under `model`. */
+  model_original?: string | null;
   requested_alias: string | null;
   endpoint_class: string;
   auth_type: string | null;
@@ -692,6 +694,16 @@ export type PricingRule = {
   updated_at: string | null;
 };
 
+/**
+ * Analytics model alias: models matching `pattern` (an exact ID, or `*` globs) are recorded and
+ * priced as `target`. Unrelated to routing aliases.
+ */
+export type AnalyticsModelAlias = {
+  provider?: string;
+  pattern: string;
+  target: string;
+};
+
 export type PricingMissing = {
   provider: string;
   model: string;
@@ -715,6 +727,8 @@ export type PricingSnapshot = {
   rounding: string;
   kiro_usd_per_credit?: string;
   rules: PricingRule[];
+  /** Absent on CPA versions without analytics model aliases. */
+  model_aliases?: AnalyticsModelAlias[] | null;
   /** Effective rules returned for display. Newer CPA versions also expose the inputs separately. */
   overrides?: PricingRule[] | null;
   catalog?: PricingRule[] | null;
@@ -735,6 +749,8 @@ export type PricingUpdateRequest = {
   rounding: string;
   kiro_usd_per_credit?: string;
   rules: PricingRule[];
+  /** Omit to keep the stored aliases; an empty list removes them. */
+  model_aliases?: AnalyticsModelAlias[];
 };
 
 export type ProviderQuota = {
@@ -841,6 +857,8 @@ export type AnalyticsError = {
 export type AnalyticsRepriceChange = {
   provider: string;
   model: string;
+  /** Set when a model alias changes the event's model; `model` is the result. */
+  before_model?: string;
   before_rule_id?: string;
   after_rule_id?: string;
   events: number;
@@ -883,7 +901,17 @@ export type AnalyticsImportRequest = {
 
 export type AnalyticsRepriceRequest =
   | { range: AnalyticsNamedRange; dry_run: boolean; resume?: boolean }
-  | { start: string; end: string; time_zone: string; dry_run: boolean; resume?: boolean };
+  | { start: string; end: string; time_zone: string; dry_run: boolean; resume?: boolean }
+  | { all_history: true; time_zone: string; dry_run: boolean; resume?: boolean };
+
+/** Retained rollup rows a reprocess merges (or would merge) under a model alias. Permanent. */
+export type AnalyticsRollupModelChange = {
+  provider: string;
+  model: string;
+  target: string;
+  buckets: number;
+  attempts: number;
+};
 
 /** Components use uncached input, cache read, cache write, output order. */
 export type ModelCostSeriesTier = {

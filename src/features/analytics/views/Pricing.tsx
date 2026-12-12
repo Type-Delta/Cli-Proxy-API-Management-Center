@@ -25,6 +25,7 @@ import type {
   PricingMissing,
   PricingRule,
   PricingSnapshot,
+  PricingUpdateRequest,
 } from '@/types';
 import { useNotificationStore } from '@/stores';
 import { useAnalyticsFilters } from '../AnalyticsFilterContext';
@@ -38,7 +39,9 @@ import {
 import { analyticsRangeLabel } from '../query';
 import { useAnalyticsLoad as useLoad } from '../useAnalyticsLoad';
 import { ANALYTICS_TABLE_PAGE_SIZE, TablePagination } from '../components/TablePagination';
+import { ModelAliasesCard } from './ModelAliases';
 import {
+  buildAllHistoryRepriceRequest,
   buildRepriceRequestFromRange,
   draftToPricingRule,
   duplicatePricingMatch,
@@ -61,6 +64,8 @@ import analyticsStyles from '../Analytics.module.scss';
 import styles from './Pricing.module.scss';
 
 type Notify = (message: string, type: 'success' | 'error' | 'info') => void;
+/** Reprocess the analytics range in view, or every stored event and retained rollup. */
+type RepriceScope = 'range' | 'all';
 type Translate = ReturnType<typeof useTranslation>['t'];
 
 const newRule = () => pricingDraftForMissing({ provider: '', model: '' });
@@ -82,6 +87,7 @@ export function Pricing() {
   const [editor, setEditor] = useState<PricingRuleDraft | null>(null);
   const [editingId, setEditingId] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
+  const [repriceScope, setRepriceScope] = useState<RepriceScope>('range');
   const catalogRefreshAttempts = useRef(0);
   const catalogRefreshing = isPricingCatalogRefreshing(result.data?.sync_state);
   const refreshPricing = result.refresh;
@@ -97,6 +103,17 @@ export function Pricing() {
     return () => window.clearTimeout(timer);
   }, [catalogRefreshing, result.data, refreshPricing]);
 
+  // Model IDs CPA knows about (catalog, overrides, unpriced usage) for alias suggestions.
+  const knownModels = useMemo(() => {
+    if (!result.data) return [];
+    const models = pricingRulesForDisplay(result.data).flatMap((rule) =>
+      rule.match.model ? [{ provider: rule.match.provider ?? '', model: rule.match.model }] : []
+    );
+    return models.concat(
+      result.data.missing.map((row) => ({ provider: row.provider, model: row.model }))
+    );
+  }, [result.data]);
+
   const openAdd = (draft: PricingRuleDraft = newRule()) => {
     setEditingId(undefined);
     setEditor(draft);
@@ -106,11 +123,15 @@ export function Pricing() {
     setEditor(pricingRuleToDraft(rule));
   };
 
-  /** Writes the override list; catalog rows are never sent back to CPA. */
+  /**
+   * Writes the override list; catalog rows are never sent back to CPA. Model aliases are sent
+   * only when `extra` carries them, so rule edits keep the stored aliases.
+   */
   const writeOverrides = async (
     snapshot: PricingSnapshot,
     rules: PricingRule[],
-    extra?: { kiro_usd_per_credit: string }
+    extra?: Pick<PricingUpdateRequest, 'kiro_usd_per_credit' | 'model_aliases'>,
+    successMessage = t('analytics.pricing_saved')
   ) => {
     setSaving(true);
     try {
@@ -120,7 +141,7 @@ export function Pricing() {
         rules,
         ...extra,
       });
-      notify(t('analytics.pricing_saved'), 'success');
+      notify(successMessage, 'success');
       await result.refresh();
       return true;
     } catch (error) {
@@ -169,6 +190,24 @@ export function Pricing() {
               onAddPrice={(missing) => openAdd(pricingDraftForMissing(missing))}
             />
           )}
+          {result.data.model_aliases != null && (
+            <ModelAliasesCard
+              aliases={result.data.model_aliases}
+              knownModels={knownModels}
+              saving={saving}
+              onSave={async (aliases) => {
+                const saved = await writeOverrides(
+                  result.data!,
+                  pricingOverridesForWrite(result.data!),
+                  { model_aliases: aliases },
+                  t('analytics.model_aliases_saved')
+                );
+                // Stored usage keeps its old model until reprocessed across all history.
+                if (saved) setRepriceScope('all');
+                return saved;
+              }}
+            />
+          )}
           <PricingRulesCard
             snapshot={result.data}
             refreshing={catalogRefreshing}
@@ -177,7 +216,12 @@ export function Pricing() {
             onEdit={openEdit}
             onRemove={(rule) => void removeRule(rule)}
           />
-          <RepricePanel notify={notify} onApplied={() => void result.refresh()} />
+          <RepricePanel
+            notify={notify}
+            onApplied={() => void result.refresh()}
+            scope={repriceScope}
+            onScopeChange={setRepriceScope}
+          />
           {result.data.kiro_usd_per_credit != null && (
             <KiroRateCard
               snapshot={result.data}
@@ -807,8 +851,18 @@ function RuleEditor({
 
 const TERMINAL_JOB_STATES = ['succeeded', 'failed', 'canceled'];
 
-function RepricePanel({ notify, onApplied }: { notify: Notify; onApplied: () => void }) {
-  const { t } = useTranslation();
+function RepricePanel({
+  notify,
+  onApplied,
+  scope,
+  onScopeChange,
+}: {
+  notify: Notify;
+  onApplied: () => void;
+  scope: RepriceScope;
+  onScopeChange: (scope: RepriceScope) => void;
+}) {
+  const { t, i18n } = useTranslation();
   const { range, resolvedRange } = useAnalyticsFilters();
   const [dryRun, setDryRun] = useState(true);
   const [job, setJob] = useState<AnalyticsJob | null>(null);
@@ -850,18 +904,54 @@ function RepricePanel({ notify, onApplied }: { notify: Notify; onApplied: () => 
 
   const summary = job?.state === 'succeeded' ? readRepriceSummary(job.result) : null;
   // Applying a preview reuses its exact range, not whatever the range control shows now.
-  const canApplyPreview = Boolean(summary?.dryRun && submittedRequest && summary.changedEvents);
+  const canApplyPreview = Boolean(
+    summary?.dryRun &&
+    submittedRequest &&
+    (summary.changedEvents || summary.rollupChanges.length > 0)
+  );
+  const buildRequest = (preview: boolean) =>
+    scope === 'all'
+      ? buildAllHistoryRepriceRequest(preview)
+      : buildRepriceRequestFromRange(resolvedRange, preview);
+
+  /** Merging retained rollups cannot be undone, so an apply that merges asks first. */
+  const applyPreview = () => {
+    if (!submittedRequest || !summary) return;
+    if (
+      summary.rollupChanges.length > 0 &&
+      !window.confirm(
+        t('analytics.reprice_rollup_confirm', {
+          buckets: formatNumber(summary.rollupBuckets, undefined),
+        })
+      )
+    )
+      return;
+    void submit({ ...submittedRequest, dry_run: false, resume: false });
+  };
 
   return (
     <Card title={t('analytics.reprice_title')}>
       <p className={styles.lead}>{t('analytics.reprice_description')}</p>
-      <p className={styles.rangeLine}>
-        {t('analytics.reprice_active_range', {
-          range: analyticsRangeLabel(t, range),
-          start: resolvedRange.start,
-          end: resolvedRange.end,
-        })}
-      </p>
+      <div className={styles.scopeRow}>
+        <SegmentedControl<RepriceScope>
+          value={scope}
+          onChange={onScopeChange}
+          ariaLabel={t('analytics.reprice_scope')}
+          options={[
+            { value: 'range', label: t('analytics.reprice_scope_range') },
+            { value: 'all', label: t('analytics.reprice_scope_all') },
+          ]}
+        />
+        <p className={styles.rangeLine}>
+          {scope === 'all'
+            ? t('analytics.reprice_scope_all_hint')
+            : t('analytics.reprice_active_range', {
+                range: analyticsRangeLabel(t, range),
+                start: resolvedRange.start,
+                end: resolvedRange.end,
+              })}
+        </p>
+      </div>
       <div className={styles.repriceControls}>
         <ToggleSwitch
           checked={dryRun}
@@ -871,7 +961,12 @@ function RepricePanel({ notify, onApplied }: { notify: Notify; onApplied: () => 
           disabled={running}
         />
         <Button
-          onClick={() => void submit(buildRepriceRequestFromRange(resolvedRange, dryRun))}
+          onClick={() => {
+            // A direct apply skips the preview, so confirm the possible rollup merge.
+            if (!dryRun && scope === 'all' && !window.confirm(t('analytics.reprice_all_confirm')))
+              return;
+            void submit(buildRequest(dryRun));
+          }}
           loading={starting}
           disabled={running}
           variant={dryRun ? 'secondary' : 'primary'}
@@ -905,20 +1000,20 @@ function RepricePanel({ notify, onApplied }: { notify: Notify; onApplied: () => 
         </div>
       )}
       {job?.state === 'succeeded' && job.result?.history_complete === false && (
-        <div className="error-box" role="status">
+        // Expected whenever the scope reaches retained history, so a notice, not an error.
+        <div className={styles.notice} role="status">
           {t('analytics.reprice_retained_only', {
-            cutoff: job.result.retained_cutoff ?? job.result.effective_start ?? '—',
+            cutoff: formatDateTime(
+              job.result.retained_cutoff ?? job.result.effective_start ?? '',
+              i18n.resolvedLanguage
+            ),
           })}
         </div>
       )}
       {summary && (
         <RepriceResult
           summary={summary}
-          onApply={
-            canApplyPreview
-              ? () => void submit({ ...submittedRequest!, dry_run: false, resume: false })
-              : undefined
-          }
+          onApply={canApplyPreview ? applyPreview : undefined}
           applying={starting}
         />
       )}
@@ -977,11 +1072,13 @@ function RepriceResult({
         <Stat label={t('analytics.reprice_summary_delta')} value={<DeltaValue value={delta} />} />
       </div>
       {summary.changes.length === 0 ? (
-        <p className={styles.muted}>
-          {summary.dryRun
-            ? t('analytics.reprice_no_changes_preview')
-            : t('analytics.reprice_no_changes_applied')}
-        </p>
+        summary.rollupChanges.length > 0 ? null : (
+          <p className={styles.muted}>
+            {summary.dryRun
+              ? t('analytics.reprice_no_changes_preview')
+              : t('analytics.reprice_no_changes_applied')}
+          </p>
+        )
       ) : (
         <>
           <Table aria-label={t('analytics.reprice_result_label')} className={styles.table}>
@@ -999,10 +1096,21 @@ function RepriceResult({
             <TableBody>
               {summary.changes.map((change) => (
                 <TableRow
-                  key={`${change.provider}\0${change.model}\0${change.before_rule_id}\0${change.after_rule_id}`}
+                  key={`${change.provider}\0${change.before_model}\0${change.model}\0${change.before_rule_id}\0${change.after_rule_id}`}
                 >
                   <TableCell className={styles.modelCell}>
-                    <span className={styles.modelId}>{change.model}</span>
+                    {change.before_model ? (
+                      <span className={styles.modelTransition}>
+                        <span className={`${styles.modelId} ${styles.muted}`}>
+                          {change.before_model}
+                        </span>
+                        <span aria-hidden="true">→</span>
+                        <span className={styles.srOnly}>{t('analytics.reprice_becomes')}</span>
+                        <span className={styles.modelId}>{change.model}</span>
+                      </span>
+                    ) : (
+                      <span className={styles.modelId}>{change.model}</span>
+                    )}
                     <span className={styles.subline}>{change.provider}</span>
                   </TableCell>
                   <TableCell>
@@ -1047,6 +1155,7 @@ function RepriceResult({
           )}
         </>
       )}
+      {summary.rollupChanges.length > 0 && <RollupMergeResult summary={summary} />}
       {onApply && (
         <div className={styles.applyRow}>
           <span className={styles.muted}>{t('analytics.reprice_apply_hint')}</span>
@@ -1056,6 +1165,69 @@ function RepriceResult({
         </div>
       )}
     </section>
+  );
+}
+
+/** Retained rollups merged (or to merge) under model aliases; this cannot be undone. */
+function RollupMergeResult({ summary }: { summary: RepriceSummary }) {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage;
+  return (
+    <div className={styles.rollupMerge}>
+      <h5>{t('analytics.reprice_rollup_title')}</h5>
+      <p className={summary.dryRun ? styles.notice : styles.muted} role="note">
+        {summary.dryRun
+          ? t('analytics.reprice_rollup_preview', {
+              buckets: formatNumber(summary.rollupBuckets, locale),
+            })
+          : t('analytics.reprice_rollup_applied', {
+              buckets: formatNumber(summary.rollupBuckets, locale),
+            })}
+      </p>
+      <Table aria-label={t('analytics.reprice_rollup_title')} className={styles.table}>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t('analytics.pricing_col_model')}</TableHead>
+            <TableHead>{t('analytics.pricing_col_provider')}</TableHead>
+            <TableHead alignRight>{t('analytics.reprice_col_buckets')}</TableHead>
+            <TableHead alignRight>{t('analytics.reprice_col_attempts')}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {summary.rollupChanges.map((change) => (
+            <TableRow key={`${change.provider}\0${change.model}`}>
+              <TableCell className={styles.modelCell}>
+                <span className={styles.modelTransition}>
+                  <span className={`${styles.modelId} ${styles.muted}`}>{change.model}</span>
+                  <span aria-hidden="true">→</span>
+                  <span className={styles.srOnly}>{t('analytics.reprice_becomes')}</span>
+                  <span className={styles.modelId}>{change.target}</span>
+                </span>
+              </TableCell>
+              <TableCell>
+                <span className={styles.provider} title={change.provider}>
+                  {change.provider}
+                </span>
+              </TableCell>
+              <TableCell alignRight className={styles.number}>
+                {formatNumber(change.buckets, locale)}
+              </TableCell>
+              <TableCell alignRight className={styles.number}>
+                {formatNumber(change.attempts, locale)}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      {summary.rollupGroups > summary.rollupChanges.length && (
+        <p className={styles.muted}>
+          {t('analytics.reprice_truncated', {
+            shown: formatNumber(summary.rollupChanges.length, locale),
+            total: formatNumber(summary.rollupGroups, locale),
+          })}
+        </p>
+      )}
+    </div>
   );
 }
 
