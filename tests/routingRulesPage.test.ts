@@ -13,9 +13,11 @@ import { RoutingTabs } from '@/features/routing/RoutingTabs';
 import { PriorityTiers } from '@/features/routing/rules/PriorityTiers';
 import {
   groupPriorityTiers,
+  readableCredentialMessage,
   routingCredentialState,
   routingRulesChanges,
 } from '@/features/routing/rules/logic';
+import { CredentialDetails } from '@/features/routing/rules/CredentialDetails';
 import {
   makeRoutingCondition,
   makeRoutingGroup,
@@ -128,11 +130,11 @@ describe('standalone routing rules', () => {
     expect(markup).toContain('Codex · Research');
     expect(markup).toContain('Codex · Broken');
     expect(markup).toContain('Claude · Paused');
-    expect(markup).toContain('title="Error"');
-    expect(markup).toContain('title="Cooling down"');
+    // State details moved from native titles into a rich tooltip on a focusable chip.
+    expect(markup).not.toContain('title="Error"');
+    expect(markup.match(/<button type="button"/g)).toHaveLength(4);
     expect(markup).toContain('>Error: </span>Codex · Broken');
-    expect(markup).toContain('title="Disabled"');
-    expect(markup).toContain('title="Usable"');
+    expect(markup).toContain('>Disabled: </span>Claude · Paused');
     expect(markup).toContain('>Cooling down: </span>Codex · Research');
     expect(markup).toContain('>Usable: </span>Codex · Backup');
     expect(markup).toContain('href="/routing/tiers"');
@@ -304,6 +306,78 @@ test('normalizes configured API-key names and routing cooldowns at the API bound
   } finally {
     get.mockRestore();
   }
+});
+
+test('normalizes credential details and model cooldown fields from CPA', async () => {
+  const get = spyOn(apiClient, 'get').mockResolvedValue({
+    credentials: [
+      {
+        id: 'cred-1',
+        label: 'Fake upstream backup',
+        name: 'fakeup',
+        provider: 'openai-compatible-fakeup',
+        kind: 'api-key',
+        status: 'error',
+        base_url: 'https://upstream.example/v1',
+        status_message: '{"error":{"message":"Rate limit exceeded"}}',
+        unavailable: true,
+        error_http_status: 429,
+        error_message: 'older failure',
+        success: 4,
+        failed: 1,
+        cooldowns: [
+          {
+            scope: 'model',
+            model_key: 'gpt-4o-mini',
+            reason: 'quota',
+            retry_at: '2026-12-11T04:09:27Z',
+            remaining_seconds: 30,
+            backoff_level: 1,
+            http_status: 429,
+          },
+        ],
+      },
+    ],
+  });
+  try {
+    const [credential] = (await getRoutingCredentials()).credentials;
+    expect(credential).toMatchObject({
+      label: 'fakeup',
+      keyLabel: 'Fake upstream backup',
+      cooldowns: [{ modelKey: 'gpt-4o-mini', backoffLevel: 1, httpStatus: 429 }],
+      detail: {
+        baseUrl: 'https://upstream.example/v1',
+        unavailable: true,
+        errorHttpStatus: 429,
+        errorMessage: 'older failure',
+        success: 4,
+        failed: 1,
+      },
+    });
+    expect(credential.detail?.account).toBeUndefined();
+
+    const html = renderToStaticMarkup(
+      createElement(CredentialDetails, { credential, state: 'error' })
+    );
+    expect(html).toContain('Fake upstream backup');
+    expect(html).toContain('HTTP 429');
+    expect(html).toContain('Rate limit exceeded');
+    expect(html).not.toContain('{&quot;error');
+    expect(html).toContain('gpt-4o-mini');
+  } finally {
+    get.mockRestore();
+  }
+});
+
+test('reads the human message out of JSON upstream failures', () => {
+  expect(readableCredentialMessage('{"error":{"message":"Quota exhausted"}}')).toBe(
+    'Quota exhausted'
+  );
+  expect(readableCredentialMessage('{"message":"Bad key"}')).toBe('Bad key');
+  expect(readableCredentialMessage('{"error":"invalid_grant"}')).toBe('invalid_grant');
+  expect(readableCredentialMessage('{not json')).toBe('{not json');
+  expect(readableCredentialMessage('  plain text ')).toBe('plain text');
+  expect(readableCredentialMessage(undefined)).toBe('');
 });
 
 test('routing navigation uses links with the current page marked', () => {

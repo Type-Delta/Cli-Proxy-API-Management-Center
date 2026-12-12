@@ -27,6 +27,14 @@ export function routingRulesChanges(
 /** Fixed visual state shown by the priority-tier dot. */
 export type RoutingCredentialState = 'disabled' | 'error' | 'cooling' | 'usable';
 
+/** Translation keys for each priority-tier chip state. */
+export const CREDENTIAL_STATE_KEYS: Record<RoutingCredentialState, string> = {
+  disabled: 'config_management.visual.sections.routing.gate_disabled',
+  error: 'config_management.visual.sections.routing.credential_error',
+  cooling: 'config_management.visual.sections.routing.gate_cooldown',
+  usable: 'config_management.visual.sections.routing.credential_usable',
+};
+
 /** Disabled wins over an auth error, which wins over a live cooldown. */
 export function routingCredentialState(credential: RoutingCredential): RoutingCredentialState {
   if (credential.disabled) return 'disabled';
@@ -45,4 +53,27 @@ export function groupPriorityTiers(credentials: RoutingCredential[]) {
   return [...groups]
     .sort(([a], [b]) => b - a)
     .map(([priority, members]) => ({ priority, members }));
+}
+
+/**
+ * Upstream failures often arrive as a JSON body; show its human message
+ * (`error.message`, `message`, or `error` as text) and keep any other text as is.
+ */
+export function readableCredentialMessage(raw: string | undefined): string {
+  const text = raw?.trim() ?? '';
+  if (!text.startsWith('{')) return text;
+  try {
+    const body: unknown = JSON.parse(text);
+    if (!body || typeof body !== 'object') return text;
+    const record = body as Record<string, unknown>;
+    const error = record.error;
+    const nested =
+      error && typeof error === 'object' ? (error as Record<string, unknown>).message : undefined;
+    const message = [nested, record.message, error].find(
+      (value): value is string => typeof value === 'string' && value.trim() !== ''
+    );
+    return message?.trim() ?? text;
+  } catch {
+    return text;
+  }
 }

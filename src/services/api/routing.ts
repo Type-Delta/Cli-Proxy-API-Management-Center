@@ -582,12 +582,46 @@ const normalizeCooldown = (raw: unknown): AuthFileCooldown | null => {
   }
   return {
     scope: raw.scope,
-    ...(typeof raw.modelKey === 'string' ? { modelKey: raw.modelKey } : {}),
+    ...(typeof raw.model_key === 'string' ? { modelKey: raw.model_key } : {}),
     reason: raw.reason,
     retryAt: raw.retry_at,
     remainingSeconds: raw.remaining_seconds,
-    ...(typeof raw.backoffLevel === 'number' ? { backoffLevel: raw.backoffLevel } : {}),
-    ...(typeof raw.httpStatus === 'number' ? { httpStatus: raw.httpStatus } : {}),
+    ...(typeof raw.backoff_level === 'number' ? { backoffLevel: raw.backoff_level } : {}),
+    ...(typeof raw.http_status === 'number' ? { httpStatus: raw.http_status } : {}),
+  };
+};
+
+const optionalText = (value: unknown) => {
+  const text = readText(value);
+  return text ? text : undefined;
+};
+const count = (value: unknown) =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : 0;
+
+/** Reads the detail fields CPA added to routing credentials; older servers send none. */
+const normalizeCredentialDetail = (
+  raw: Record<string, unknown>
+): RoutingCredential['detail'] | undefined => {
+  if (!('success' in raw) && !('failed' in raw) && !('status_message' in raw)) return undefined;
+  const httpStatus = raw.error_http_status;
+  return {
+    account: optionalText(raw.account),
+    baseUrl: optionalText(raw.base_url),
+    statusMessage: optionalText(raw.status_message),
+    unavailable: raw.unavailable === true,
+    nextRetryAfter: optionalText(raw.next_retry_after),
+    errorCode: optionalText(raw.error_code),
+    errorMessage: optionalText(raw.error_message),
+    errorHttpStatus:
+      typeof httpStatus === 'number' && httpStatus >= 100 && httpStatus <= 599
+        ? httpStatus
+        : undefined,
+    quotaExceeded: raw.quota_exceeded === true,
+    quotaReason: optionalText(raw.quota_reason),
+    requiresSignIn: raw.requires_sign_in === true,
+    lastRefresh: optionalText(raw.last_refresh),
+    success: count(raw.success),
+    failed: count(raw.failed),
   };
 };
 
@@ -596,6 +630,7 @@ const normalizeCredential = (raw: unknown): RoutingCredential | null => {
   const fallbackLabel = typeof raw.label === 'string' && raw.label ? raw.label : raw.id;
   const name = typeof raw.name === 'string' ? raw.name.trim() : '';
   const status = readText(raw.status);
+  const detail = normalizeCredentialDetail(raw);
   const cooldowns = Array.isArray(raw.cooldowns)
     ? raw.cooldowns.flatMap((entry) => {
         const cooldown = normalizeCooldown(entry);
@@ -607,6 +642,9 @@ const normalizeCredential = (raw: unknown): RoutingCredential | null => {
     // The configured API-key entry name is the credential label everywhere in the Rules tab.
     label: name || fallbackLabel,
     ...(name ? { name } : {}),
+    ...(name && fallbackLabel !== name && fallbackLabel !== raw.id
+      ? { keyLabel: fallbackLabel }
+      : {}),
     ...(status ? { status } : {}),
     provider: typeof raw.provider === 'string' ? raw.provider : '',
     kind: raw.kind === 'api-key' ? 'api-key' : 'oauth',
@@ -615,6 +653,7 @@ const normalizeCredential = (raw: unknown): RoutingCredential | null => {
     disabled: raw.disabled === true,
     ...(typeof raw.prefix === 'string' && raw.prefix ? { prefix: raw.prefix } : {}),
     ...(cooldowns.length ? { cooldowns } : {}),
+    ...(detail ? { detail } : {}),
   };
 };
 

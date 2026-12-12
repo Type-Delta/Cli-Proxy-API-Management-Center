@@ -101,7 +101,9 @@ export function RoutingPage() {
     const known = catalogRef.current;
     // Each board load retries failed lookups (null), but keeps successful empty lists.
     const channels = neededChannels(next).filter((channel) => known.channels[channel] == null);
-    const credentials = neededCredentialModels(next).filter((name) => known.credentials[name] == null);
+    const credentials = neededCredentialModels(next).filter(
+      (name) => known.credentials[name] == null
+    );
     const total = channels.length + credentials.length;
     if (total === 0) {
       setModelProgress(null);

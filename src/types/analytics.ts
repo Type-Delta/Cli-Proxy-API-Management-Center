@@ -397,11 +397,7 @@ export type AnalyticsLeaderboardResponse = Omit<AnalyticsLeaderboard, 'rows'> & 
  * form the podium and 4-6 the runners-up. Fields beyond rank/model/value are metric-specific.
  */
 export type AnalyticsModelLeaderboardMetric =
-  | 'most_used'
-  | 'most_reliable'
-  | 'speed'
-  | 'most_talkative'
-  | 'marathon';
+  'most_used' | 'most_reliable' | 'speed' | 'most_talkative' | 'marathon';
 
 export type AnalyticsModelLeaderboardRow = {
   rank: number;
@@ -839,6 +835,19 @@ export type AnalyticsError = {
   details?: AnalyticsErrorDetail[];
   /** RFC3339 retention cutoff on retention-related query rejections. */
   retention_cutoff?: string;
+};
+
+/** One provider/model/rule-transition group a reprice would change (dry run) or changed. */
+export type AnalyticsRepriceChange = {
+  provider: string;
+  model: string;
+  before_rule_id?: string;
+  after_rule_id?: string;
+  events: number;
+  before_cost_usd: string;
+  after_cost_usd: string;
+  before_unpriced_tokens: number;
+  after_unpriced_tokens: number;
 };
 
 export type AnalyticsJobResult = Record<string, unknown> & {
