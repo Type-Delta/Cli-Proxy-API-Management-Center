@@ -55,6 +55,24 @@ test('renders stored token prices, costs and applied tier ratios', () => {
   expect(html).not.toContain('Not recorded');
 });
 
+test('keeps pricing-table values precise enough to add back to the total', () => {
+  const html = render({
+    known_cost_usd: '0.877411',
+    pricing_breakdown: {
+      input: { tokens: 1, rate_per_million_usd: '16', cost_usd: '0.000016' },
+      output: { tokens: 1, rate_per_million_usd: '560', cost_usd: '0.00056' },
+      cache_read: { tokens: 0, rate_per_million_usd: '0', cost_usd: '0' },
+      cache_write: { tokens: 1, rate_per_million_usd: '876835', cost_usd: '0.876835' },
+      input_tier_multiplier: null,
+      output_tier_multiplier: null,
+    },
+  });
+  expect(html).toContain('$0.877411');
+  expect(html).toContain('$0.876835');
+  expect(html).toContain('$0.00056');
+  expect(html).not.toContain('$0.88');
+});
+
 test('credit pricing displays reported credits and stored credit rate without token rates', () => {
   const html = render({
     provider: 'kiro',

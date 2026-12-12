@@ -217,7 +217,17 @@ export function PricingBreakdown({ event }: { event: AnalyticsEvent }) {
   const money = (value: string | null | undefined) => {
     const fraction = value?.split('/');
     const display = fraction?.length === 2 ? Number(fraction[0]) / Number(fraction[1]) : value;
-    const formatted = formatCostValue(display, locale);
+    const numericDisplay = typeof display === 'number' ? display : Number(display);
+    const formatted = !Number.isFinite(numericDisplay)
+      ? formatCostValue(display, locale)
+      : {
+          text: new Intl.NumberFormat(locale, {
+            style: 'currency',
+            currency: 'USD',
+            minimumFractionDigits: numericDisplay > 0 && numericDisplay < 0.01 ? 4 : 2,
+            maximumFractionDigits: 9,
+          }).format(numericDisplay),
+        };
     return <span title={value == null ? undefined : `${value} USD`}>{formatted.text}</span>;
   };
   const total = event.known_cost_usd == null ? missing : money(event.known_cost_usd);

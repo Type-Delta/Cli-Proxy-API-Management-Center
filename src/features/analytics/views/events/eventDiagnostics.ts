@@ -351,10 +351,11 @@ export function buildEventTimeline(event: AnalyticsEvent): EventStep[] {
   const instrumented = hasHopInstrumentation(event);
   const canceled = eventOutcome(event) === 'canceled';
   const hop = classifiedFailureHop(event);
+  const clientFailed = hop === 'client_to_cpa';
   const cpaFailed = hop === 'cpa_to_provider';
   const upstreamFailed = hop === 'provider_to_cpa';
   const returnFailed = hop === 'cpa_to_client';
-  const sent = !cpaFailed && reachedProvider(event);
+  const sent = !cpaFailed && !clientFailed && reachedProvider(event);
   const providerStatus = finite(event.upstream_status_code);
   const accepted =
     !upstreamFailed &&
@@ -364,7 +365,7 @@ export function buildEventTimeline(event: AnalyticsEvent): EventStep[] {
 
   const clientRequest: EventStep = {
     id: 'client_request',
-    state: 'complete',
+    state: clientFailed ? 'failed' : 'complete',
     at: text(event.received_at) ?? text(event.requested_at),
     summary:
       text(event.client_method) || text(event.client_path)
@@ -380,26 +381,30 @@ export function buildEventTimeline(event: AnalyticsEvent): EventStep[] {
     id: 'cpa_dispatch',
     state: sent
       ? 'complete'
-      : cpaFailed && (instrumented || Boolean(event.failure_hop))
-        ? 'failed'
-        : 'unknown',
+      : clientFailed
+        ? 'skipped'
+        : cpaFailed && (instrumented || Boolean(event.failure_hop))
+          ? 'failed'
+          : 'unknown',
     at: text(event.upstream_sent_at),
-    summary: cpaFailed
-      ? instrumented
-        ? {
-            kind: 'dispatch_failed',
-            errorClass: text(event.error_class),
-            status: finite(event.proxy_status_code),
-          }
-        : { kind: 'unrecorded' }
-      : text(event.upstream_url) || text(event.upstream_method)
-        ? {
-            kind: 'upstream_target',
-            method: text(event.upstream_method),
-            url: text(event.upstream_url),
-            provider: event.provider,
-          }
-        : { kind: 'unrecorded' },
+    summary: clientFailed
+      ? { kind: 'unrecorded' }
+      : cpaFailed
+        ? instrumented
+          ? {
+              kind: 'dispatch_failed',
+              errorClass: text(event.error_class),
+              status: finite(event.proxy_status_code),
+            }
+          : { kind: 'unrecorded' }
+        : text(event.upstream_url) || text(event.upstream_method)
+          ? {
+              kind: 'upstream_target',
+              method: text(event.upstream_method),
+              url: text(event.upstream_url),
+              provider: event.provider,
+            }
+          : { kind: 'unrecorded' },
   };
 
   const providerState: EventStepState = upstreamFailed
@@ -408,7 +413,9 @@ export function buildEventTimeline(event: AnalyticsEvent): EventStep[] {
       ? 'complete'
       : dispatch.state === 'failed'
         ? 'skipped'
-        : 'unknown';
+        : dispatch.state === 'skipped'
+          ? 'skipped'
+          : 'unknown';
   const provider: EventStep = {
     id: 'provider',
     state: providerState,
@@ -430,16 +437,18 @@ export function buildEventTimeline(event: AnalyticsEvent): EventStep[] {
       ? 'canceled'
       : returnFailed
         ? 'failed'
-        : provider.state === 'complete'
-          ? 'complete'
-          : provider.state === 'unknown'
-            ? 'unknown'
-            : 'skipped',
+        : clientFailed
+          ? 'skipped'
+          : provider.state === 'complete'
+            ? 'complete'
+            : provider.state === 'unknown'
+              ? 'unknown'
+              : 'skipped',
     at: text(event.responded_at),
     summary:
       canceled && event.cancellation_source === 'client'
         ? { kind: 'client_disconnected' }
-        : provider.state === 'complete' || respondedToClient(event)
+        : !clientFailed && (provider.state === 'complete' || respondedToClient(event))
           ? {
               kind: 'proxy_result',
               status: finite(event.proxy_status_code),
