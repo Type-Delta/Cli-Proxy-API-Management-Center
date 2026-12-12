@@ -119,6 +119,26 @@ describe('buildEventTimeline failure point', () => {
     expect(eventFailureHop(steps)).toBe('provider_to_cpa');
   });
 
+  test('client-to-CPA failures mark the client node and skip downstream hops', () => {
+    const steps = buildEventTimeline(
+      fullyInstrumented({
+        outcome: 'failed',
+        succeeded: false,
+        failure_hop: 'client_to_cpa',
+        upstream_sent_at: null,
+        upstream_status_code: null,
+        proxy_status_code: 400,
+      })
+    );
+    expect(stateById(steps)).toEqual({
+      client_request: 'failed',
+      cpa_dispatch: 'skipped',
+      provider: 'skipped',
+      cpa_response: 'skipped',
+    });
+    expect(eventFailureHop(steps)).toBe('client_to_cpa');
+  });
+
   test('CPA-side failure before dispatch fails at the CPA node', () => {
     const steps = buildEventTimeline(
       makeEvent({
@@ -600,6 +620,26 @@ test('event details show unavailable for missing strict latency measurements', (
   expect(html).toContain('Not recorded');
 });
 
+test('event details show missing token counts as unavailable', () => {
+  const html = renderDetail(
+    fullyInstrumented({
+      tokens: {
+        input: 0,
+        output: 0,
+        reasoning: 0,
+        cached: 0,
+        cache_read: 0,
+        cache_creation: 0,
+        total: 0,
+        accounting_schema: 'normalized-v1',
+        quality: 'missing',
+      },
+    })
+  );
+  expect(html.match(/Unavailable/g)?.length).toBeGreaterThanOrEqual(3);
+  expect(html).not.toMatch(/Total tokens<\/dt><dd[^>]*><span[^>]*>0<\/span>/);
+});
+
 test('event details show the unclassified token remainder, including zero', () => {
   const render = (tokens: AnalyticsEvent['tokens'], provider = 'claude') =>
     renderToStaticMarkup(
@@ -627,7 +667,7 @@ test('event details show the unclassified token remainder, including zero', () =
     cache_creation: 0,
     total: 15,
     accounting_schema: 'normalized-v1',
-    quality: 'missing',
+    quality: 'exact',
   });
   expect(claudePartialUsage).toMatch(/Unclassified<\/dt><dd[^>]*><span[^>]*>5<\/span>/);
 

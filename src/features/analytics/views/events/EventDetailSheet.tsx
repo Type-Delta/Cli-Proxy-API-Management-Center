@@ -55,6 +55,12 @@ const statusTone = (status: number | null | undefined) => {
   return 'success' as const;
 };
 
+const eventStatusTone = (
+  status: number | null | undefined,
+  failedAt: EventHopId,
+  failureHop: EventHopId | null
+) => (failureHop === failedAt ? ('failure' as const) : statusTone(status));
+
 const trimmed = (value: string | null | undefined) => {
   const text = typeof value === 'string' ? value.trim() : '';
   return text ? text : null;
@@ -395,12 +401,12 @@ export function EventDetailSheet({
                 defaultValue: 'Provider status',
               })}
               value={event.upstream_status_code ?? '—'}
-              tone={statusTone(event.upstream_status_code)}
+              tone={eventStatusTone(event.upstream_status_code, 'provider_to_cpa', failureHop)}
             />
             <StatusPill
               caption={t('analytics.event_detail.proxy_status', { defaultValue: 'CPA status' })}
               value={event.proxy_status_code ?? '—'}
-              tone={statusTone(event.proxy_status_code)}
+              tone={eventStatusTone(event.proxy_status_code, 'cpa_to_client', failureHop)}
             />
             <StatusPill
               caption={t('analytics.provider')}
@@ -947,9 +953,11 @@ export function EventDetailSheet({
                 ] as const
               ).map(([label, value, breakdownMetric]) => {
                 const formatted =
-                  event.tokens.quality !== 'exact' && breakdownMetric
+                  event.tokens.quality === 'missing'
                     ? { text: t('analytics.unavailable', { defaultValue: 'Unavailable' }) }
-                    : formatCompactTokens(value, locale);
+                    : event.tokens.quality !== 'exact' && breakdownMetric
+                      ? { text: t('analytics.unavailable', { defaultValue: 'Unavailable' }) }
+                      : formatCompactTokens(value, locale);
                 return (
                   <Fact key={label} label={label} value={formatted.text} title={formatted.title} />
                 );

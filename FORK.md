@@ -2512,3 +2512,7 @@ compilation and the production build. Against a live local CPA the auth-file car
 the single-member pool and singular and plural peer counts. With two busy limit-1 credentials the dry run and event details showed the scale icon on the blocked credential, with the hover text "Routing gate: Load limit reached."
 
 **Last updated:** 2026-12-10
+
+### DL097 — Event details diagnostic corrections
+
+The analytics event details panel now preserves arithmetic visibility in pricing breakdowns by rendering stored component and total costs with sufficient decimal precision. It marks explicit client-to-CPA failures at the client node, colors provider and CPA status pills according to the classified failure hop when transport status is otherwise successful, and shows missing token counts as unavailable instead of zero. Focused CPAMC diagnostics and pricing tests cover these cases.
