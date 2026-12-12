@@ -16,9 +16,11 @@ import { ProviderArtwork } from '@/components/common/ProviderArtwork';
 
 import { useMemo, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { IconRefreshCw, IconTimer } from '@/components/ui/icons';
 import type { ClaudeQuotaState, CodexQuotaState, ResolvedTheme } from '@/types';
 import { getQuotaDisplayName } from '@/utils/quota/identity';
+import { authFilesFocusState } from '@/features/authFiles/focusCredential';
 import {
   getAuthFileIcon,
   getThemeSurfaceIconBackground,
@@ -199,9 +201,14 @@ export function QuotaCard(props: QuotaCardProps) {
             <span className={styles.iconFallback}>{typeLabel.slice(0, 1).toUpperCase()}</span>
           </ProviderArtwork>
         </span>
-        <span className={styles.fileName} title={displayName}>
+        <Link
+          to="/auth-files"
+          state={authFilesFocusState(file)}
+          className={`${styles.fileName} ${styles.fileLink}`}
+          title={t('quota_management.open_in_auth_files', { name: displayName })}
+        >
           {displayName}
-        </span>
+        </Link>
       </div>
 
       <div className={styles.body}>

@@ -384,25 +384,35 @@ only at its string boundary.
 
 **Last updated:** 2026-11-18
 
-### DL025 — Lazy models.dev pricing catalog and manual overrides
+### DL025 — Searchable pricing catalog, manual overrides, and reprice preview
 
-Pricing displays the effective catalog while keeping discovered `models.dev` rows separate from
-manual overrides. Editing a discovered row creates a management override, and removing an override
-sends only the remaining overrides so the discovered rate returns. Provider-scoped model and alias
-matches remain distinct from global matches. The page explains the six-hour lazy cache and active-user
-refresh behavior and shows catalog update and expiry times when CPA supplies them. All four locales
-carry the added pricing copy.
+Pricing keeps discovered `models.dev` rows separate from manual overrides. Editing a discovered row
+creates a management override, and removing an override sends only the remaining overrides so the
+discovered rate returns. Provider-scoped model and alias matches remain distinct from global matches.
+
+The page leads with a Missing prices card when usage has no matching price; each row's "Add price"
+opens the editor prefilled with that provider and model. The rules card shows catalog source, sync
+state, update and expiry times, rounding, and the unpriced-model count as one compact summary, with
+the provenance and lazy-cache explanation behind an InfoTip. A toolbar searches model, alias,
+provider, `provider/model`, and rule ID (every whitespace-separated term must match), filters by
+source (all, overrides, catalog) and provider, and reports the visible count. Rows show the model ID
+in monospace with the provider in its own muted column, so the two are not read as one string.
+
+Reprice defaults to a preview. CPA reports, for dry runs and applied runs, the changed event count,
+total cost before and after, and the largest provider/model/rule-transition groups. The panel shows
+these as summary tiles and a before/after table with exact nano-USD differences, and offers "Apply
+these changes" for the previewed range. An older CPA that reports only a matched count gets a short
+upgrade note. An applied reprice reloads the pricing snapshot so Missing prices reflects new costs.
 
 The first asynchronous catalog response is shown as a loading state and triggers at most twelve
 one-second refreshes while `sync_state` is `refreshing`; polling stops after readiness, failure,
-unmount, or the bounded attempt limit. Shared analytics cost labels now identify API-equivalent
-estimates, with a pricing note explaining that subscription billing is not measured.
+unmount, or the bounded attempt limit.
 
-**Implementation evidence:** `src/features/analytics/views/Pricing.tsx`, `src/features/analytics/views/manage/pricingValidation.ts`, `src/types/analytics.ts`, `src/i18n/locales/**`; tests: `tests/analyticsPricing.test.ts`.
+**Implementation evidence:** `src/features/analytics/views/{Pricing.tsx,Pricing.module.scss}`, `src/features/analytics/views/manage/pricingValidation.ts`, `src/types/analytics.ts`, `src/i18n/locales/**`; CPA `internal/cpauk/backend/reprice_diff.go`; tests: `tests/analyticsPricing.test.ts`.
 
-**Recorded validation:** Targeted pricing/API tests, ESLint, TypeScript compilation, and the Impeccable detector pass.
+**Recorded validation:** `bun test tests/analyticsPricing.test.ts`, locale parity, TypeScript, ESLint and the production build pass. At 390 px the page has no horizontal overflow, model IDs keep a 180 px column inside the horizontally scrolling table, and the catalog summary uses two columns. Against a local CPA with ClickHouse analytics and 559 catalog rules, the search "openai mini" returned 9 rows; "Add price" on an unpriced model saved a provider-scoped override; the preview reported 6 changing events and +$0.0018, applying wrote those costs, and a second preview reported no changes.
 
-**Last updated:** 2026-09-07
+**Last updated:** 2026-12-11
 
 ### DL026 — Compact latency tiles and animated analysis metrics
 
@@ -1231,13 +1241,15 @@ OpenAI-compatible provider rows now take their auth index from the first key ent
 reports it as `auth_index`; the provider transformers accept both `auth_index` and `auth-index`.
 The reserve editor uses that index to find the credential's quota bars.
 
+The auth-files list normalizer maps each entry's `quota_reserve` to `quotaReserves`, which is what the quota page and auth-file meters read. Commit `17cb75ba` dropped that mapping while adding load-limit fields, so bars lost their stripes while the editor still saved reserves; it is restored with a normalization test.
+
 The reserve editor derives available bars from the observed windows. A verified Ultra response without a five-hour window exposes its weekly reserves only; saved settings for unavailable bars remain removable rather than being silently discarded.
 
 **Implementation evidence:** `src/features/quota/quotaReserve.ts`, `src/services/api/transformers.ts`. Tests: `tests/quotaReserve.test.ts`, `tests/providerEditingV8.test.ts`, `tests/quotaSummary.test.ts`, `tests/claudeUltraQuota.test.ts`. `src/features/quota/quotaReserve.ts`, `src/features/quota/components/{QuotaReserveEditor.tsx,QuotaMeter.tsx,QuotaCard.tsx,QuotaSummary.tsx}`, `src/services/api/{transformers.ts,authFiles.ts}`, `src/features/providers/sheets/forms/BaseProviderForm.tsx`; tests: `tests/quotaReserve.test.ts`, `tests/providerEditingV8.test.ts`, `tests/quotaSummary.test.ts`, `tests/claudeUltraQuota.test.ts`, `tests/fixtures/claude-ultra-usage.json`.
 
-**Recorded validation:** On 2026-11-26, the upstream sync at `3866a168` passes pinned Bun 1.4.3 `bun run verify` (tests, ESLint, TypeScript and the production build). On 2026-11-18, Reserve bars, bypass keys, plugin/probe classification and first-key auth indexes remain; provider form changes preserve these fields. The pinned Bun 1.4.3 verification passes tests, ESLint, TypeScript and the production build; the post-repair run passes 3,539 tests.
+**Recorded validation:** On 2026-12-11, `tests/authFilesResponseNormalization.test.ts` failed before the mapping was restored and passes after; isolated headless Chrome with a mocked Codex usage response showed 2 quota fills and 0 reserve stripes on the deployed `43dda4c6` build, and 2 striped fills (stops 33.33% and 66.67%) plus striped summary segments on the Quota and Auth Files pages after the fix. On 2026-11-26, the upstream sync at `3866a168` passes pinned Bun 1.4.3 `bun run verify` (tests, ESLint, TypeScript and the production build). On 2026-11-18, Reserve bars, bypass keys, plugin/probe classification and first-key auth indexes remain; provider form changes preserve these fields. The pinned Bun 1.4.3 verification passes tests, ESLint, TypeScript and the production build; the post-repair run passes 3,539 tests.
 
-**Last updated:** 2026-11-26
+**Last updated:** 2026-12-11
 
 ### DL056 — Analytics reads revalidate against a cached response
 
@@ -1577,7 +1589,7 @@ Restart and security explanations remain visible beside InfoTips; logical import
 
 One Routing page has two route-backed tabs using the shared segmented control. Priority tiers at `/routing/tiers` preserves upstream's board, policy controls, credential writes and config patch flow; plain `/routing` redirects to that route, while Rules stays at `/routing/rules`. The board tab is “Priority tiers”. Rules at `/routing/rules` keeps the fork's SectionCard, field rows, striped base layers, rule editor and dry-run aside. The Config Panel no longer has a Routing section; its remaining sections are numbered 01–06. Retry, cooldown and other Network controls stay in place. The Config Panel search only supports section targets, so routing-only entries are removed; auth-file weight help links directly to Rules.
 
-The Rules precedence stack runs weakest to strongest: strategy, read-only priority tiers, custom rules, session affinity, routing gate. Strategy chooses among eligible credentials in the applied rule pool or the highest available priority tier. Higher priority numbers win, and only the highest tier with a usable credential serves unless a custom rule or session binding overrides priority. Priority rows group the credential endpoint's results highest-first in a shared two-column grid sized to the widest localized tier label, with priority on the left and aligned, wrapping status chips on the right; mobile puts each label above its chips. Chips use the existing provider display names, API-key configured names when present, and dot states in precedence order disabled, error, cooldown, then usable; disabled chips are dimmed. Each chip exposes its localized state through a tooltip and visually hidden text. Fixed-layer stripes mix 2.5% foreground into the background, half the original 5%. They link to the tiers tab from a right-aligned “Edit tiers” action. The strategy uses equal configured weights in the cross-tier rule pool. Dry-run traces label it “custom rule pool” when CPA sends `tier.rule_pool`. Affinity overrides rules while the binding remains routable, and gates always apply. The rail and legend describe precedence only, not evaluation order. Fixed layers retain the existing striped background and base badges without a misleading group heading around nonadjacent layers.
+The Rules precedence stack runs weakest to strongest: strategy, read-only priority tiers, custom rules, session affinity, routing gate. Strategy chooses among eligible credentials in the applied rule pool or the highest available priority tier. Higher priority numbers win, and only the highest tier with a usable credential serves unless a custom rule or session binding overrides priority. Priority rows group the credential endpoint's results highest-first in a shared two-column grid sized to the widest localized tier label, with priority on the left and aligned, wrapping status chips on the right; mobile puts each label above its chips. Chips use the existing provider display names, API-key configured names when present, and dot states in precedence order disabled, error, cooldown, then usable; disabled chips are dimmed. Each chip is a button that opens a rich tooltip on hover or keyboard focus, and a click or tap pins it open (the shared `Tooltip` gains `pinOnClick`, so touch devices reach it too): label (plus the key's own label when a configured entry name replaced it), provider and kind, OAuth account or API-key endpoint, weight and prefix, success and failure counts, last refresh, and for problem states the HTTP status and error code, the sanitized upstream message (JSON bodies reduced to their message), sign-in and unavailability flags, next retry, and up to three per-model or credential cooldowns with reasons. Visually hidden text keeps the state in the accessible name. The details come from CPA's secret-free routing credential fields (`account`, `base_url`, `status_message`, `error_message`, `error_code`, `error_http_status`, `unavailable`, `next_retry_after`, `quota_*`, `requires_sign_in`, `last_refresh`, `success`, `failed`); older servers show an update hint. Routing cooldowns read CPA's snake_case `model_key`, `backoff_level` and `http_status`. Fixed-layer stripes mix 2.5% foreground into the background, half the original 5%. They link to the tiers tab from a right-aligned “Edit tiers” action. The strategy uses equal configured weights in the cross-tier rule pool. Dry-run traces label it “custom rule pool” when CPA sends `tier.rule_pool`. Affinity overrides rules while the binding remains routable, and gates always apply. The rail and legend describe precedence only, not evaluation order. Fixed layers retain the existing striped background and base badges without a misleading group heading around nonadjacent layers.
 
 Rules owns a fresh visual-config draft on mount, accepting updates only for strategy, rules, session-affinity enable/TTL/rebind/subagents and force-model-prefix. It reuses `useVisualConfig`, `useConfigDocument`, the config diff confirmation, and `buildConfigPatch`/`applyConfigPatch`: saves re-read the server before preview and again before writing, merge only edited fields, preserve unknown config and concurrent credential changes, recover partial writes, and clear/refresh the config cache. The shared RoutingSaveBar provides save/discard, routing-rule validation blocks save inline, the navigation guard protects dirty drafts including tab switches, and header refresh asks before discarding and is ignored while saving. Disconnected and read-only sessions cannot edit; the scoped route allowlist also excludes Routing for read-only sessions.
 
@@ -1589,7 +1601,7 @@ The two tabs share strategy and session-affinity keys and load fresh on mount. T
 
 `replace` participates in every payload-list dirty, baseline, rebase and concurrent-list guard alongside Routing rules. Ordered role/path replacements, RE2 patterns, explicit empty operands and unknown siblings survive coordinated saves with the matching backend; structured keys, analytics and canonical Signature Stabilization remain preserved.
 
-**Implementation evidence:** `src/features/routing/rules/RulesPage.tsx`, `src/hooks/useVisualConfig.ts`. Tests: `tests/routingRulesPage.test.ts`, `tests/routingStrategyViz.test.ts`, `tests/visualConfigRoutingRules.test.ts`, `tests/configSaveLifecycle.test.ts`, `tests/analyticsEventRouting.test.ts`. `src/features/routing/{RoutingPage,RoutingTabs}.tsx`, `src/features/routing/rules/**`, `src/features/config/{ConfigPage.tsx,constants.ts,searchIndex.ts,hooks/useConfigDocument.ts}`, `src/features/analytics/views/events/**`, `src/components/ui/{icons,Select,RoutingConditionText}.tsx`, `src/components/ui/routingIcons.ts`, `src/hooks/useVisualConfig.ts`, `src/types/{visualConfig,routing}.ts`, `src/services/api/routing.ts`, `src/i18n/locales/**`, `tests/{routingRulesPage,routingSection,visualConfigRoutingRules,visualConfigRebase,configSaveLifecycle,configFieldParity,configUiState,configSettingLayout,configOAuthBehaviorUi,configServerUi,analyticsEventRouting,routingStrategyViz}.test.ts`.
+**Implementation evidence:** `src/features/routing/rules/RulesPage.tsx`, `src/features/routing/rules/{PriorityTiers,CredentialDetails}.tsx`, `src/components/ui/Tooltip/Tooltip.tsx`, `src/services/api/routing.ts`, `src/hooks/useVisualConfig.ts`; CPA `internal/api/handlers/management/routing.go`. Tests: `tests/routingRulesPage.test.ts`, `tests/routingStrategyViz.test.ts`, `tests/visualConfigRoutingRules.test.ts`, `tests/configSaveLifecycle.test.ts`, `tests/analyticsEventRouting.test.ts`. `src/features/routing/{RoutingPage,RoutingTabs}.tsx`, `src/features/routing/rules/**`, `src/features/config/{ConfigPage.tsx,constants.ts,searchIndex.ts,hooks/useConfigDocument.ts}`, `src/features/analytics/views/events/**`, `src/components/ui/{icons,Select,RoutingConditionText}.tsx`, `src/components/ui/routingIcons.ts`, `src/hooks/useVisualConfig.ts`, `src/types/{visualConfig,routing}.ts`, `src/services/api/routing.ts`, `src/i18n/locales/**`, `tests/{routingRulesPage,routingSection,visualConfigRoutingRules,visualConfigRebase,configSaveLifecycle,configFieldParity,configUiState,configSettingLayout,configOAuthBehaviorUi,configServerUi,analyticsEventRouting,routingStrategyViz}.test.ts`.
 
 **Recorded validation:** On 2026-11-18, Unified Routing tabs, scoped draft saves, list conflicts, rule dry runs and event decisions remain integrated. The pinned Bun 1.4.3 verification passes tests, ESLint, TypeScript and the production build; the post-repair run passes 3,539 tests.
 
@@ -1597,7 +1609,9 @@ The priority-chip follow-up passes `bun x bun@1.4.3 run verify`: 2,645 tests acr
 
 An isolated Chrome check against a Docker-hosted CPA fixture shows the custom rule pool with both P0 and P-10 in Rules dry runs at 1440 px and 390 px. The fixture confirms six fresh requests match their dry-run picks, with three selections from each tier under weighted round robin.
 
-**Last updated:** 2026-12-10
+The chip-tooltip follow-up passes `tests/routingRulesPage.test.ts` (CPA detail normalization, snake_case cooldown fields, tooltip markup, JSON message extraction), ESLint and TypeScript; CPA passes `TestGetRoutingCredentialsIsSecretFreeAndComplete`, which also proves Bearer tokens and `token=` values in messages are redacted and API-key credentials carry no account. Against a loopback CPA whose fake upstream returns 429 for one key, keyboard focus on that chip showed its key label, endpoint, "0 succeeded · 1 failed", "Error: HTTP 429" and "Rate limit exceeded for this key". After Sol QA, a click pinned the tooltip open after the pointer left, and an outside click or a second click closed it; the endpoint shown for a configured `https://user:pw@…/v1?key=…` was `https://127.0.0.1:18401/v1`.
+
+**Last updated:** 2026-12-11
 
 ### DL074 — Scoped management keys and read-only sessions
 
@@ -2513,6 +2527,50 @@ the single-member pool and singular and plural peer counts. With two busy limit-
 
 **Last updated:** 2026-12-10
 
-### DL097 — Event details diagnostic corrections
+### DL097 — Theme accent token completion after the upstream panel sync
 
-The analytics event details panel now preserves arithmetic visibility in pricing breakdowns by rendering stored component and total costs with sufficient decimal precision. It marks explicit client-to-CPA failures at the client node, colors provider and CPA status pills according to the classified failure hop when transport status is otherwise successful, and shows missing token counts as unavailable instead of zero. Focused CPAMC diagnostics and pricing tests cover these cases.
+The v8 panel sync introduced `--primary-solid` and `--primary-solid-hover` for filled
+controls, but the merge replaced the fork's warm-gray dark accent with upstream Prussian blue.
+The built-in Wool Paper, Pure White, and Dark themes now declare both solid-action tokens. Their
+darker warm-gray fills keep white button labels above 4.5:1 while `--primary-color` remains the
+warm-gray accent used for text, focus rings, tabs, links, and badges. Dark restores the fork's
+warm ink and brown borders. Imported palettes derive both solid tokens from their own
+`--action-bg` and `--action-hover`, so toggles, selection checkboxes, provider actions, plugin
+actions, and shared form buttons change with the selected palette instead of retaining the
+built-in blue.
+The Analytics Pricing actions use the shared `Button`, whose primary variant reads the same solid tokens (DL025 removed the page-local `.btn`/`.btnPrimary` classes).
+
+**Implementation evidence:** `src/styles/{themes.scss,_palette.scss}`,
+`src/styles/components.scss` (`.btn-primary`); test
+`tests/themeAccent.test.ts`.
+
+**Recorded validation:** On 2026-12-11, Bun 1.4.3 `bun run verify` passed 3,966 tests with 8
+optional browser checks skipped, ESLint (one existing `react-hooks/exhaustive-deps` warning),
+TypeScript compilation, and the single-file production build. An isolated headless Chrome audit
+at 1440px captured AI Providers, Dashboard, Config Panel, Quota, Routing, OAuth, Auth Files,
+Usage/Analytics, Management Keys, and Plugins in built-in light, built-in dark, Terra, and Lilac
+Mist. Before the fix, 6 dark-theme screenshots still contained the merged blue fill; after the
+fix, none did. The AI Providers Add provider action and enabled toggle, Config Panel Add API Key
+action and checked toggles, and Management Keys Add key action resolved the warm-gray or selected
+palette accent, with no console errors.
+
+**Last updated:** 2026-12-11
+
+### DL098 — Quota credential links and shared window wording
+
+Each Quota Management card's credential name is a link to Auth Files. It passes the file name and
+provider type in router history state (not the URL, so credential file names stay out of shareable
+links). Auth Files applies the request after restoring its persisted UI state: it selects that
+provider tab, resets the status filter to All, searches for the file name, returns to page one, then
+clears the history state so a reload keeps the user's own filters.
+
+Quota windows use one wording across providers and locales: "<period> limit" ("5-hour limit",
+"Weekly limit", "Monthly limit", "Rolling limit"). Z.ai, OpenCode Go and OpenDesign previously showed
+bare period names and Copilot showed "Monthly quota"; Chinese Codex labels now use the same monthly
+term as the other providers, and Vietnamese no longer leaves some window names untranslated.
+
+**Implementation evidence:** `src/features/authFiles/{focusCredential.ts,AuthFilesPage.tsx}`, `src/features/quota/components/{QuotaCard.tsx,QuotaCard.module.scss}`, `src/i18n/locales/**`; tests: `tests/authFilesFocus.test.ts`, `tests/quotaBodyRendering.test.ts` (rendered labels and a wording guard over every provider's window keys).
+
+**Recorded validation:** Focused tests, locale parity, ESLint and TypeScript pass. In a browser against a loopback CPA with four OAuth credentials, clicking `codex-dave.json` on Quota opened Auth Files on the Codex tab with status All and search `codex-dave.json`, showing only that card, with router state cleared afterwards.
+
+**Last updated:** 2026-12-11

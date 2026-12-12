@@ -1,17 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import { IconLock } from '@/components/ui/icons';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { Link } from 'react-router-dom';
 import { providerLabel } from '@/features/dashboard/utils';
 import type { RoutingCredential } from '@/types/routing';
-import { groupPriorityTiers, routingCredentialState, type RoutingCredentialState } from './logic';
+import { CredentialDetails } from './CredentialDetails';
+import { CREDENTIAL_STATE_KEYS, groupPriorityTiers, routingCredentialState } from './logic';
 import styles from './SectionRouting.module.scss';
-
-const STATE_KEYS: Record<RoutingCredentialState, string> = {
-  disabled: 'config_management.visual.sections.routing.gate_disabled',
-  error: 'config_management.visual.sections.routing.credential_error',
-  cooling: 'config_management.visual.sections.routing.gate_cooldown',
-  usable: 'config_management.visual.sections.routing.credential_usable',
-};
 
 export function PriorityTiers({
   credentials,
@@ -61,27 +56,35 @@ export function PriorityTiers({
               <ul className={styles.gateChips}>
                 {members.map((credential) => {
                   const state = routingCredentialState(credential);
-                  const stateText = t(STATE_KEYS[state]);
+                  const stateText = t(CREDENTIAL_STATE_KEYS[state]);
                   return (
-                    <li
-                      key={credential.id}
-                      className={`${styles.gateChip} ${
-                        state === 'disabled' ? styles.tierChipDisabled : ''
-                      }`}
-                      title={stateText}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={`${styles.tierDot} ${styles[`tierDot_${state}`]}`}
-                      />
-                      <span className={styles.tierChipLabel}>
-                        <span className={styles.srOnly}>{stateText}: </span>
-                        {providerLabel(credential.provider, credential.provider)} ·{' '}
-                        {credential.label || credential.id}
-                      </span>
-                      {credential.disabled ? (
-                        <span className={styles.tierChipBadge}>{t(`${key}gate_disabled`)}</span>
-                      ) : null}
+                    <li key={credential.id}>
+                      {/* A button so keyboard focus and touch taps reach the same details as hover. */}
+                      <Tooltip
+                        content={<CredentialDetails credential={credential} state={state} />}
+                        delay={150}
+                        pinOnClick
+                      >
+                        <button
+                          type="button"
+                          className={`${styles.gateChip} ${styles.tierChip} ${
+                            state === 'disabled' ? styles.tierChipDisabled : ''
+                          }`}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={`${styles.tierDot} ${styles[`tierDot_${state}`]}`}
+                          />
+                          <span className={styles.tierChipLabel}>
+                            <span className={styles.srOnly}>{stateText}: </span>
+                            {providerLabel(credential.provider, credential.provider)} ·{' '}
+                            {credential.label || credential.id}
+                          </span>
+                          {credential.disabled ? (
+                            <span className={styles.tierChipBadge}>{t(`${key}gate_disabled`)}</span>
+                          ) : null}
+                        </button>
+                      </Tooltip>
                     </li>
                   );
                 })}

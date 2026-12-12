@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { AnalyticsCard as Card } from '@/features/analytics/components/AnalyticsCard';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Select } from '@/components/ui/Select';
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
+import { InfoTip } from '@/components/ui/Tooltip';
 import {
   Table,
   TableBody,
@@ -15,13 +17,21 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/Table';
+import { IconPlus, IconSearch } from '@/components/ui/icons';
 import { analyticsApi } from '@/services/api';
-import type { AnalyticsJob, AnalyticsRepriceRequest, PricingRule } from '@/types';
+import type {
+  AnalyticsJob,
+  AnalyticsRepriceRequest,
+  PricingMissing,
+  PricingRule,
+  PricingSnapshot,
+} from '@/types';
 import { useNotificationStore } from '@/stores';
 import { useAnalyticsFilters } from '../AnalyticsFilterContext';
 import { AsyncState } from '../components/AnalyticsShared';
 import {
   formatAnalyticsEnum,
+  formatCost,
   formatDateTime,
   formatNumber,
 } from '../components/analyticsFormatting';
@@ -32,63 +42,47 @@ import {
   buildRepriceRequestFromRange,
   draftToPricingRule,
   duplicatePricingMatch,
-  pricingRuleToDraft,
-  pricingOverridesForWrite,
-  pricingRulesForDisplay,
+  filterPricingRules,
   isPricingCatalogRefreshing,
+  pricingDraftForMissing,
+  pricingOverridesForWrite,
+  pricingRuleProviders,
+  pricingRulesForDisplay,
+  pricingRuleToDraft,
+  readRepriceSummary,
   upsertPricingOverride,
-  type PricingRuleDraft,
+  usdDelta,
   validatePricingRuleDraft,
+  type PricingRuleDraft,
+  type PricingSourceFilter,
+  type RepriceSummary,
 } from './manage/pricingValidation';
-import styles from '../Analytics.module.scss';
-import { IconPlus } from '@/components/ui/icons';
+import analyticsStyles from '../Analytics.module.scss';
+import styles from './Pricing.module.scss';
 
-const text = (key: string, defaultValue: string, options?: Record<string, unknown>) => ({
-  defaultValue: defaultValue || key,
-  ...options,
-});
+type Notify = (message: string, type: 'success' | 'error' | 'info') => void;
+type Translate = ReturnType<typeof useTranslation>['t'];
 
-const newRule = (): PricingRuleDraft => ({
-  rule_id: `rule-${Date.now()}`,
-  provider: '',
-  match_type: 'model',
-  match_value: '',
-  input_per_million_usd: '',
-  output_per_million_usd: '',
-  cache_read_multiplier: '1',
-  cache_creation_multiplier: '1',
-  source: 'management-api',
-});
+const newRule = () => pricingDraftForMissing({ provider: '', model: '' });
 
-const errorText = (key: string | undefined, t: ReturnType<typeof useTranslation>['t']) => {
-  if (!key) return undefined;
-  const messages: Record<string, string> = {
-    required: 'Required',
-    nonnegative: 'Enter a non-negative number',
-    paired: 'Enter both input and output prices, or leave both blank',
-  };
-  const translationKey = `analytics.pricing_validation_${key}`;
-  return t(translationKey, text(translationKey, messages[key] ?? 'Invalid value'));
-};
+const errorText = (key: string | undefined, t: Translate) =>
+  key ? t(`analytics.pricing_validation_${key}`) : undefined;
+
+const requestError = (error: unknown, t: Translate) =>
+  error instanceof Error ? error.message : t('common.error');
+
+const pageCount = (total: number) => Math.max(1, Math.ceil(total / ANALYTICS_TABLE_PAGE_SIZE));
+const pageSlice = <T,>(rows: T[], page: number) =>
+  rows.slice((page - 1) * ANALYTICS_TABLE_PAGE_SIZE, page * ANALYTICS_TABLE_PAGE_SIZE);
 
 export function Pricing() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const notify = useNotificationStore((state) => state.showNotification);
   const result = useLoad(() => analyticsApi.pricing(), 'pricing');
   const [editor, setEditor] = useState<PricingRuleDraft | null>(null);
   const [editingId, setEditingId] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
-  const [creditRate, setCreditRate] = useState<string | null>(null);
-  const [rulesPageState, setRulesPage] = useState(1);
-  const [missingPageState, setMissingPage] = useState(1);
   const catalogRefreshAttempts = useRef(0);
-  const displayRules = result.data ? pricingRulesForDisplay(result.data) : [];
-  const catalogSource = result.data?.catalog_source ?? 'models.dev';
-  const catalogUpdatedAt = result.data?.catalog_updated_at ?? result.data?.updated_at;
-  const catalogExpiresAt = result.data?.catalog_expires_at;
-  const overrideRuleIds = result.data
-    ? new Set(pricingOverridesForWrite(result.data).map((rule) => rule.rule_id))
-    : new Set<string>();
   const catalogRefreshing = isPricingCatalogRefreshing(result.data?.sync_state);
   const refreshPricing = result.refresh;
 
@@ -103,162 +97,60 @@ export function Pricing() {
     return () => window.clearTimeout(timer);
   }, [catalogRefreshing, result.data, refreshPricing]);
 
-  const rulesPage = Math.min(
-    rulesPageState,
-    Math.max(1, Math.ceil(displayRules.length / ANALYTICS_TABLE_PAGE_SIZE))
-  );
-  const missingPage = Math.min(
-    missingPageState,
-    Math.max(1, Math.ceil((result.data?.missing.length ?? 0) / ANALYTICS_TABLE_PAGE_SIZE))
-  );
-
-  useEffect(() => {
-    const totalPages = Math.max(1, Math.ceil(displayRules.length / ANALYTICS_TABLE_PAGE_SIZE));
-    setRulesPage((page) => Math.min(page, totalPages));
-  }, [displayRules.length]);
-
-  useEffect(() => {
-    const totalPages = Math.max(
-      1,
-      Math.ceil((result.data?.missing.length ?? 0) / ANALYTICS_TABLE_PAGE_SIZE)
-    );
-    setMissingPage((page) => Math.min(page, totalPages));
-  }, [result.data?.missing.length]);
-
-  const visibleRules = displayRules.slice(
-    (rulesPage - 1) * ANALYTICS_TABLE_PAGE_SIZE,
-    rulesPage * ANALYTICS_TABLE_PAGE_SIZE
-  );
-  const visibleMissing = result.data?.missing.slice(
-    (missingPage - 1) * ANALYTICS_TABLE_PAGE_SIZE,
-    missingPage * ANALYTICS_TABLE_PAGE_SIZE
-  );
-
-  const openAdd = () => {
+  const openAdd = (draft: PricingRuleDraft = newRule()) => {
     setEditingId(undefined);
-    setEditor(newRule());
+    setEditor(draft);
   };
   const openEdit = (rule: PricingRule) => {
     setEditingId(rule.rule_id);
     setEditor(pricingRuleToDraft(rule));
   };
 
-  const saveRule = async () => {
-    if (!editor || !result.data) return;
-    const errors = validatePricingRuleDraft(editor);
-    if (
-      Object.keys(errors).length > 0 ||
-      duplicatePricingMatch(pricingOverridesForWrite(result.data), editor, editingId)
-    ) {
-      notify(
-        t(
-          'analytics.pricing_invalid',
-          text('analytics.pricing_invalid', 'Fix the highlighted pricing rule fields.')
-        ),
-        'error'
-      );
-      return;
-    }
-    const rule = draftToPricingRule(editor);
-    if (!rule) return;
+  /** Writes the override list; catalog rows are never sent back to CPA. */
+  const writeOverrides = async (
+    snapshot: PricingSnapshot,
+    rules: PricingRule[],
+    extra?: { kiro_usd_per_credit: string }
+  ) => {
     setSaving(true);
     try {
-      const currentOverrides = pricingOverridesForWrite(result.data);
-      const rules = upsertPricingOverride(currentOverrides, rule, editingId);
       await analyticsApi.updatePricing({
-        currency_unit: result.data.currency_unit,
-        rounding: result.data.rounding,
+        currency_unit: snapshot.currency_unit,
+        rounding: snapshot.rounding,
         rules,
+        ...extra,
       });
-      setEditor(null);
-      notify(
-        t('analytics.pricing_saved', text('analytics.pricing_saved', 'Pricing rules saved.')),
-        'success'
-      );
+      notify(t('analytics.pricing_saved'), 'success');
       await result.refresh();
+      return true;
     } catch (error) {
-      notify(
-        error instanceof Error
-          ? error.message
-          : t('common.error', text('common.error', 'Request failed')),
-        'error'
-      );
+      notify(requestError(error, t), 'error');
+      return false;
     } finally {
       setSaving(false);
     }
   };
 
-  const saveCreditRate = async () => {
-    if (result.data?.kiro_usd_per_credit == null) return;
-    const rate = (creditRate ?? result.data.kiro_usd_per_credit).trim();
-    if (!/^\d+(?:\.\d{1,9})?$/.test(rate)) {
-      notify(t('analytics.kiro_rate_invalid'), 'error');
+  const saveRule = async () => {
+    if (!editor || !result.data) return;
+    const overrides = pricingOverridesForWrite(result.data);
+    const rule = draftToPricingRule(editor);
+    if (!rule || duplicatePricingMatch(overrides, editor, editingId)) {
+      notify(t('analytics.pricing_invalid'), 'error');
       return;
     }
-    setSaving(true);
-    try {
-      await analyticsApi.updatePricing({
-        currency_unit: result.data.currency_unit,
-        rounding: result.data.rounding,
-        rules: pricingOverridesForWrite(result.data),
-        kiro_usd_per_credit: rate,
-      });
-      setCreditRate(null);
-      notify(t('analytics.pricing_saved'), 'success');
-      await result.refresh();
-    } catch (error) {
-      notify(error instanceof Error ? error.message : t('common.error'), 'error');
-    } finally {
-      setSaving(false);
+    if (await writeOverrides(result.data, upsertPricingOverride(overrides, rule, editingId))) {
+      setEditor(null);
     }
   };
 
   const removeRule = async (rule: PricingRule) => {
-    const currentOverrides = result.data ? pricingOverridesForWrite(result.data) : [];
-    if (!result.data || !currentOverrides.some((current) => current.rule_id === rule.rule_id)) {
-      notify(
-        t(
-          'analytics.pricing_discovered_read_only',
-          text(
-            'analytics.pricing_discovered_read_only',
-            'Discovered prices are refreshed automatically. Edit a row to create an override.'
-          )
-        ),
-        'info'
-      );
-      return;
-    }
-    if (
-      !window.confirm(
-        t(
-          'analytics.pricing_remove_confirm',
-          text('analytics.pricing_remove_confirm', `Remove pricing rule ${rule.rule_id}?`)
-        )
-      )
-    )
-      return;
-    setSaving(true);
-    try {
-      await analyticsApi.updatePricing({
-        currency_unit: result.data.currency_unit,
-        rounding: result.data.rounding,
-        rules: currentOverrides.filter((current) => current.rule_id !== rule.rule_id),
-      });
-      notify(
-        t('analytics.pricing_saved', text('analytics.pricing_saved', 'Pricing rules saved.')),
-        'success'
-      );
-      await result.refresh();
-    } catch (error) {
-      notify(
-        error instanceof Error
-          ? error.message
-          : t('common.error', text('common.error', 'Request failed')),
-        'error'
-      );
-    } finally {
-      setSaving(false);
-    }
+    if (!result.data || !window.confirm(t('analytics.pricing_remove_confirm'))) return;
+    const overrides = pricingOverridesForWrite(result.data);
+    await writeOverrides(
+      result.data,
+      overrides.filter((current) => current.rule_id !== rule.rule_id)
+    );
   };
 
   return (
@@ -270,365 +162,46 @@ export function Pricing() {
       onRetry={() => void result.refresh()}
     >
       {result.data && (
-        <div className={styles.detailStack}>
-          <Card
-            title={t('analytics.pricing', text('analytics.pricing', 'Pricing'))}
-            extra={
-              <div className={styles.actions}>
-                <button
-                  type="button"
-                  className={`${styles.btn} ${styles.btnPrimary}`}
-                  onClick={openAdd}
-                >
-                  <IconPlus size={16} />
-                  <span>
-                    {t(
-                      'analytics.pricing_add_rule',
-                      text('analytics.pricing_add_rule', 'Add rule')
-                    )}
-                  </span>
-                </button>
-              </div>
-            }
-          >
-            <p>
-              {t(
-                'analytics.pricing_state',
-                text('analytics.pricing_state', '{{rounding}}', {
-                  rounding: formatAnalyticsEnum(t, 'rounding', result.data.rounding),
-                })
-              )}
-            </p>
-            <p>
-              {t(
-                'analytics.pricing_provenance',
-                text(
-                  'analytics.pricing_provenance',
-                  'Prices are per million tokens. Match provenance and update time are retained with each rule.'
-                )
-              )}
-            </p>
-            <p>
-              {t(
-                'analytics.pricing_estimate_note',
-                text(
-                  'analytics.pricing_estimate_note',
-                  'Estimated costs use available pricing rules or provider credits and are not subscription bills.'
-                )
-              )}
-            </p>
-            <p>
-              {t(
-                'analytics.pricing_catalog_state',
-                text(
-                  'analytics.pricing_catalog_state',
-                  '{{source}} prices are loaded when this page is opened and cached for 6 hours. CPA refreshes only while it has active users.',
-                  { source: catalogSource }
-                )
-              )}
-              {catalogUpdatedAt
-                ? ` ${t(
-                    'analytics.pricing_catalog_updated',
-                    text('analytics.pricing_catalog_updated', 'Last catalog update: {{time}}.', {
-                      time: formatDateTime(catalogUpdatedAt, i18n.resolvedLanguage),
-                    })
-                  )}`
-                : ''}
-              {catalogExpiresAt
-                ? ` ${t(
-                    'analytics.pricing_catalog_expires',
-                    text('analytics.pricing_catalog_expires', 'Cached until {{time}}.', {
-                      time: formatDateTime(catalogExpiresAt, i18n.resolvedLanguage),
-                    })
-                  )}`
-                : ''}
-            </p>
-            {result.data.sync_state === 'stale' && (
-              <p role="status">
-                {t(
-                  'analytics.pricing_catalog_stale',
-                  text(
-                    'analytics.pricing_catalog_stale',
-                    'Catalog refresh is delayed; showing the last successful catalog.'
-                  )
-                )}
-              </p>
-            )}
-            {result.data.sync_state === 'unavailable' && (
-              <p role="alert">
-                {t(
-                  'analytics.pricing_catalog_unavailable',
-                  text(
-                    'analytics.pricing_catalog_unavailable',
-                    'The pricing catalog is unavailable. Add a manual rule or try again later.'
-                  )
-                )}
-              </p>
-            )}
-            {displayRules.length === 0 && catalogRefreshing ? (
-              <EmptyState
-                title={t(
-                  'analytics.pricing_catalog_refreshing',
-                  text('analytics.pricing_catalog_refreshing', 'Loading pricing catalog')
-                )}
-                description={t(
-                  'analytics.pricing_catalog_refreshing_description',
-                  text(
-                    'analytics.pricing_catalog_refreshing_description',
-                    'CPA is fetching the cached catalog. This page will update automatically.'
-                  )
-                )}
-              />
-            ) : displayRules.length === 0 ? (
-              <EmptyState
-                title={t(
-                  'analytics.pricing_empty',
-                  text('analytics.pricing_empty', 'No pricing rules')
-                )}
-                description={t(
-                  'analytics.pricing_empty_description',
-                  text(
-                    'analytics.pricing_empty_description',
-                    'Add a model or alias rule to calculate cost.'
-                  )
-                )}
-                action={
-                  <Button onClick={openAdd}>
-                    {t(
-                      'analytics.pricing_add_rule',
-                      text('analytics.pricing_add_rule', 'Add pricing rule')
-                    )}
-                  </Button>
-                }
-              />
-            ) : (
-              <>
-                <Table
-                  aria-label={t(
-                    'analytics.pricing_rules',
-                    text('analytics.pricing_rules', 'Pricing rules')
-                  )}
-                >
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>
-                        {t('analytics.pricing_match', text('analytics.pricing_match', 'Match'))}
-                      </TableHead>
-                      <TableHead>
-                        {t(
-                          'analytics.pricing_input',
-                          text('analytics.pricing_input', 'Input / 1M')
-                        )}
-                      </TableHead>
-                      <TableHead>
-                        {t(
-                          'analytics.pricing_output',
-                          text('analytics.pricing_output', 'Output / 1M')
-                        )}
-                      </TableHead>
-                      <TableHead>
-                        {t(
-                          'analytics.pricing_cache',
-                          text('analytics.pricing_cache', 'Cache multipliers')
-                        )}
-                      </TableHead>
-                      <TableHead>
-                        {t('analytics.pricing_source', text('analytics.pricing_source', 'Source'))}
-                      </TableHead>
-                      <TableHead className={styles.stickyAction}>
-                        {t('common.action', text('common.action', 'Action'))}
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {visibleRules?.map((rule) => (
-                      <TableRow key={rule.rule_id}>
-                        <TableCell>
-                          <strong>
-                            {rule.match.provider ? `${rule.match.provider}/` : ''}
-                            {rule.match.model ?? rule.match.alias}
-                          </strong>
-                          <br />
-                          <small>
-                            {rule.match.model
-                              ? t(
-                                  'analytics.pricing_model',
-                                  text('analytics.pricing_model', 'Model')
-                                )
-                              : t(
-                                  'analytics.pricing_alias',
-                                  text('analytics.pricing_alias', 'Alias')
-                                )}
-                          </small>
-                        </TableCell>
-                        <TableCell>
-                          {rule.input_per_million_usd ??
-                            t(
-                              'analytics.pricing_missing_value',
-                              text('analytics.pricing_missing_value', 'Missing')
-                            )}
-                        </TableCell>
-                        <TableCell>
-                          {rule.output_per_million_usd ??
-                            t(
-                              'analytics.pricing_missing_value',
-                              text('analytics.pricing_missing_value', 'Missing')
-                            )}
-                        </TableCell>
-                        <TableCell>
-                          {rule.cache_read_multiplier ?? '1'} /{' '}
-                          {rule.cache_creation_multiplier ?? '1'}
-                        </TableCell>
-                        <TableCell>
-                          {rule.source === 'models.dev'
-                            ? rule.source
-                            : t(
-                                'analytics.pricing_override',
-                                text('analytics.pricing_override', 'Manual override')
-                              )}
-                          <br />
-                          <small>
-                            {rule.updated_at
-                              ? formatDateTime(rule.updated_at, i18n.resolvedLanguage)
-                              : '—'}
-                          </small>
-                        </TableCell>
-                        <TableCell className={styles.stickyAction}>
-                          <div className={styles.actions}>
-                            <Button size="sm" variant="secondary" onClick={() => openEdit(rule)}>
-                              {t('common.edit', text('common.edit', 'Edit'))}
-                            </Button>
-                            {overrideRuleIds.has(rule.rule_id) && (
-                              <Button
-                                size="sm"
-                                variant="danger"
-                                onClick={() => void removeRule(rule)}
-                                disabled={saving}
-                              >
-                                {t('common.delete', text('common.delete', 'Delete'))}
-                              </Button>
-                            )}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-                <TablePagination
-                  currentPage={rulesPage}
-                  totalItems={displayRules.length}
-                  onPageChange={setRulesPage}
-                />
-              </>
-            )}
-          </Card>
-          {result.data.kiro_usd_per_credit != null && (
-            <Card title={t('analytics.kiro_rate_title')}>
-              <p>{t('analytics.kiro_rate_explanation')}</p>
-              <p>{t('analytics.kiro_rate_reprice')}</p>
-              <Input
-                label={t('analytics.kiro_rate_label')}
-                inputMode="decimal"
-                value={creditRate ?? result.data.kiro_usd_per_credit ?? '0.02'}
-                onChange={(event) => setCreditRate(event.target.value)}
-              />
-              <Button onClick={() => void saveCreditRate()} loading={saving}>
-                {t('common.save')}
-              </Button>
-            </Card>
+        <div className={analyticsStyles.detailStack}>
+          {result.data.missing.length > 0 && (
+            <MissingPricesCard
+              missing={result.data.missing}
+              onAddPrice={(missing) => openAdd(pricingDraftForMissing(missing))}
+            />
           )}
-          <Card
-            title={t(
-              'analytics.pricing_missing_title',
-              text('analytics.pricing_missing_title', 'Missing prices')
-            )}
-          >
-            {result.data.missing.length === 0 ? (
-              <EmptyState
-                title={t(
-                  'analytics.pricing_missing_none',
-                  text('analytics.pricing_missing_none', 'All observed models are priced')
-                )}
-              />
-            ) : (
-              <>
-                <p role="alert">
-                  {t(
-                    'analytics.pricing_missing_warning',
-                    text(
-                      'analytics.pricing_missing_warning',
-                      'Some usage has no matching price. Reprice after adding rules to update historical cost.'
-                    )
-                  )}
-                </p>
-                <Table
-                  aria-label={t(
-                    'analytics.pricing_missing_title',
-                    text('analytics.pricing_missing_title', 'Missing prices')
-                  )}
-                >
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>
-                        {t('analytics.provider', text('analytics.provider', 'Provider'))}
-                      </TableHead>
-                      <TableHead>
-                        {t('analytics.model', text('analytics.model', 'Model'))}
-                      </TableHead>
-                      <TableHead>
-                        {t(
-                          'analytics.pricing_requests',
-                          text('analytics.pricing_requests', 'Requests')
-                        )}
-                      </TableHead>
-                      <TableHead>
-                        {t(
-                          'analytics.unpriced_tokens',
-                          text('analytics.unpriced_tokens', 'Unpriced tokens')
-                        )}
-                      </TableHead>
-                      <TableHead>
-                        {t(
-                          'analytics.pricing_first_seen',
-                          text('analytics.pricing_first_seen', 'First seen')
-                        )}
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {visibleMissing?.map((missing) => (
-                      <TableRow key={`${missing.provider}:${missing.model}`}>
-                        <TableCell>{missing.provider}</TableCell>
-                        <TableCell>{missing.model}</TableCell>
-                        <TableCell>
-                          {formatNumber(missing.requests, i18n.resolvedLanguage)}
-                        </TableCell>
-                        <TableCell>
-                          {formatNumber(missing.unpriced_tokens, i18n.resolvedLanguage)}
-                        </TableCell>
-                        <TableCell>
-                          {formatDateTime(missing.first_seen, i18n.resolvedLanguage)}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-                <TablePagination
-                  currentPage={missingPage}
-                  totalItems={result.data.missing.length}
-                  onPageChange={setMissingPage}
-                />
-              </>
-            )}
-          </Card>
-          <RepricePanel notify={notify} />
+          <PricingRulesCard
+            snapshot={result.data}
+            refreshing={catalogRefreshing}
+            saving={saving}
+            onAdd={() => openAdd()}
+            onEdit={openEdit}
+            onRemove={(rule) => void removeRule(rule)}
+          />
+          <RepricePanel notify={notify} onApplied={() => void result.refresh()} />
+          {result.data.kiro_usd_per_credit != null && (
+            <KiroRateCard
+              snapshot={result.data}
+              saving={saving}
+              notify={notify}
+              onSave={(rate) =>
+                writeOverrides(result.data!, pricingOverridesForWrite(result.data!), {
+                  kiro_usd_per_credit: rate,
+                })
+              }
+            />
+          )}
         </div>
       )}
       <RuleEditor
         open={editor !== null}
         draft={editor}
-        rules={result.data?.rules ?? []}
+        rules={result.data ? pricingOverridesForWrite(result.data) : []}
         editingId={editingId}
+        isCatalogOverride={Boolean(
+          editingId &&
+          result.data &&
+          !pricingOverridesForWrite(result.data).some((rule) => rule.rule_id === editingId)
+        )}
         saving={saving}
         onChange={setEditor}
         onClose={() => setEditor(null)}
@@ -638,11 +211,450 @@ export function Pricing() {
   );
 }
 
+function SyncBadge({ state }: { state: string }) {
+  const { t } = useTranslation();
+  const tone =
+    state === 'unavailable'
+      ? 'error'
+      : state === 'stale' || state === 'refreshing'
+        ? 'warning'
+        : 'success';
+  const known = ['ready', 'refreshing', 'stale', 'unavailable'].includes(state);
+  return (
+    <span className={`${styles.badge} ${styles[tone]}`}>
+      {t(`analytics.pricing_sync_${known ? state : 'ready'}`)}
+    </span>
+  );
+}
+
+function PricingRulesCard({
+  snapshot,
+  refreshing,
+  saving,
+  onAdd,
+  onEdit,
+  onRemove,
+}: {
+  snapshot: PricingSnapshot;
+  refreshing: boolean;
+  saving: boolean;
+  onAdd: () => void;
+  onEdit: (rule: PricingRule) => void;
+  onRemove: (rule: PricingRule) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage;
+  const [query, setQuery] = useState('');
+  const [source, setSource] = useState<PricingSourceFilter>('all');
+  const [provider, setProvider] = useState('');
+  const [pageState, setPage] = useState(1);
+  const deferredQuery = useDeferredValue(query);
+
+  const rules = useMemo(() => pricingRulesForDisplay(snapshot), [snapshot]);
+  const overrideIds = useMemo(
+    () => new Set(pricingOverridesForWrite(snapshot).map((rule) => rule.rule_id)),
+    [snapshot]
+  );
+  const providers = useMemo(() => pricingRuleProviders(rules), [rules]);
+  const filtered = useMemo(
+    () => filterPricingRules(rules, overrideIds, { query: deferredQuery, source, provider }),
+    [rules, overrideIds, deferredQuery, source, provider]
+  );
+  const overrideCount = rules.filter((rule) => overrideIds.has(rule.rule_id)).length;
+  const page = Math.min(pageState, pageCount(filtered.length));
+  const filtersActive = query !== '' || source !== 'all' || provider !== '';
+  const catalogSource = snapshot.catalog_source ?? 'models.dev';
+  const catalogUpdatedAt = snapshot.catalog_updated_at ?? snapshot.updated_at;
+
+  // A new search or filter starts from the first page.
+  useEffect(() => setPage(1), [deferredQuery, source, provider]);
+
+  const clearFilters = () => {
+    setQuery('');
+    setSource('all');
+    setProvider('');
+  };
+
+  const title = (
+    <span className={styles.cardTitle}>
+      {t('analytics.pricing_rules_title')}
+      <InfoTip
+        label={t('analytics.pricing_rules_title')}
+        content={
+          <>
+            {t('analytics.pricing_provenance')} {t('analytics.pricing_estimate_note')}{' '}
+            {t('analytics.pricing_catalog_state', { source: catalogSource })}
+          </>
+        }
+      />
+    </span>
+  );
+
+  return (
+    <Card
+      title={title}
+      extra={
+        <Button onClick={onAdd} size="sm">
+          <IconPlus size={16} />
+          <span>{t('analytics.pricing_add_rule')}</span>
+        </Button>
+      }
+    >
+      <dl className={styles.meta}>
+        <div>
+          <dt>{t('analytics.pricing_meta_catalog')}</dt>
+          <dd>
+            {catalogSource} <SyncBadge state={snapshot.sync_state} />
+          </dd>
+        </div>
+        <div>
+          <dt>{t('analytics.pricing_meta_updated')}</dt>
+          <dd>{catalogUpdatedAt ? formatDateTime(catalogUpdatedAt, locale) : '—'}</dd>
+        </div>
+        <div>
+          <dt>{t('analytics.pricing_meta_cached_until')}</dt>
+          <dd>
+            {snapshot.catalog_expires_at
+              ? formatDateTime(snapshot.catalog_expires_at, locale)
+              : '—'}
+          </dd>
+        </div>
+        <div>
+          <dt>{t('analytics.pricing_meta_rounding')}</dt>
+          <dd>{formatAnalyticsEnum(t, 'rounding', snapshot.rounding)}</dd>
+        </div>
+        <div>
+          <dt>{t('analytics.pricing_meta_unpriced')}</dt>
+          <dd>
+            {snapshot.missing.length === 0 ? (
+              <span className={`${styles.badge} ${styles.success}`}>
+                {t('analytics.pricing_missing_none')}
+              </span>
+            ) : (
+              formatNumber(snapshot.missing.length, locale)
+            )}
+          </dd>
+        </div>
+      </dl>
+
+      {snapshot.sync_state === 'stale' && (
+        <p className={styles.notice} role="status">
+          {t('analytics.pricing_catalog_stale')}
+        </p>
+      )}
+      {snapshot.sync_state === 'unavailable' && (
+        <p className={`${styles.notice} ${styles.noticeError}`} role="alert">
+          {t('analytics.pricing_catalog_unavailable')}
+        </p>
+      )}
+
+      {rules.length === 0 ? (
+        refreshing ? (
+          <EmptyState
+            title={t('analytics.pricing_catalog_refreshing')}
+            description={t('analytics.pricing_catalog_refreshing_description')}
+          />
+        ) : (
+          <EmptyState
+            title={t('analytics.pricing_empty')}
+            description={t('analytics.pricing_empty_description')}
+            action={<Button onClick={onAdd}>{t('analytics.pricing_add_rule')}</Button>}
+          />
+        )
+      ) : (
+        <>
+          <div className={styles.toolbar}>
+            <div className={styles.search}>
+              <Input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={t('analytics.pricing_search_placeholder')}
+                aria-label={t('analytics.pricing_search_label')}
+                rightElement={<IconSearch size={16} />}
+              />
+            </div>
+            <SegmentedControl<PricingSourceFilter>
+              value={source}
+              onChange={setSource}
+              ariaLabel={t('analytics.pricing_filter_source')}
+              options={[
+                {
+                  value: 'all',
+                  label: t('analytics.pricing_filter_all', { count: rules.length }),
+                },
+                {
+                  value: 'overrides',
+                  label: t('analytics.pricing_filter_overrides', { count: overrideCount }),
+                },
+                {
+                  value: 'catalog',
+                  label: t('analytics.pricing_filter_catalog', {
+                    count: rules.length - overrideCount,
+                  }),
+                },
+              ]}
+            />
+            <div className={styles.providerFilter}>
+              <Select
+                value={provider}
+                onChange={setProvider}
+                searchable
+                searchPlaceholder={t('analytics.pricing_filter_provider_search')}
+                ariaLabel={t('analytics.pricing_filter_provider')}
+                options={[
+                  { value: '', label: t('analytics.pricing_filter_any_provider') },
+                  { value: '*', label: t('analytics.pricing_any_provider') },
+                  ...providers.map((value) => ({ value, label: value })),
+                ]}
+              />
+            </div>
+            <span className={styles.resultCount} aria-live="polite">
+              {t('analytics.pricing_showing', {
+                shown: formatNumber(filtered.length, locale),
+                total: formatNumber(rules.length, locale),
+              })}
+            </span>
+          </div>
+
+          {filtered.length === 0 ? (
+            <EmptyState
+              title={t('analytics.pricing_no_match')}
+              description={t('analytics.pricing_no_match_description')}
+              action={
+                filtersActive ? (
+                  <Button variant="secondary" onClick={clearFilters}>
+                    {t('analytics.pricing_clear_filters')}
+                  </Button>
+                ) : undefined
+              }
+            />
+          ) : (
+            <>
+              <Table aria-label={t('analytics.pricing_rules_title')} className={styles.table}>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t('analytics.pricing_col_model')}</TableHead>
+                    <TableHead>{t('analytics.pricing_col_provider')}</TableHead>
+                    <TableHead alignRight>{t('analytics.pricing_col_input')}</TableHead>
+                    <TableHead alignRight>{t('analytics.pricing_col_output')}</TableHead>
+                    <TableHead alignRight>{t('analytics.pricing_col_cache')}</TableHead>
+                    <TableHead>{t('analytics.pricing_col_source')}</TableHead>
+                    <TableHead className={analyticsStyles.stickyAction}>
+                      <span className={analyticsStyles.srOnly}>{t('common.action')}</span>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {pageSlice(filtered, page).map((rule) => {
+                    const isOverride = overrideIds.has(rule.rule_id);
+                    return (
+                      <TableRow key={rule.rule_id}>
+                        <TableCell className={styles.modelCell}>
+                          <span className={styles.modelId}>
+                            {rule.match.model ?? rule.match.alias}
+                          </span>
+                          {!rule.match.model && (
+                            <span className={styles.aliasTag}>{t('analytics.pricing_alias')}</span>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          {rule.match.provider ? (
+                            <span className={styles.provider} title={rule.match.provider}>
+                              {rule.match.provider}
+                            </span>
+                          ) : (
+                            <span className={styles.muted}>
+                              {t('analytics.pricing_any_provider')}
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell alignRight className={styles.number}>
+                          <PriceValue value={rule.input_per_million_usd} />
+                        </TableCell>
+                        <TableCell alignRight className={styles.number}>
+                          <PriceValue value={rule.output_per_million_usd} />
+                        </TableCell>
+                        <TableCell alignRight className={`${styles.number} ${styles.muted}`}>
+                          {rule.cache_read_multiplier ?? '1'}× ·{' '}
+                          {rule.cache_creation_multiplier ?? '1'}×
+                        </TableCell>
+                        <TableCell>
+                          <span
+                            className={`${styles.badge} ${isOverride ? styles.override : ''}`}
+                            title={
+                              rule.updated_at
+                                ? t('analytics.pricing_updated_at', {
+                                    time: formatDateTime(rule.updated_at, locale),
+                                  })
+                                : undefined
+                            }
+                          >
+                            {isOverride ? t('analytics.pricing_source_override') : rule.source}
+                          </span>
+                        </TableCell>
+                        <TableCell className={analyticsStyles.stickyAction}>
+                          <div className={styles.rowActions}>
+                            <Button size="sm" variant="secondary" onClick={() => onEdit(rule)}>
+                              {isOverride
+                                ? t('common.edit')
+                                : t('analytics.pricing_override_action')}
+                            </Button>
+                            {isOverride && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => onRemove(rule)}
+                                disabled={saving}
+                              >
+                                {t('common.delete')}
+                              </Button>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+              <TablePagination
+                currentPage={page}
+                totalItems={filtered.length}
+                onPageChange={setPage}
+              />
+            </>
+          )}
+        </>
+      )}
+    </Card>
+  );
+}
+
+function PriceValue({ value }: { value: string | null }) {
+  const { t } = useTranslation();
+  if (value === null)
+    return <span className={styles.muted}>{t('analytics.pricing_unknown_price')}</span>;
+  return <>${value}</>;
+}
+
+function MissingPricesCard({
+  missing,
+  onAddPrice,
+}: {
+  missing: PricingMissing[];
+  onAddPrice: (missing: PricingMissing) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage;
+  const [pageState, setPage] = useState(1);
+  const page = Math.min(pageState, pageCount(missing.length));
+  return (
+    <Card
+      title={
+        <span className={styles.cardTitle}>
+          {t('analytics.pricing_missing_title')}
+          <span className={`${styles.badge} ${styles.warning}`}>
+            {formatNumber(missing.length, locale)}
+          </span>
+        </span>
+      }
+    >
+      <p className={styles.lead}>{t('analytics.pricing_missing_warning')}</p>
+      <Table aria-label={t('analytics.pricing_missing_title')} className={styles.table}>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t('analytics.pricing_col_model')}</TableHead>
+            <TableHead>{t('analytics.pricing_col_provider')}</TableHead>
+            <TableHead alignRight>{t('analytics.pricing_requests')}</TableHead>
+            <TableHead alignRight>{t('analytics.unpriced_tokens')}</TableHead>
+            <TableHead>{t('analytics.pricing_first_seen')}</TableHead>
+            <TableHead className={analyticsStyles.stickyAction}>
+              <span className={analyticsStyles.srOnly}>{t('common.action')}</span>
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {pageSlice(missing, page).map((row) => (
+            <TableRow key={`${row.provider}:${row.model}`}>
+              <TableCell className={styles.modelCell}>
+                <span className={styles.modelId}>{row.model}</span>
+              </TableCell>
+              <TableCell>
+                <span className={styles.provider} title={row.provider}>
+                  {row.provider}
+                </span>
+              </TableCell>
+              <TableCell alignRight className={styles.number}>
+                {formatNumber(row.requests, locale)}
+              </TableCell>
+              <TableCell alignRight className={styles.number}>
+                {formatNumber(row.unpriced_tokens, locale)}
+              </TableCell>
+              <TableCell className={styles.muted}>
+                {formatDateTime(row.first_seen, locale)}
+              </TableCell>
+              <TableCell className={analyticsStyles.stickyAction}>
+                <div className={styles.rowActions}>
+                  <Button size="sm" variant="secondary" onClick={() => onAddPrice(row)}>
+                    {t('analytics.pricing_missing_add')}
+                  </Button>
+                </div>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      <TablePagination currentPage={page} totalItems={missing.length} onPageChange={setPage} />
+    </Card>
+  );
+}
+
+function KiroRateCard({
+  snapshot,
+  saving,
+  notify,
+  onSave,
+}: {
+  snapshot: PricingSnapshot;
+  saving: boolean;
+  notify: Notify;
+  onSave: (rate: string) => Promise<boolean>;
+}) {
+  const { t } = useTranslation();
+  const [rate, setRate] = useState<string | null>(null);
+  const save = async () => {
+    const value = (rate ?? snapshot.kiro_usd_per_credit ?? '').trim();
+    if (!/^\d+(?:\.\d{1,9})?$/.test(value)) {
+      notify(t('analytics.kiro_rate_invalid'), 'error');
+      return;
+    }
+    if (await onSave(value)) setRate(null);
+  };
+  return (
+    <Card title={t('analytics.kiro_rate_title')}>
+      <p className={styles.lead}>
+        {t('analytics.kiro_rate_explanation')} {t('analytics.kiro_rate_reprice')}
+      </p>
+      <div className={styles.inlineForm}>
+        <Input
+          label={t('analytics.kiro_rate_label')}
+          inputMode="decimal"
+          value={rate ?? snapshot.kiro_usd_per_credit ?? '0.02'}
+          onChange={(event) => setRate(event.target.value)}
+        />
+        <Button onClick={() => void save()} loading={saving} disabled={rate === null}>
+          {t('common.save')}
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
 function RuleEditor({
   open,
   draft,
   rules,
   editingId,
+  isCatalogOverride,
   saving,
   onChange,
   onClose,
@@ -652,6 +664,7 @@ function RuleEditor({
   draft: PricingRuleDraft | null;
   rules: PricingRule[];
   editingId?: string;
+  isCatalogOverride: boolean;
   saving: boolean;
   onChange: (draft: PricingRuleDraft) => void;
   onClose: () => void;
@@ -663,182 +676,148 @@ function RuleEditor({
   const duplicate = duplicatePricingMatch(rules, draft, editingId);
   const update = <K extends keyof PricingRuleDraft>(key: K, value: PricingRuleDraft[K]) =>
     onChange({ ...draft, [key]: value });
+  const title = isCatalogOverride
+    ? t('analytics.pricing_editor_title_override')
+    : editingId
+      ? t('analytics.pricing_editor_title_edit')
+      : t('analytics.pricing_editor_title_add');
   return (
     <Modal
       open={open}
       onClose={onClose}
       closeDisabled={saving}
-      title={t(
-        'analytics.pricing_editor_title',
-        text('analytics.pricing_editor_title', editingId ? 'Edit pricing rule' : 'Add pricing rule')
-      )}
+      title={title}
       footer={
-        <div className={styles.actions}>
+        <div className={analyticsStyles.actions}>
           <Button variant="secondary" onClick={onClose} disabled={saving}>
-            {t('common.cancel', text('common.cancel', 'Cancel'))}
+            {t('common.cancel')}
           </Button>
           <Button onClick={onSave} loading={saving}>
-            {t('common.save', text('common.save', 'Save'))}
+            {t('common.save')}
           </Button>
         </div>
       }
     >
-      <div className={styles.detailStack}>
-        <Input
-          label={t('analytics.pricing_rule_id', text('analytics.pricing_rule_id', 'Rule ID'))}
-          value={draft.rule_id}
-          onChange={(event) => update('rule_id', event.target.value)}
-          error={errorText(errors.rule_id, t)}
-          disabled={Boolean(editingId) || saving}
-        />
-        <Input
-          label={t('analytics.pricing_provider', text('analytics.pricing_provider', 'Provider'))}
-          value={draft.provider}
-          onChange={(event) => update('provider', event.target.value)}
-          hint={t(
-            'analytics.pricing_provider_hint',
-            text(
-              'analytics.pricing_provider_hint',
-              'Leave blank to match this model across providers.'
-            )
-          )}
-          disabled={saving}
-        />
-        <label>
-          <span>
-            {t('analytics.pricing_match_type', text('analytics.pricing_match_type', 'Match type'))}
-          </span>
-          <Select
-            value={draft.match_type}
-            onChange={(value) => update('match_type', value as 'model' | 'alias')}
-            options={[
-              {
-                value: 'model',
-                label: t('analytics.pricing_model', text('analytics.pricing_model', 'Model')),
-              },
-              {
-                value: 'alias',
-                label: t('analytics.pricing_alias', text('analytics.pricing_alias', 'Alias')),
-              },
-            ]}
-            ariaLabel={t(
-              'analytics.pricing_match_type',
-              text('analytics.pricing_match_type', 'Match type')
-            )}
+      <div className={styles.editor}>
+        {isCatalogOverride && <p className={styles.lead}>{t('analytics.pricing_override_hint')}</p>}
+        <fieldset className={styles.editorSection}>
+          <legend>{t('analytics.pricing_editor_match')}</legend>
+          <div className={styles.editorGrid}>
+            <label className={styles.selectField}>
+              <span>{t('analytics.pricing_match_type')}</span>
+              <Select
+                value={draft.match_type}
+                onChange={(value) => update('match_type', value as 'model' | 'alias')}
+                options={[
+                  { value: 'model', label: t('analytics.pricing_model') },
+                  { value: 'alias', label: t('analytics.pricing_alias') },
+                ]}
+                ariaLabel={t('analytics.pricing_match_type')}
+                disabled={saving}
+              />
+            </label>
+            <Input
+              label={t('analytics.pricing_match_value')}
+              value={draft.match_value}
+              onChange={(event) => update('match_value', event.target.value)}
+              error={
+                duplicate ? t('analytics.pricing_duplicate') : errorText(errors.match_value, t)
+              }
+              disabled={saving}
+            />
+          </div>
+          <Input
+            label={t('analytics.pricing_provider')}
+            value={draft.provider}
+            onChange={(event) => update('provider', event.target.value)}
+            hint={t('analytics.pricing_provider_hint')}
             disabled={saving}
           />
-        </label>
-        <Input
-          label={t(
-            'analytics.pricing_match_value',
-            text('analytics.pricing_match_value', 'Model or alias')
-          )}
-          value={draft.match_value}
-          onChange={(event) => update('match_value', event.target.value)}
-          error={
-            duplicate
-              ? t(
-                  'analytics.pricing_duplicate',
-                  text('analytics.pricing_duplicate', 'This match already has a rule.')
-                )
-              : errorText(errors.match_value, t)
-          }
-          disabled={saving}
-        />
-        <Input
-          label={t(
-            'analytics.pricing_input',
-            text('analytics.pricing_input', 'Input price / 1M USD')
-          )}
-          type="number"
-          min="0"
-          step="any"
-          value={draft.input_per_million_usd}
-          onChange={(event) => update('input_per_million_usd', event.target.value)}
-          error={errorText(errors.input_per_million_usd, t)}
-          hint={t(
-            'analytics.pricing_blank_unknown',
-            text(
-              'analytics.pricing_blank_unknown',
-              'Leave both input and output blank when the price is unknown.'
-            )
-          )}
-          disabled={saving}
-        />
-        <Input
-          label={t(
-            'analytics.pricing_output',
-            text('analytics.pricing_output', 'Output price / 1M USD')
-          )}
-          type="number"
-          min="0"
-          step="any"
-          value={draft.output_per_million_usd}
-          onChange={(event) => update('output_per_million_usd', event.target.value)}
-          error={errorText(errors.output_per_million_usd, t)}
-          disabled={saving}
-        />
-        <Input
-          label={t(
-            'analytics.pricing_cache_read_multiplier',
-            text('analytics.pricing_cache_read_multiplier', 'Cache read multiplier')
-          )}
-          type="number"
-          min="0"
-          step="any"
-          value={draft.cache_read_multiplier}
-          onChange={(event) => update('cache_read_multiplier', event.target.value)}
-          error={errorText(errors.cache_read_multiplier, t)}
-          disabled={saving}
-        />
-        <Input
-          label={t(
-            'analytics.pricing_cache_creation_multiplier',
-            text('analytics.pricing_cache_creation_multiplier', 'Cache write multiplier')
-          )}
-          type="number"
-          min="0"
-          step="any"
-          value={draft.cache_creation_multiplier}
-          onChange={(event) => update('cache_creation_multiplier', event.target.value)}
-          error={errorText(errors.cache_creation_multiplier, t)}
-          disabled={saving}
-        />
-        <Input
-          label={t(
-            'analytics.pricing_source',
-            text('analytics.pricing_source', 'Source / provenance')
-          )}
-          value={draft.source}
-          onChange={(event) => update('source', event.target.value)}
-          error={errorText(errors.source, t)}
-          hint={t(
-            'analytics.pricing_source_hint',
-            text(
-              'analytics.pricing_source_hint',
-              'Record where this price came from, such as models.dev or a management override.'
-            )
-          )}
-          disabled={saving}
-        />
+        </fieldset>
+        <fieldset className={styles.editorSection}>
+          <legend>{t('analytics.pricing_editor_prices')}</legend>
+          <div className={styles.editorGrid}>
+            <Input
+              label={t('analytics.pricing_col_input')}
+              type="number"
+              min="0"
+              step="any"
+              value={draft.input_per_million_usd}
+              onChange={(event) => update('input_per_million_usd', event.target.value)}
+              error={errorText(errors.input_per_million_usd, t)}
+              hint={t('analytics.pricing_blank_unknown')}
+              disabled={saving}
+            />
+            <Input
+              label={t('analytics.pricing_col_output')}
+              type="number"
+              min="0"
+              step="any"
+              value={draft.output_per_million_usd}
+              onChange={(event) => update('output_per_million_usd', event.target.value)}
+              error={errorText(errors.output_per_million_usd, t)}
+              disabled={saving}
+            />
+            <Input
+              label={t('analytics.pricing_cache_read_multiplier')}
+              type="number"
+              min="0"
+              step="any"
+              value={draft.cache_read_multiplier}
+              onChange={(event) => update('cache_read_multiplier', event.target.value)}
+              error={errorText(errors.cache_read_multiplier, t)}
+              disabled={saving}
+            />
+            <Input
+              label={t('analytics.pricing_cache_creation_multiplier')}
+              type="number"
+              min="0"
+              step="any"
+              value={draft.cache_creation_multiplier}
+              onChange={(event) => update('cache_creation_multiplier', event.target.value)}
+              error={errorText(errors.cache_creation_multiplier, t)}
+              disabled={saving}
+            />
+          </div>
+        </fieldset>
+        <fieldset className={styles.editorSection}>
+          <legend>{t('analytics.pricing_editor_details')}</legend>
+          <div className={styles.editorGrid}>
+            <Input
+              label={t('analytics.pricing_rule_id')}
+              value={draft.rule_id}
+              onChange={(event) => update('rule_id', event.target.value)}
+              error={errorText(errors.rule_id, t)}
+              disabled={Boolean(editingId) || saving}
+            />
+            <Input
+              label={t('analytics.pricing_source')}
+              value={draft.source}
+              onChange={(event) => update('source', event.target.value)}
+              error={errorText(errors.source, t)}
+              hint={t('analytics.pricing_source_hint')}
+              disabled={saving}
+            />
+          </div>
+        </fieldset>
       </div>
     </Modal>
   );
 }
 
-function RepricePanel({
-  notify,
-}: {
-  notify: (message: string, type: 'success' | 'error' | 'info') => void;
-}) {
+const TERMINAL_JOB_STATES = ['succeeded', 'failed', 'canceled'];
+
+function RepricePanel({ notify, onApplied }: { notify: Notify; onApplied: () => void }) {
   const { t } = useTranslation();
   const { range, resolvedRange } = useAnalyticsFilters();
   const [dryRun, setDryRun] = useState(true);
   const [job, setJob] = useState<AnalyticsJob | null>(null);
   const [submittedRequest, setSubmittedRequest] = useState<AnalyticsRepriceRequest | null>(null);
   const [starting, setStarting] = useState(false);
+  const running = Boolean(job && !TERMINAL_JOB_STATES.includes(job.state));
+
   useEffect(() => {
-    if (!job || ['succeeded', 'failed', 'canceled'].includes(job.state)) return;
+    if (!job || TERMINAL_JOB_STATES.includes(job.state)) return;
     const timer = window.setInterval(() => {
       void analyticsApi
         .job(job.job_id)
@@ -847,106 +826,265 @@ function RepricePanel({
     }, 2000);
     return () => window.clearInterval(timer);
   }, [job]);
-  const start = async (resume = false) => {
-    const request =
-      resume && submittedRequest
-        ? { ...submittedRequest, resume: true }
-        : buildRepriceRequestFromRange(resolvedRange, dryRun);
+
+  // A written reprice changes which models still lack a price.
+  const appliedJobId = job?.state === 'succeeded' && !job.result?.dry_run ? job.job_id : null;
+  useEffect(() => {
+    if (appliedJobId) onApplied();
+    // onApplied is a fresh closure each render; run once per finished job.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appliedJobId]);
+
+  const submit = async (request: AnalyticsRepriceRequest) => {
     setStarting(true);
     try {
-      const next = await analyticsApi.reprice(request);
-      setJob(next);
+      setJob(await analyticsApi.reprice(request));
       setSubmittedRequest(request);
-      notify(
-        t('analytics.reprice_started', text('analytics.reprice_started', 'Reprice job started.')),
-        'info'
-      );
+      notify(t('analytics.reprice_started'), 'info');
     } catch (error) {
-      notify(
-        error instanceof Error
-          ? error.message
-          : t('common.error', text('common.error', 'Request failed')),
-        'error'
-      );
+      notify(requestError(error, t), 'error');
     } finally {
       setStarting(false);
     }
   };
+
+  const summary = job?.state === 'succeeded' ? readRepriceSummary(job.result) : null;
+  // Applying a preview reuses its exact range, not whatever the range control shows now.
+  const canApplyPreview = Boolean(summary?.dryRun && submittedRequest && summary.changedEvents);
+
   return (
-    <Card
-      title={t(
-        'analytics.reprice_title',
-        text('analytics.reprice_title', 'Reprice historical usage')
-      )}
-    >
-      <p>
-        {t(
-          'analytics.reprice_description',
-          text(
-            'analytics.reprice_description',
-            'Run an explicit, resumable reprice job after changing rules or finding missing prices. Dry run reports the affected range without writing costs.'
-          )
-        )}
+    <Card title={t('analytics.reprice_title')}>
+      <p className={styles.lead}>{t('analytics.reprice_description')}</p>
+      <p className={styles.rangeLine}>
+        {t('analytics.reprice_active_range', {
+          range: analyticsRangeLabel(t, range),
+          start: resolvedRange.start,
+          end: resolvedRange.end,
+        })}
       </p>
-      <div className={styles.detailStack}>
-        <p className={styles.repriceRange}>
-          {t(
-            'analytics.reprice_active_range',
-            text(
-              'analytics.reprice_active_range',
-              'Range: {{range}} ({{start}} → {{end}}). Change it from the range control on Overview, Analysis, Keys, or Events.',
-              {
-                range: analyticsRangeLabel(t, range),
-                start: resolvedRange.start,
-                end: resolvedRange.end,
-              }
-            )
-          )}
-        </p>
+      <div className={styles.repriceControls}>
         <ToggleSwitch
           checked={dryRun}
           onChange={setDryRun}
-          label={t('analytics.dry_run', text('analytics.dry_run', 'Dry run'))}
-          ariaLabel={t('analytics.dry_run', text('analytics.dry_run', 'Dry run'))}
+          label={t('analytics.reprice_preview_only')}
+          ariaLabel={t('analytics.reprice_preview_only')}
+          disabled={running}
         />
-        <div className={styles.actions}>
-          <Button onClick={() => void start()} loading={starting}>
-            {t('analytics.reprice_start', text('analytics.reprice_start', 'Start reprice'))}
+        <Button
+          onClick={() => void submit(buildRepriceRequestFromRange(resolvedRange, dryRun))}
+          loading={starting}
+          disabled={running}
+          variant={dryRun ? 'secondary' : 'primary'}
+        >
+          {dryRun ? t('analytics.reprice_preview') : t('analytics.reprice_apply')}
+        </Button>
+        {job?.checkpoint && job.state !== 'succeeded' && submittedRequest && (
+          <Button
+            variant="secondary"
+            onClick={() => void submit({ ...submittedRequest, resume: true })}
+            disabled={starting || running}
+          >
+            {t('analytics.reprice_resume')}
           </Button>
-          {job?.checkpoint && job.state !== 'succeeded' && (
-            <Button variant="secondary" onClick={() => void start(true)} disabled={starting}>
-              {t('analytics.reprice_resume', text('analytics.reprice_resume', 'Resume job'))}
-            </Button>
-          )}
-        </div>
+        )}
       </div>
       {job && (
-        <p role="status">
-          {t(
-            'analytics.reprice_job_status',
-            text('analytics.reprice_job_status', 'Job {{kind}}: {{state}} ({{progress}}%)', {
+        <div className={styles.jobStatus} role="status">
+          <span>
+            {t('analytics.reprice_job_status', {
               kind: formatAnalyticsEnum(t, 'job_kind', job.kind),
               state: formatAnalyticsEnum(t, 'job_state', job.state),
               progress: job.progress_percent,
-            })
-          )}
-          {job.checkpoint
-            ? ` · ${t('analytics.reprice_checkpoint', text('analytics.reprice_checkpoint', 'Checkpoint'))}: ${job.checkpoint}`
-            : ''}
-        </p>
-      )}
-      {job?.state === 'succeeded' && job.result?.history_complete === false && (
-        <div className="error-box" role="status">
-          {t(
-            'analytics.reprice_retained_only',
-            text(
-              'analytics.reprice_retained_only',
-              'Repricing started at the retained-history cutoff {{cutoff}}. Older deleted history was not repriced.',
-              { cutoff: job.result.retained_cutoff ?? job.result.effective_start ?? '—' }
-            )
+            })}
+          </span>
+          {running && (
+            <span className={styles.progress} aria-hidden="true">
+              <span style={{ width: `${job.progress_percent}%` }} />
+            </span>
           )}
         </div>
       )}
+      {job?.state === 'succeeded' && job.result?.history_complete === false && (
+        <div className="error-box" role="status">
+          {t('analytics.reprice_retained_only', {
+            cutoff: job.result.retained_cutoff ?? job.result.effective_start ?? '—',
+          })}
+        </div>
+      )}
+      {summary && (
+        <RepriceResult
+          summary={summary}
+          onApply={
+            canApplyPreview
+              ? () => void submit({ ...submittedRequest!, dry_run: false, resume: false })
+              : undefined
+          }
+          applying={starting}
+        />
+      )}
     </Card>
+  );
+}
+
+function RepriceResult({
+  summary,
+  onApply,
+  applying,
+}: {
+  summary: RepriceSummary;
+  onApply?: () => void;
+  applying: boolean;
+}) {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage;
+  if (summary.changedEvents === undefined || !summary.beforeCost || !summary.afterCost) {
+    return (
+      <p className={styles.notice} role="status">
+        {t('analytics.reprice_legacy_result', { count: formatNumber(summary.matched, locale) })}
+      </p>
+    );
+  }
+  const delta = usdDelta(summary.beforeCost, summary.afterCost);
+  const groups = summary.changeGroups ?? summary.changes.length;
+  return (
+    <section className={styles.repriceResult} aria-label={t('analytics.reprice_result_label')}>
+      <h4>
+        {summary.dryRun
+          ? t('analytics.reprice_changes_title_preview')
+          : t('analytics.reprice_changes_title_applied')}
+      </h4>
+      <div className={styles.stats}>
+        <Stat
+          label={t('analytics.reprice_summary_matched')}
+          value={formatNumber(summary.matched, locale)}
+        />
+        <Stat
+          label={
+            summary.dryRun
+              ? t('analytics.reprice_summary_changing')
+              : t('analytics.reprice_summary_changed')
+          }
+          value={formatNumber(summary.changedEvents, locale)}
+        />
+        <Stat
+          label={t('analytics.reprice_summary_before')}
+          value={formatCost(summary.beforeCost, locale)}
+        />
+        <Stat
+          label={t('analytics.reprice_summary_after')}
+          value={formatCost(summary.afterCost, locale)}
+        />
+        <Stat label={t('analytics.reprice_summary_delta')} value={<DeltaValue value={delta} />} />
+      </div>
+      {summary.changes.length === 0 ? (
+        <p className={styles.muted}>
+          {summary.dryRun
+            ? t('analytics.reprice_no_changes_preview')
+            : t('analytics.reprice_no_changes_applied')}
+        </p>
+      ) : (
+        <>
+          <Table aria-label={t('analytics.reprice_result_label')} className={styles.table}>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t('analytics.pricing_col_model')}</TableHead>
+                <TableHead>{t('analytics.reprice_col_rule')}</TableHead>
+                <TableHead alignRight>{t('analytics.reprice_col_events')}</TableHead>
+                <TableHead alignRight>{t('analytics.reprice_col_unpriced')}</TableHead>
+                <TableHead alignRight>{t('analytics.reprice_col_before')}</TableHead>
+                <TableHead alignRight>{t('analytics.reprice_col_after')}</TableHead>
+                <TableHead alignRight>{t('analytics.reprice_col_delta')}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {summary.changes.map((change) => (
+                <TableRow
+                  key={`${change.provider}\0${change.model}\0${change.before_rule_id}\0${change.after_rule_id}`}
+                >
+                  <TableCell className={styles.modelCell}>
+                    <span className={styles.modelId}>{change.model}</span>
+                    <span className={styles.subline}>{change.provider}</span>
+                  </TableCell>
+                  <TableCell>
+                    <span className={styles.transition}>
+                      <RuleLabel ruleId={change.before_rule_id} />
+                      <span aria-hidden="true">→</span>
+                      <span className={styles.srOnly}>{t('analytics.reprice_becomes')}</span>
+                      <RuleLabel ruleId={change.after_rule_id} />
+                    </span>
+                  </TableCell>
+                  <TableCell alignRight className={styles.number}>
+                    {formatNumber(change.events, locale)}
+                  </TableCell>
+                  <TableCell alignRight className={styles.number}>
+                    {change.before_unpriced_tokens === change.after_unpriced_tokens
+                      ? formatNumber(change.after_unpriced_tokens, locale)
+                      : `${formatNumber(change.before_unpriced_tokens, locale)} → ${formatNumber(
+                          change.after_unpriced_tokens,
+                          locale
+                        )}`}
+                  </TableCell>
+                  <TableCell alignRight className={`${styles.number} ${styles.muted}`}>
+                    {formatCost(change.before_cost_usd, locale)}
+                  </TableCell>
+                  <TableCell alignRight className={styles.number}>
+                    {formatCost(change.after_cost_usd, locale)}
+                  </TableCell>
+                  <TableCell alignRight className={styles.number}>
+                    <DeltaValue value={usdDelta(change.before_cost_usd, change.after_cost_usd)} />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          {groups > summary.changes.length && (
+            <p className={styles.muted}>
+              {t('analytics.reprice_truncated', {
+                shown: formatNumber(summary.changes.length, locale),
+                total: formatNumber(groups, locale),
+              })}
+            </p>
+          )}
+        </>
+      )}
+      {onApply && (
+        <div className={styles.applyRow}>
+          <span className={styles.muted}>{t('analytics.reprice_apply_hint')}</span>
+          <Button onClick={onApply} loading={applying}>
+            {t('analytics.reprice_apply_previewed')}
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div className={styles.stat}>
+      <span className={styles.statLabel}>{label}</span>
+      <span className={styles.statValue}>{value}</span>
+    </div>
+  );
+}
+
+function DeltaValue({ value }: { value: string }) {
+  const { i18n } = useTranslation();
+  const negative = value.startsWith('-');
+  const zero = /^-?0(?:\.0*)?$/.test(value);
+  const tone = zero ? '' : negative ? styles.decrease : styles.increase;
+  const text = formatCost(value, i18n.resolvedLanguage);
+  return <span className={tone}>{zero || negative ? text : `+${text}`}</span>;
+}
+
+function RuleLabel({ ruleId }: { ruleId?: string }) {
+  const { t } = useTranslation();
+  if (!ruleId) return <span className={styles.muted}>{t('analytics.reprice_no_rule')}</span>;
+  // Catalog rule IDs are "<catalog>:<provider>:<model>"; the catalog name is enough here.
+  const catalog = ruleId.match(/^([^:]+):[^:]+:/)?.[1];
+  return (
+    <span className={styles.ruleId} title={ruleId}>
+      {catalog ?? ruleId}
+    </span>
   );
 }
