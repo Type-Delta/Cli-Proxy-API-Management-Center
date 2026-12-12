@@ -137,6 +137,7 @@ describe('buildEventTimeline failure point', () => {
       cpa_response: 'skipped',
     });
     expect(eventFailureHop(steps)).toBe('client_to_cpa');
+    expect(steps.at(-1)?.summary).toEqual({ kind: 'unrecorded' });
   });
 
   test('CPA-side failure before dispatch fails at the CPA node', () => {

@@ -437,16 +437,18 @@ export function buildEventTimeline(event: AnalyticsEvent): EventStep[] {
       ? 'canceled'
       : returnFailed
         ? 'failed'
-        : provider.state === 'complete'
-          ? 'complete'
-          : provider.state === 'unknown'
-            ? 'unknown'
-            : 'skipped',
+        : clientFailed
+          ? 'skipped'
+          : provider.state === 'complete'
+            ? 'complete'
+            : provider.state === 'unknown'
+              ? 'unknown'
+              : 'skipped',
     at: text(event.responded_at),
     summary:
       canceled && event.cancellation_source === 'client'
         ? { kind: 'client_disconnected' }
-        : provider.state === 'complete' || respondedToClient(event)
+        : !clientFailed && (provider.state === 'complete' || respondedToClient(event))
           ? {
               kind: 'proxy_result',
               status: finite(event.proxy_status_code),
