@@ -882,6 +882,7 @@ export type AnalyticsJob = {
   started_at: string | null;
   finished_at: string | null;
   progress_percent: number;
+  phase?: string;
   checkpoint?: string;
   result?: AnalyticsJobResult;
   error?: AnalyticsError;

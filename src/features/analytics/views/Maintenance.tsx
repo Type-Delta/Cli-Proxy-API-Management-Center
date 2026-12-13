@@ -681,6 +681,7 @@ function JobCard({
             {formatNumber(job.progress_percent, i18n.resolvedLanguage)}%
           </p>
         </div>
+        {job.phase && <p>{copy('analytics.maintenance.phase', 'Phase')}: {job.phase}</p>}
         {job.checkpoint && (
           <p>
             {copy('analytics.maintenance.checkpoint', 'Checkpoint')}: {job.checkpoint}
