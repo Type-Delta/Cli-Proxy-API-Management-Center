@@ -21,6 +21,7 @@ import { PluginStoreAuthEditor } from '../blocks/PluginStoreAuthEditor';
 import { StringListEditor } from '../blocks/StringListEditor';
 import { getValidationMessage } from '../blocks/shared';
 import { SectionOAuthBehavior } from './SectionOAuthBehavior';
+import { OAuthReferenceCapture } from '../OAuthReferenceCapture';
 
 const Icon = CONFIG_TAB_ICONS.advanced;
 
@@ -174,12 +175,50 @@ export function SectionAdvanced({
               fieldId="antigravityOauthSafeguard"
               label={t('config_management.visual.sections.advanced.antigravity_oauth_safeguard')}
               description={t(
-                'config_management.visual.sections.advanced.antigravity_oauth_safeguard_desc'
+                'config_management.visual.sections.advanced.antigravity_oauth_safeguard_desc',
+                {
+                  defaultValue:
+                    'CPA uses a consumer Antigravity OAuth credential to capture a private CLI reference and checks for updates every 24 hours. A failed update keeps the previous reference. Direct OAuth inference is blocked until a valid reference is available. When enabled, its private reference action appears below this setting.',
+                }
               )}
               checked={values.antigravityOauthSafeguard}
               disabled={disabled}
               onChange={(antigravityOauthSafeguard) => onChange({ antigravityOauthSafeguard })}
             />
+            {values.antigravityOauthSafeguard ? (
+              <BlockSetting
+                fieldId="antigravityOauthSafeguardCapture"
+                keepDescriptionVisible
+                label={t(
+                  'config_management.visual.sections.advanced.antigravity_oauth_safeguard_capture_label',
+                  { defaultValue: 'OAuth safeguard private reference' }
+                )}
+                description={t(
+                  'config_management.visual.sections.advanced.antigravity_oauth_safeguard_capture_desc',
+                  {
+                    defaultValue:
+                      'This action is part of Antigravity OAuth Safeguard. Re-run the private reference capture when the reference is missing, stale, or a harness is being rejected.',
+                  }
+                )}
+              >
+                <OAuthReferenceCapture
+                  provider="antigravity"
+                  disabled={disabled}
+                  buttonLabel={t(
+                    'config_management.visual.sections.advanced.antigravity_oauth_safeguard_capture_button',
+                    { defaultValue: 'Re-run safeguard capture' }
+                  )}
+                  completeLabel={t(
+                    'config_management.visual.sections.advanced.antigravity_oauth_safeguard_capture_complete',
+                    { defaultValue: 'Safeguard capture completed' }
+                  )}
+                  failedLabel={t(
+                    'config_management.visual.sections.advanced.antigravity_oauth_safeguard_capture_failed',
+                    { defaultValue: 'Safeguard capture failed' }
+                  )}
+                />
+              </BlockSetting>
+            ) : null}
             <ToggleSetting
               fieldId="antigravityOauthSafeguardAllowGeminiSdk"
               label={t(
@@ -464,11 +503,35 @@ export function SectionAdvanced({
               fieldId="claudeHeaderOauthSafeguard"
               keepDescriptionVisible
               label={t('config_management.visual.sections.headers.oauth_safeguard')}
-              description={t('config_management.visual.sections.headers.oauth_safeguard_desc')}
+              description={t('config_management.visual.sections.headers.oauth_safeguard_desc', {
+                defaultValue:
+                  'CPA privately captures its own Claude Code reference using a CPA Claude OAuth credential and checks for updates every 24 hours. It never uses global Claude data. When enabled, direct OAuth requests to api.anthropic.com must match the active reference. A failed update keeps the last successful reference; requests are blocked before Anthropic only if no valid active reference is available. The private reference action appears below this setting while the safeguard is enabled.',
+              })}
               checked={values.claudeHeaderOauthSafeguard}
               disabled={disabled}
               onChange={(claudeHeaderOauthSafeguard) => onChange({ claudeHeaderOauthSafeguard })}
             />
+            {values.claudeHeaderOauthSafeguard ? (
+              <BlockSetting
+                fieldId="claudeOauthSafeguardCapture"
+                keepDescriptionVisible
+                label={t(
+                  'config_management.visual.sections.headers.oauth_safeguard_capture_label',
+                  {
+                    defaultValue: 'Private reference capture',
+                  }
+                )}
+                description={t(
+                  'config_management.visual.sections.headers.oauth_safeguard_capture_desc',
+                  {
+                    defaultValue:
+                      'Re-run the private Claude Code capture when the reference is missing, stale, or a harness is being rejected. Progress appears here while CPA installs, probes, validates, and activates the reference.',
+                  }
+                )}
+              >
+                <OAuthReferenceCapture disabled={disabled} />
+              </BlockSetting>
+            ) : null}
             <BlockSetting
               fieldId="claudeHeaderOauthSafeguardClientIdentities"
               keepDescriptionVisible

@@ -11,6 +11,7 @@ export * from './providers';
 export * from './pricingCatalog';
 export * from './authFiles';
 export * from './oauth';
+export * from './oauthReference';
 export * from './logs';
 export * from './version';
 export * from './models';
