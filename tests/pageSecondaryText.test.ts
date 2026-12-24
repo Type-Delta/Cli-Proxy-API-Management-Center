@@ -95,6 +95,24 @@ describe('system page', () => {
     );
   });
 
+  test('a full commit hash is shortened on screen and kept in the title', () => {
+    const globals = globalThis as { __APP_VERSION__?: string };
+    const original = globals.__APP_VERSION__;
+    const render = (version: string) => {
+      globals.__APP_VERSION__ = version;
+      return renderPage(SystemPage);
+    };
+    try {
+      const hash = '0123456789abcdef0123456789abcdef01234567';
+      expect(render(hash)).toContain(`<strong title="${hash}">01234567</strong>`);
+      for (const version of ['v1.24.3', 'v1.24.3-5-g01234567', 'dev']) {
+        expect(render(version)).toContain(`<strong title="${version}">${version}</strong>`);
+      }
+    } finally {
+      globals.__APP_VERSION__ = original;
+    }
+  });
+
   test('quick links are titles only; the destructive clear-login note stays visible', async () => {
     await i18n.changeLanguage('en');
     const html = stripSvg(renderPage(SystemPage));

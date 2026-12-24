@@ -235,7 +235,7 @@
   a {
     font-size: 0.8125rem;
     font-weight: 550;
-    color: var(--primary-color);
+    color: var(--text-secondary);
     min-height: 38px;
     border-radius: var(--radius-md);
     padding: 0 5px;
@@ -523,6 +523,9 @@
   .toolbar {
     gap: 6px;
     margin-top: 12px;
+  }
+  .search {
+    flex-basis: 100%;
   }
   .search input {
     font-size: 1rem;

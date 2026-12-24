@@ -4360,7 +4360,7 @@
     "clear_login_button": "Очистить данные входа",
     "clear_login_confirm": "Очистить локальные данные входа и выйти?",
     "models_catalog_sources_link": "Источники каталога",
-    "models_search": "Поиск по модели или псевдониму",
+    "models_search": "Поиск: модель, псевдоним",
     "models_no_matches": "Подходящих моделей нет",
     "other_models": "Другие",
     "copy_value": "Скопировать {{value}}"

@@ -1917,6 +1917,7 @@ Project-specific checks every upstream sync runs, in addition to the full test s
 - Scan new non-English locale values for untranslated English, including every plural variant.
 - Verify graph and editor mutation actions respect pending-save and disconnected locks, including context menus and settings dialogs.
 - Check the pages that fork entries touch against a CPA built from the matching CPA fork commit, in a browser at desktop (1440px) and mobile (390px) widths, in light and dark themes.
+- Check the design of every page whose UI the sync changes, including UI adopted from upstream, in every theme: `light`, `white`, `dark` and each palette in `src/utils/themeCatalog.ts`, at both widths. Look at the screenshots, including the hover, focus and dialog states that changed, and measure text contrast (at least 4.5:1, or 3:1 for large text). `--primary-color` is too faint for small text in some light themes. Record any theme, width or state left unchecked under **Limits** in the Merge History entry.
 - Push `main` before advancing CPA's `web/management-center` gitlink, then rebuild CPA's panel bundle.
 
 ### DL084 — Claude reset grant reconciliation
@@ -2620,3 +2621,18 @@ observed model when an alias recorded the event under another ID.
 **Recorded validation:** Bun tests (glob matching and precedence parity with CPA, draft validation including chains, match preview, all-history request, rollup report parsing, card rendering), locale parity, ESLint, TypeScript, and the production build pass. Against a loopback CPA with ClickHouse and a fake upstream serving `deepseek-v4.1-flash` and `deepseek-v4.1-flash-eco`: the editor previewed the `-eco` match for `deepseek-v4.1-flash*`, saving switched the scope to All history, a new `-eco` request was stored as `deepseek-v4.1-flash` with `model_original`, the preview listed `deepseek-v4.1-flash-eco → deepseek-v4.1-flash` for 6 events, applying left all 10 events under one model, Missing prices showed one model, and event detail showed the observed model. With an injected rollup report the Retained history section rendered, and declining the permanent-merge confirmation left the preview in place.
 
 **Last updated:** 2026-12-11
+
+### DL100 — System page readability across themes
+
+The System page follows upstream's layout with three adjustments. The fork's "Catalog sources" link
+uses `--text-secondary`, because upstream's toolbar link color (`--primary-color`) falls below 4.5:1
+contrast in the `light` and `white` themes. CPA stamps the panel with its full 40-character commit
+hash, which wrapped over several lines, so the page shows the first 8 characters and keeps the full
+hash in the tooltip. Tags and other version strings are shown unchanged. In narrow containers the
+model search takes its own row, and the Russian hint is shorter, so the search hint is not cut off.
+
+**Implementation evidence:** `src/pages/{SystemPage.tsx,SystemPage.module.scss}`, `src/i18n/locales/ru.json`; tests: `tests/pageSecondaryText.test.ts`.
+
+**Recorded validation:** On 2026-12-24, `bun run verify` passed. In isolated headless Chrome against a loopback CPA with 14 models, all 18 themes were checked at 1440px and 390px: the link measures at least 6.7:1 at rest and on hover, the version stays on one line, and there is no page error or horizontal overflow. The search hint fits at 390px in all seven locales. "Clear login data" in Rosé Pine measures 4.48:1 and was left as is. Firefox and WebKit were not checked.
+
+**Last updated:** 2026-12-24

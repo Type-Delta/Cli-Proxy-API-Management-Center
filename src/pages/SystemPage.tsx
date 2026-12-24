@@ -201,6 +201,8 @@ export function SystemPage() {
   const canEditRequestLog = connectionStatus === 'connected' && Boolean(runtime) && !readOnly;
 
   const appVersion = __APP_VERSION__ || t('system_info.version_unknown');
+  // CPA stamps the panel with its full commit hash; show a short one and keep the rest in the title.
+  const shortAppVersion = /^[0-9a-f]{40}$/.test(appVersion) ? appVersion.slice(0, 8) : appVersion;
   const apiVersion = serverVersion || t('system_info.version_unknown');
   const buildTime =
     formatDateTimeValue(serverBuildDate, i18n.language) || t('system_info.version_unknown');
@@ -474,7 +476,7 @@ export function SystemPage() {
         <div className={styles.versions}>
           <button type="button" onClick={handleInfoVersionTap}>
             <span>{t('footer.version')}</span>
-            <strong>{appVersion}</strong>
+            <strong title={appVersion}>{shortAppVersion}</strong>
           </button>
           <div>
             <span>{t('footer.api_version')}</span>
