@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, test } from 'bun:test';
+import { beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { I18nextProvider } from 'react-i18next';
@@ -68,17 +68,17 @@ const renderDetail = (event: AnalyticsEvent) =>
       MemoryRouter,
       null,
       createElement(
-      I18nextProvider,
-      { i18n },
-      createElement(EventDetailSheet, {
-        open: true,
-        event,
-        loading: false,
-        error: '',
-        keyIdentity: 'test-key',
-        onClose: () => {},
-        onRetry: () => {},
-      })
+        I18nextProvider,
+        { i18n },
+        createElement(EventDetailSheet, {
+          open: true,
+          event,
+          loading: false,
+          error: '',
+          keyIdentity: 'test-key',
+          onClose: () => {},
+          onRetry: () => {},
+        })
       )
     )
   );
@@ -588,34 +588,41 @@ describe('routing decision QA regressions', () => {
   });
 
   test('normalizes sentence-ending punctuation in the explanation', () => {
-    const trace: RoutingTrace = {
-      ...baseTrace,
-      candidates: [
-        { id: 'zai-a', label: 'zai-a' },
-        {
-          id: 'zai-b',
-          label: 'zai-b',
-          gate: 'cooldown',
-          until_ms: Date.now() + 60_000,
-        },
-      ],
-      rules: {
-        matched: [
+    const realNow = Date.now();
+    const fixedNow = Date.parse('2026-12-24T00:00:00Z');
+    setSystemTime(new Date(fixedNow));
+    try {
+      const trace: RoutingTrace = {
+        ...baseTrace,
+        candidates: [
+          { id: 'zai-a', label: 'zai-a' },
           {
-            index: 1,
-            condition: 'model match "glm-*"',
-            targets: [1],
-            status: 'fell_through',
+            id: 'zai-b',
+            label: 'zai-b',
+            gate: 'cooldown',
+            until_ms: fixedNow + 59_999,
           },
         ],
-        applied: -1,
-      },
-      tier: { priority: 0, pool: [0] },
-    };
-    const html = renderDetail(makeEvent(trace));
-    expect(html).toContain('Resets in 60 sec.');
-    expect(html).not.toContain('Resets in 60 sec..');
-    expect(html).not.toContain('model..');
+        rules: {
+          matched: [
+            {
+              index: 1,
+              condition: 'model match "glm-*"',
+              targets: [1],
+              status: 'fell_through',
+            },
+          ],
+          applied: -1,
+        },
+        tier: { priority: 0, pool: [0] },
+      };
+      const html = renderDetail(makeEvent(trace));
+      expect(html).toContain('Resets in 60 sec.');
+      expect(html).not.toContain('Resets in 60 sec..');
+      expect(html).not.toContain('model..');
+    } finally {
+      setSystemTime(new Date(realNow));
+    }
   });
 
   test('uses a compact strategy status at narrow widths while keeping the full tooltip', async () => {

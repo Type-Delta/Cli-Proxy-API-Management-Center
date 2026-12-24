@@ -603,6 +603,7 @@ describe('AntigravityQuotaBody', () => {
         quota,
         classes,
         credential: { displayName: 'Google' },
+        nowMs: now,
         ...extra,
       })
     );

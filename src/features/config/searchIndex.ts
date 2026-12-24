@@ -778,6 +778,13 @@ export const CONFIG_FIELD_SEARCH_INDEX: ConfigFieldSearchEntry[] = [
     yamlKeys: ['oauth', 'providers', 'antigravity', 'oauth-safeguard'],
   },
   {
+    fieldId: 'antigravityOauthSafeguardCapture',
+    sectionId: 'advanced',
+    labelKey: L('sections.advanced.antigravity_oauth_safeguard_capture_label'),
+    qualifierKey: L('sections.advanced.antigravity_title'),
+    keywords: ['antigravity', 'oauth', 'safeguard', 'reference', 'capture'],
+  },
+  {
     fieldId: 'antigravityOauthSafeguardAllowGeminiSdk',
     sectionId: 'advanced',
     labelKey: L('sections.advanced.antigravity_oauth_safeguard_gemini_sdk'),
@@ -939,6 +946,13 @@ export const CONFIG_FIELD_SEARCH_INDEX: ConfigFieldSearchEntry[] = [
     hintKey: L('sections.headers.oauth_safeguard_desc'),
     yamlKeys: ['upstream', 'claude', 'header-defaults', 'oauth-safeguard'],
     keywords: ['claude', 'oauth', 'reference', 'client'],
+  },
+  {
+    fieldId: 'claudeOauthSafeguardCapture',
+    sectionId: 'advanced',
+    labelKey: L('sections.headers.oauth_safeguard_capture_label'),
+    qualifierKey: L('sections.headers.claude_title'),
+    keywords: ['claude', 'oauth', 'safeguard', 'reference', 'capture'],
   },
   {
     fieldId: 'claudeHeaderOauthSafeguardClientIdentities',

@@ -127,7 +127,7 @@
     "plugin_store": "Eklenti Mağazası",
     "config_management": "Yapılandırma Paneli",
     "logs": "Günlük Görüntüleyici",
-    "system_info": "Yönetim Merkezi Bilgisi",
+    "system_info": "Sistem Bilgileri",
     "analytics_usage": "Kullanım",
     "analytics_management": "Analitik Yönetimi",
     "analytics_leaderboard": "Model Skor Tablosu"
@@ -2008,7 +2008,15 @@
     "five_hour_limit": "5 Saatlik Sınır",
     "monthly_limit": "Aylık Sınır",
     "refresh_button": "Kotayı Yenile",
-    "fetch_all": "Tümünü Getir"
+    "fetch_all": "Tümünü Getir",
+    "quota_available": "Kota Kullanılabilir",
+    "remaining_percent": "%{{percent}} Kaldı",
+    "refreshes_in": "{{duration}} Sonra Yenilenir",
+    "refresh_available": "Yenileme Kullanılabilir",
+    "duration_day_hour": "{{days}} g {{hours}} sa",
+    "duration_hour_minute": "{{hours}} sa {{minutes}} dk",
+    "duration_minute": "{{minutes}} dk",
+    "duration_less_than_minute": "<1 dk"
   },
   "google_ultra_quota": {
     "empty_title": "Google(SIWG) OAuth Dosyası Yok",
@@ -2016,7 +2024,8 @@
     "idle": "Kotayı Sorgula",
     "loading": "Kota Yükleniyor...",
     "read_only_unavailable": "Google AI Ultra kota yenilemesi tam yapılandırmayı okur ve salt okunur oturumlarda kullanılamaz.",
-    "load_failed": "Kota Yüklenemedi: {{message}}"
+    "load_failed": "Kota Yüklenemedi: {{message}}",
+    "monthly": "Paylaşılan aylık kota"
   },
   "plugin_quota": {
     "empty_title": "Eklenti Kimlik Dosyası Yok",
@@ -3221,7 +3230,12 @@
           "antigravity_oauth_safeguard": "OAuth Koruması",
           "antigravity_oauth_safeguard_desc": "CPA, kişisel bir Antigravity hesabının OAuth kimlik bilgileriyle özel bir CLI referansı yakalar ve 24 saatte bir güncellemeleri denetler. Güncelleme başarısız olursa önceki referans korunur. Geçerli bir referans hazır olana kadar doğrudan OAuth çıkarım istekleri engellenir.",
           "devin_title": "Devin",
-          "signature_title": "İmza Doğrulama"
+          "signature_title": "İmza Doğrulama",
+          "antigravity_oauth_safeguard_capture_label": "OAuth koruması özel referansı",
+          "antigravity_oauth_safeguard_capture_desc": "Bu işlem Antigravity OAuth Korumasının bir parçasıdır. Referans eksik, eski veya bir çalıştırma ortamı reddediliyorsa özel referans yakalamayı yeniden çalıştırın.",
+          "antigravity_oauth_safeguard_capture_button": "Koruma yakalamayı yeniden çalıştır",
+          "antigravity_oauth_safeguard_capture_complete": "Koruma yakalaması tamamlandı",
+          "antigravity_oauth_safeguard_capture_failed": "Koruma yakalaması başarısız"
         },
         "server": {
           "github_token": "Genel GitHub Belirteci",
@@ -3330,7 +3344,13 @@
           "oauth_safeguard_desc": "CPA, bir CPA Claude OAuth kimlik bilgisini kullanarak kendi Claude Kodu referansını özel olarak yakalar ve her 24 saatte bir güncellemeleri kontrol eder. Hiçbir zaman global Claude verilerini kullanmaz. Etkinleştirildiğinde, api.anthropic.com'a yapılan doğrudan OAuth isteklerinin etkin referansla eşleşmesi gerekir. Başarısız bir güncelleme, son başarılı referansı korur; Anthropic'ten önce istekler yalnızca geçerli bir etkin referans bulunmadığında engellenir.",
           "oauth_safeguard_client_identities": "Özel istemci kimlikleri",
           "oauth_safeguard_client_identities_desc": "claude-cli/X.X.X (external, <identity>) içindeki giriş noktası adlarını her satıra bir tane ekleyin. Eşleştirme büyük/küçük harfe duyarlı değildir. Bu liste yalnızca OAuth Koruması açıkken yerleşik kimlikleri genişletir. Diğer başlık ve oturum denetimleri geçerliliğini korur.",
-          "beta_features": "Beta Özellikleri"
+          "beta_features": "Beta Özellikleri",
+          "oauth_safeguard_capture_label": "OAuth koruması özel referansı",
+          "oauth_safeguard_capture_desc": "Bu işlem Claude OAuth Korumasının bir parçasıdır. Referans eksik, eski veya bir çalıştırma ortamı reddediliyorsa özel Claude Code yakalamayı yeniden çalıştırın.",
+          "oauth_safeguard_capture_button": "Yakalamayı yeniden çalıştır",
+          "oauth_safeguard_capture_complete": "Yakalama tamamlandı",
+          "oauth_safeguard_capture_failed": "Yakalama başarısız",
+          "oauth_safeguard_capture_error": "Claude referansı yakalanamadı"
         },
         "network": {
           "title": "Ağ Yapılandırması",
@@ -4313,7 +4333,7 @@
     "models_catalog_refresh_hint": "En son model bilgilerini almak için tüm kullanıcıların paylaştığı model kataloğunu güncelleyin.",
     "models_catalog_refresh_success": "Model kataloğu güncellendi.",
     "models_catalog_refresh_failed": "Model kataloğu güncellenemedi",
-    "title": "Yönetim Merkezi Bilgisi",
+    "title": "Sistem Bilgileri",
     "about_title": "CLIProxyAPI Yönetim Merkezi",
     "models_title": "Kullanılabilir Modeller",
     "models_desc": "“Listeyi yenile”ye tıklayarak güncel kullanılabilir modelleri görüntüleyin. Yeni bir model görünmüyorsa “Model kataloğunu güncelle”yi deneyin.",
@@ -4339,7 +4359,11 @@
     "clear_login_desc": "Yerel Olarak Kaydedilen Giriş Verisini Temizle ve Oturumu Kapat.",
     "clear_login_button": "Giriş Verisini Temizle",
     "clear_login_confirm": "Yerel Giriş Verisi Temizlensin ve Oturum Şimdi Kapatılsın Mı?",
-    "models_catalog_sources_link": "Katalog kaynakları"
+    "models_catalog_sources_link": "Katalog kaynakları",
+    "models_search": "Model veya takma ad ara",
+    "models_no_matches": "Eşleşen model yok",
+    "other_models": "Diğer",
+    "copy_value": "{{value}} değerini kopyala"
   },
   "notification": {
     "trusted_proxies_restart_required": "Güvenilen Proxy Ayarları Kaydedildi. Uygulamak için Arka Ucu Yeniden Başlat.",
@@ -4411,7 +4435,9 @@
       "keysActive_many": "{{active}}/{{count}} anahtar etkin",
       "keysActive_other": "{{active}}/{{count}} anahtar etkin",
       "disableKeys": "“{{name}}” içindeki tüm anahtarları devre dışı bırak",
-      "enableKeys": "“{{name}}” içindeki tüm anahtarları etkinleştir"
+      "enableKeys": "“{{name}}” içindeki tüm anahtarları etkinleştir",
+      "keyCount": "{{count}} 個金鑰",
+      "keysActive": "{{active}}/{{count}} 個金鑰啟用"
     },
     "nativeGroup": {
       "defaults": "Bağlantı varsayılanları",
@@ -4587,7 +4613,8 @@
       "claudeApi": "ClaudeAPI",
       "code0": "Kod0",
       "lmuAI": "LMU AI (Linhmou AI)",
-      "infistar": "Infistar"
+      "infistar": "Infistar",
+      "modelGo": "ModelGo"
     },
     "table": {
       "key": "Anahtar",
@@ -4648,7 +4675,9 @@
         "domestic": "Çin Ana Karası Rotası",
         "overseas": "Yurt Dışı Rotası",
         "mainlandChina": "Çin Ana Karası (Önerilen)",
-        "global": "Küresel"
+        "global": "Küresel",
+        "apikeyFunGlobal": "Küresel hızlandırma",
+        "apikeyFunMainland": "Çin ana karası için optimize edilmiş"
       },
       "urlOptionDescriptions": {
         "aiCodeMirrorGlobal": "Küresel erişim için yüksek korumalı bir rota.",

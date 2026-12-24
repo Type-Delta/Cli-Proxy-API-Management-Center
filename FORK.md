@@ -1198,7 +1198,7 @@ Auth Files adopts Even rows, Stacked and Compact display modes with compact-pref
 
 On 2026-11-17, `bun run verify` passes 3,173 tests, ESLint, TypeScript and the single-file build. Chrome CDP against live data shows Claude grants as a bottom-of-column reset stack with per-grant tooltip lines, and unchanged Codex stacks.
 
-**Last updated:** 2026-11-18
+**Last updated:** 2026-12-24
 
 ### DL054 — OAuth rule editors skip API-key credentials
 
@@ -1636,7 +1636,7 @@ config, model-definition, or API-call requests, with the translated limitation
 present in every locale. Scope-first login, secret-free overview, privileged-route
 gating, and concealed management-key drafts remain covered.
 
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-24
 
 ### DL075 — Codex assume-requested-service-tier toggle
 
@@ -2107,6 +2107,26 @@ stayed usable.
 ## Merge History
 
 This is an append-only decision record, newest first, with one entry per upstream sync. It explains past integrations but does not by itself establish a current divergence; use the Divergence Log for that. Sync with upstream only when the user explicitly asks. Do not edit past entries.
+
+### 2026-12-24 - Merge upstream `main` at `98adea31`
+
+Target: `upstream/main` at `98adea3111c90721ad458d7c9b547376e2829b9e`.
+Parents: fork `76fc94e7991c2651d6c8861a086aaf4050d313f1` and upstream `98adea3111c90721ad458d7c9b547376e2829b9e`. Merged 6 upstream commits since the previous `base`, without rebasing or squashing.
+
+User decisions: none were needed; no divergence was retired.
+
+Other decisions: adopt upstream's System page redesign with model search and copy, the ModelGo quick-fill provider, monthly Google AI Ultra quota, the APIKEY.FUN endpoints and quota controls on the Kimi AI tab. The System page keeps the fork's read-only restrictions and server details (DL074). Its quick links point to the upstream repositories, as they already did in the fork. Keep the seven-locale union.
+
+Integration repairs: config search finds both safeguard reference capture settings. Quota countdown tests use a fixed clock.
+
+Validation:
+
+- Pinned Bun 1.4.3 passes 3,993 tests across 316 files (9 opt-in browser tests skipped), ESLint with no errors, TypeScript and the single-file build. All seven locales hold the same 4,713 leaf keys.
+- Against the merged CPA in isolated headless Chrome, 20 routes render at 1440px in light and dark and at 390px in dark without page errors, server errors, blank pages or horizontal overflow. A read-only session at 390px is redirected away from every page it may not open, and the System page hides the model list and deployment ID from it.
+
+Limits:
+
+- ModelGo, Google AI Ultra and Kimi quota were covered by fixtures only. Firefox and WebKit were not checked.
 
 ### 2026-12-11 - Merge upstream `main` at `34951f81`
 

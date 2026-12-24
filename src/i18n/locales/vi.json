@@ -127,7 +127,7 @@
     "plugin_store": "Cửa hàng Plugin",
     "config_management": "Bảng cấu hình",
     "logs": "Trình xem Log",
-    "system_info": "Thông tin Trung tâm Quản lý",
+    "system_info": "Thông tin hệ thống",
     "analytics_usage": "Usage",
     "analytics_management": "Analytics Management",
     "analytics_leaderboard": "Bảng xếp hạng mô hình"
@@ -2008,7 +2008,15 @@
     "five_hour_limit": "Giới hạn 5 giờ",
     "monthly_limit": "Giới hạn tháng",
     "refresh_button": "Làm mới Quota",
-    "fetch_all": "Lấy tất cả"
+    "fetch_all": "Lấy tất cả",
+    "quota_available": "Quota khả dụng",
+    "remaining_percent": "Còn lại {{percent}}%",
+    "refreshes_in": "Làm mới sau {{duration}}",
+    "refresh_available": "Có thể làm mới",
+    "duration_day_hour": "{{days}}n {{hours}}g",
+    "duration_hour_minute": "{{hours}}g {{minutes}}p",
+    "duration_minute": "{{minutes}}p",
+    "duration_less_than_minute": "<1p"
   },
   "google_ultra_quota": {
     "empty_title": "Không có File OAuth Google(SIWG)",
@@ -2016,7 +2024,8 @@
     "idle": "Kiểm tra quota",
     "loading": "Đang tải quota...",
     "read_only_unavailable": "Làm mới hạn mức Google AI Ultra cần đọc toàn bộ cấu hình nên không khả dụng trong phiên chỉ đọc.",
-    "load_failed": "Không thể tải quota: {{message}}"
+    "load_failed": "Không thể tải quota: {{message}}",
+    "monthly": "Hạn mức chung hằng tháng"
   },
   "plugin_quota": {
     "empty_title": "Không có File xác thực Plugin",
@@ -2951,7 +2960,12 @@
           "antigravity_oauth_safeguard_client_identities_desc": "Nhập mỗi tên sản phẩm User-Agent bổ sung trên một dòng, bỏ số phiên bản. CPA vẫn kiểm tra mẫu tham chiếu và yêu cầu gửi đi.",
           "antigravity_oauth_safeguard": "Bảo vệ OAuth",
           "antigravity_oauth_safeguard_desc": "CPA dùng thông tin xác thực OAuth của tài khoản Antigravity cá nhân để ghi lại mẫu yêu cầu CLI riêng tư và kiểm tra bản cập nhật mỗi 24 giờ. Nếu cập nhật thất bại, CPA giữ mẫu trước đó. Các yêu cầu suy luận OAuth trực tiếp bị chặn cho đến khi có mẫu hợp lệ.",
-          "devin_title": "Devin"
+          "devin_title": "Devin",
+          "antigravity_oauth_safeguard_capture_label": "Tham chiếu riêng tư của bảo vệ OAuth",
+          "antigravity_oauth_safeguard_capture_desc": "Thao tác này là một phần của Bảo vệ Antigravity OAuth. Chạy lại quá trình chụp tham chiếu riêng tư khi tham chiếu bị thiếu, cũ hoặc một môi trường thực thi đang bị từ chối.",
+          "antigravity_oauth_safeguard_capture_button": "Chạy lại chụp bảo vệ",
+          "antigravity_oauth_safeguard_capture_complete": "Đã hoàn tất chụp bảo vệ",
+          "antigravity_oauth_safeguard_capture_failed": "Chụp bảo vệ thất bại"
         },
         "server": {
           "github_token": "Token GitHub toàn cục",
@@ -3060,7 +3074,13 @@
           "oauth_safeguard_desc": "CPA privately captures its own Claude Code reference using a CPA Claude OAuth credential and checks for updates every 24 hours. It never uses global Claude data. When enabled, direct OAuth requests to api.anthropic.com must match the active reference. A failed update keeps the last successful reference; requests are blocked before Anthropic only if no valid active reference is available.",
           "oauth_safeguard_client_identities": "Danh tính ứng dụng tùy chỉnh",
           "oauth_safeguard_client_identities_desc": "Thêm tên điểm vào từ claude-cli/X.X.X (external, <identity>), mỗi dòng một tên. Không phân biệt chữ hoa và chữ thường. Danh sách bổ sung cho các danh tính tích hợp chỉ khi bật OAuth Safeguard. Các kiểm tra tiêu đề và phiên khác vẫn áp dụng.",
-          "beta_features": "Tính năng Beta"
+          "beta_features": "Tính năng Beta",
+          "oauth_safeguard_capture_label": "Tham chiếu riêng tư của bảo vệ OAuth",
+          "oauth_safeguard_capture_desc": "Thao tác này là một phần của Bảo vệ Claude OAuth. Chạy lại quá trình chụp Claude Code riêng tư khi tham chiếu bị thiếu, cũ hoặc một môi trường thực thi đang bị từ chối.",
+          "oauth_safeguard_capture_button": "Chạy lại chụp",
+          "oauth_safeguard_capture_complete": "Đã hoàn tất chụp",
+          "oauth_safeguard_capture_failed": "Chụp thất bại",
+          "oauth_safeguard_capture_error": "Chụp tham chiếu Claude thất bại"
         },
         "network": {
           "title": "Cấu hình mạng",
@@ -4256,7 +4276,7 @@
     "models_catalog_refresh_hint": "Cập nhật danh mục mô hình dùng chung cho mọi người để lấy thông tin mô hình mới nhất.",
     "models_catalog_refresh_success": "Đã cập nhật danh mục mô hình.",
     "models_catalog_refresh_failed": "Cập nhật danh mục mô hình thất bại",
-    "title": "Thông tin Trung tâm Quản lý",
+    "title": "Thông tin hệ thống",
     "about_title": "Trung tâm Quản lý CLI Proxy API",
     "models_title": "Model khả dụng",
     "models_desc": "Nhấn “Làm mới danh sách” để xem các mô hình khả dụng mới nhất. Nếu thiếu mô hình mới, hãy thử “Cập nhật danh mục mô hình”.",
@@ -4282,7 +4302,11 @@
     "clear_login_desc": "Xóa dữ liệu đăng nhập đã lưu cục bộ và đăng xuất.",
     "clear_login_button": "Xóa dữ liệu đăng nhập",
     "clear_login_confirm": "Xóa dữ liệu đăng nhập cục bộ và đăng xuất ngay?",
-    "models_catalog_sources_link": "Nguồn danh mục"
+    "models_catalog_sources_link": "Nguồn danh mục",
+    "models_search": "Tìm mô hình hoặc bí danh",
+    "models_no_matches": "Không có mô hình phù hợp",
+    "other_models": "Khác",
+    "copy_value": "Sao chép {{value}}"
   },
   "notification": {
     "request_log_updated": "Đã cập nhật cài đặt ghi log yêu cầu",
@@ -4354,7 +4378,9 @@
       "keysActive_many": "{{active}}/{{count}} khóa đang bật",
       "keysActive_other": "{{active}}/{{count}} khóa đang bật",
       "disableKeys": "Tắt tất cả khóa trong “{{name}}”",
-      "enableKeys": "Bật tất cả khóa trong “{{name}}”"
+      "enableKeys": "Bật tất cả khóa trong “{{name}}”",
+      "keyCount": "{{count}} 個金鑰",
+      "keysActive": "{{active}}/{{count}} 個金鑰啟用"
     },
     "nativeGroup": {
       "defaults": "Thiết lập mặc định của kết nối",
@@ -4426,7 +4452,8 @@
       "code0": "Code0",
       "lmuAI": "LMU AI (Linhmou AI)",
       "infistar": "Infistar",
-      "meta": "Muse (Meta)"
+      "meta": "Muse (Meta)",
+      "modelGo": "ModelGo"
     },
     "table": {
       "key": "Key",
@@ -4487,7 +4514,9 @@
         "domestic": "Tuyến Trung Quốc đại lục",
         "overseas": "Tuyến nước ngoài",
         "mainlandChina": "Trung Quốc đại lục (khuyến nghị)",
-        "global": "Toàn cầu"
+        "global": "Toàn cầu",
+        "apikeyFunGlobal": "Tăng tốc toàn cầu",
+        "apikeyFunMainland": "Tối ưu cho Trung Quốc đại lục"
       },
       "urlOptionDescriptions": {
         "aiCodeMirrorGlobal": "Tuyến có mức bảo vệ cao dành cho truy cập toàn cầu.",

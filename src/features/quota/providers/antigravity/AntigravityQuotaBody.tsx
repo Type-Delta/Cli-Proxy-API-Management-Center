@@ -41,11 +41,13 @@ export function AntigravityQuotaBody({
   credential,
   quotaReserves,
   quotaReserveHits,
-}: QuotaBodyProps<AntigravityQuotaState>) {
+  nowMs,
+}: QuotaBodyProps<AntigravityQuotaState> & { nowMs?: number }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage;
   // Countdowns run on the upstream clock so they agree with the reset Google reports.
-  const now = useNow() + (quota.serverTimeOffsetMs ?? 0);
+  const tick = useNow(nowMs === undefined);
+  const now = (nowMs ?? tick) + (quota.serverTimeOffsetMs ?? 0);
   const soonestRowId = useMemo(
     () => pickUrgentRowId(collectQuotaRowInstants('antigravity', quota), now),
     [quota, now]

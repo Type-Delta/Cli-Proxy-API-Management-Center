@@ -392,7 +392,9 @@ describe('v8 scalar read/write path parity', () => {
     'clickhouseAgentQueryMaxMemoryBytes',
   ]);
   for (const entry of CONFIG_FIELD_SEARCH_INDEX) {
-    const field = FIELD_VALUE_KEYS[entry.fieldId][0];
+    const fields = FIELD_VALUE_KEYS[entry.fieldId];
+    if (!fields?.length) continue;
+    const field = fields[0];
     if (field.includes('.') || !entry.yamlKeys) continue;
     const key = field as keyof VisualConfigValues;
     const initial = DEFAULT_VISUAL_VALUES[key];

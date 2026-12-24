@@ -2008,7 +2008,15 @@
     "five_hour_limit": "5 小時限額",
     "monthly_limit": "月限額",
     "refresh_button": "重新整理配額",
-    "fetch_all": "取得全部"
+    "fetch_all": "取得全部",
+    "quota_available": "配額可用",
+    "remaining_percent": "剩餘 {{percent}}%",
+    "refreshes_in": "{{duration}} 後重新整理",
+    "refresh_available": "可重新整理",
+    "duration_day_hour": "{{days}} 天 {{hours}} 小時",
+    "duration_hour_minute": "{{hours}} 小時 {{minutes}} 分鐘",
+    "duration_minute": "{{minutes}} 分鐘",
+    "duration_less_than_minute": "小於 1 分鐘"
   },
   "claude_quota": {
     "title": "Claude 配額",
@@ -2196,7 +2204,8 @@
     "idle": "查詢配額",
     "loading": "正在載入配額…",
     "read_only_unavailable": "Google AI Ultra 配額重新整理需要讀取完整設定，唯讀工作階段中無法使用。",
-    "load_failed": "配額取得失敗：{{message}}"
+    "load_failed": "配額取得失敗：{{message}}",
+    "monthly": "每月共用額度"
   },
   "plugin_quota": {
     "empty_title": "暫無插件憑證",
@@ -3221,7 +3230,12 @@
           "antigravity_oauth_safeguard": "OAuth 安全防護",
           "antigravity_oauth_safeguard_desc": "CPA 使用個人 Antigravity OAuth 憑證私下擷取 CLI 參考設定檔，並每 24 小時檢查更新。更新失敗時會保留先前的參考設定檔。有效的參考設定檔就緒前，直連 OAuth 推論請求會遭到封鎖。",
           "devin_title": "Devin",
-          "signature_title": "簽章驗證"
+          "signature_title": "簽章驗證",
+          "antigravity_oauth_safeguard_capture_label": "OAuth 保護專用參考",
+          "antigravity_oauth_safeguard_capture_desc": "此操作屬於 Antigravity OAuth 保護功能。當參考缺失、過期或執行環境被拒絕時，請重新執行專用參考擷取。",
+          "antigravity_oauth_safeguard_capture_button": "重新執行保護擷取",
+          "antigravity_oauth_safeguard_capture_complete": "保護擷取已完成",
+          "antigravity_oauth_safeguard_capture_failed": "保護擷取失敗"
         },
         "server": {
           "github_token": "全域 GitHub 權杖",
@@ -3330,7 +3344,13 @@
           "oauth_safeguard_desc": "CPA 使用自身的 Claude OAuth 憑證擷取並私下保存 Claude Code 參考設定檔，每 24 小時檢查一次更新，且不會使用全域 Claude 資料。啟用後，發往 api.anthropic.com 的 OAuth 直連請求必須符合目前有效的參考設定檔。候選更新失敗時會保留最近一次成功擷取的參考設定檔；僅在沒有有效的目前參考設定檔時，才會在送至 Anthropic 前封鎖請求。",
           "oauth_safeguard_client_identities": "自訂用戶端識別",
           "oauth_safeguard_client_identities_desc": "新增 claude-cli/X.X.X (external, <identity>) 中的進入點名稱，每列一個，比對不區分大小寫。僅在啟用 OAuth 安全防護時擴充內建識別。其他標頭與工作階段檢查仍然有效。",
-          "beta_features": "Beta Features"
+          "beta_features": "Beta Features",
+          "oauth_safeguard_capture_label": "OAuth 保護專用參考",
+          "oauth_safeguard_capture_desc": "此操作屬於 Claude OAuth 保護功能。當參考缺失、過期或執行環境被拒絕時，請重新執行 Claude Code 專用擷取。",
+          "oauth_safeguard_capture_button": "重新執行擷取",
+          "oauth_safeguard_capture_complete": "擷取已完成",
+          "oauth_safeguard_capture_failed": "擷取失敗",
+          "oauth_safeguard_capture_error": "Claude 參考擷取失敗"
         },
         "network": {
           "title": "網路設定",
@@ -4339,7 +4359,11 @@
     "clear_login_desc": "清理本地儲存的登入資訊並登出。",
     "clear_login_button": "清理登入資訊",
     "clear_login_confirm": "確認清理本地登入資訊並登出？",
-    "models_catalog_sources_link": "目錄來源"
+    "models_catalog_sources_link": "目錄來源",
+    "models_search": "搜尋模型或別名",
+    "models_no_matches": "沒有符合的模型",
+    "other_models": "其他",
+    "copy_value": "複製 {{value}}"
   },
   "notification": {
     "trusted_proxies_restart_required": "可信任代理設定已儲存，重新啟動後端後生效。",
@@ -4411,7 +4435,9 @@
       "keysActive_many": "{{active}}/{{count}} 個金鑰啟用",
       "keysActive_other": "{{active}}/{{count}} 個金鑰啟用",
       "disableKeys": "停用「{{name}}」的全部金鑰",
-      "enableKeys": "啟用「{{name}}」的全部金鑰"
+      "enableKeys": "啟用「{{name}}」的全部金鑰",
+      "keyCount": "{{count}} 個金鑰",
+      "keysActive": "{{active}}/{{count}} 個金鑰啟用"
     },
     "nativeGroup": {
       "defaults": "連線預設設定",
@@ -4587,7 +4613,8 @@
       "claudeApi": "克勞德API",
       "code0": "代碼0",
       "lmuAI": "LMU AI (Linhmou AI)",
-      "infistar": "英菲斯塔"
+      "infistar": "英菲斯塔",
+      "modelGo": "ModelGo"
     },
     "table": {
       "key": "金鑰",
@@ -4648,7 +4675,9 @@
         "domestic": "中國大陸線路",
         "overseas": "海外線路",
         "mainlandChina": "中國大陸（推薦）",
-        "global": "全球"
+        "global": "全球",
+        "apikeyFunGlobal": "全球加速",
+        "apikeyFunMainland": "中國大陸最佳化"
       },
       "urlOptionDescriptions": {
         "aiCodeMirrorGlobal": "適用於全球存取的高防護線路。",

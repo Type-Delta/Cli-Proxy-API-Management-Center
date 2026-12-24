@@ -2008,7 +2008,15 @@
     "five_hour_limit": "5 小时限额",
     "monthly_limit": "月限额",
     "refresh_button": "刷新额度",
-    "fetch_all": "获取全部"
+    "fetch_all": "获取全部",
+    "quota_available": "额度可用",
+    "remaining_percent": "剩余 {{percent}}%",
+    "refreshes_in": "{{duration}} 后刷新",
+    "refresh_available": "可刷新",
+    "duration_day_hour": "{{days}} 天 {{hours}} 小时",
+    "duration_hour_minute": "{{hours}} 小时 {{minutes}} 分钟",
+    "duration_minute": "{{minutes}} 分钟",
+    "duration_less_than_minute": "小于 1 分钟"
   },
   "claude_quota": {
     "title": "Claude 额度",
@@ -2196,7 +2204,8 @@
     "idle": "查询额度",
     "loading": "正在加载额度…",
     "read_only_unavailable": "Google AI Ultra 额度刷新需要读取完整配置，只读会话中不可用。",
-    "load_failed": "额度加载失败：{{message}}"
+    "load_failed": "额度加载失败：{{message}}",
+    "monthly": "每月共享额度"
   },
   "plugin_quota": {
     "empty_title": "暂无插件凭证",
@@ -3221,7 +3230,12 @@
           "antigravity_oauth_safeguard": "OAuth 安全保护",
           "antigravity_oauth_safeguard_desc": "CPA 使用个人 Antigravity OAuth 凭据私下采集 CLI 参考配置，并每 24 小时检查更新。更新失败时保留之前的参考配置。有效的参考配置就绪前，直连 OAuth 推理请求会被拦截。",
           "devin_title": "Devin",
-          "signature_title": "签名校验"
+          "signature_title": "签名校验",
+          "antigravity_oauth_safeguard_capture_label": "OAuth 保护专用参考",
+          "antigravity_oauth_safeguard_capture_desc": "此操作属于 Antigravity OAuth 保护功能。当参考缺失、过期或运行环境被拒绝时，请重新执行专用参考捕获。",
+          "antigravity_oauth_safeguard_capture_button": "重新执行保护捕获",
+          "antigravity_oauth_safeguard_capture_complete": "保护捕获已完成",
+          "antigravity_oauth_safeguard_capture_failed": "保护捕获失败"
         },
         "server": {
           "github_token": "全局 GitHub 令牌",
@@ -3330,7 +3344,13 @@
           "oauth_safeguard_desc": "CPA 使用自身的 Claude OAuth 凭据捕获并私下保存 Claude Code 参考配置，每 24 小时检查一次更新，且不会使用全局 Claude 数据。启用后，发往 api.anthropic.com 的 OAuth 直连请求必须与当前有效参考配置相匹配。候选更新失败时会保留最近一次成功捕获的参考配置；仅当没有有效的当前参考配置时，才会在发送至 Anthropic 前拦截请求。",
           "oauth_safeguard_client_identities": "自定义客户端标识",
           "oauth_safeguard_client_identities_desc": "添加 claude-cli/X.X.X (external, <identity>) 中的入口名称，每行一个，匹配不区分大小写。仅在启用 OAuth 安全保护时扩展内置标识。其他请求头和会话检查仍然有效。",
-          "beta_features": "Beta Features"
+          "beta_features": "Beta Features",
+          "oauth_safeguard_capture_label": "OAuth 保护专用参考",
+          "oauth_safeguard_capture_desc": "此操作属于 Claude OAuth 保护功能。当参考缺失、过期或运行环境被拒绝时，请重新执行 Claude Code 专用捕获。",
+          "oauth_safeguard_capture_button": "重新执行捕获",
+          "oauth_safeguard_capture_complete": "捕获已完成",
+          "oauth_safeguard_capture_failed": "捕获失败",
+          "oauth_safeguard_capture_error": "Claude 参考捕获失败"
         },
         "network": {
           "title": "网络配置",
@@ -4339,7 +4359,11 @@
     "clear_login_desc": "清理本地保存的登录信息并退出登录。",
     "clear_login_button": "清理登录信息",
     "clear_login_confirm": "确认清理本地登录信息并退出登录？",
-    "models_catalog_sources_link": "目录来源"
+    "models_catalog_sources_link": "目录来源",
+    "models_search": "搜索模型或别名",
+    "models_no_matches": "没有匹配的模型",
+    "other_models": "其他",
+    "copy_value": "复制 {{value}}"
   },
   "notification": {
     "trusted_proxies_restart_required": "可信代理配置已保存，重启后端后生效。",
@@ -4411,7 +4435,9 @@
       "keysActive_many": "{{active}}/{{count}} 个密钥启用",
       "keysActive_other": "{{active}}/{{count}} 个密钥启用",
       "disableKeys": "停用「{{name}}」的全部密钥",
-      "enableKeys": "启用「{{name}}」的全部密钥"
+      "enableKeys": "启用「{{name}}」的全部密钥",
+      "keyCount": "{{count}} 个密钥",
+      "keysActive": "{{active}}/{{count}} 个密钥启用"
     },
     "nativeGroup": {
       "defaults": "连接默认设置",
@@ -4587,7 +4613,8 @@
       "claudeApi": "克劳德·API",
       "code0": "代码0",
       "lmuAI": "LMU AI (Linhmou AI)",
-      "infistar": "英菲斯塔"
+      "infistar": "英菲斯塔",
+      "modelGo": "ModelGo"
     },
     "table": {
       "key": "密钥",
@@ -4648,7 +4675,9 @@
         "domestic": "国内线路",
         "overseas": "海外线路",
         "mainlandChina": "中国大陆（推荐）",
-        "global": "全球"
+        "global": "全球",
+        "apikeyFunGlobal": "全球加速",
+        "apikeyFunMainland": "大陆优化"
       },
       "urlOptionDescriptions": {
         "aiCodeMirrorGlobal": "适用于全球访问的高防护线路。",

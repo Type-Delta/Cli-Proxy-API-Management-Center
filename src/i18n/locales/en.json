@@ -127,7 +127,7 @@
     "plugin_store": "Plugin Store",
     "config_management": "Config Panel",
     "logs": "Logs Viewer",
-    "system_info": "Management Center Info",
+    "system_info": "System Information",
     "analytics_usage": "Usage",
     "analytics_management": "Analytics Management",
     "analytics_leaderboard": "Model Leaderboard"
@@ -2008,7 +2008,15 @@
     "five_hour_limit": "5-hour limit",
     "monthly_limit": "Monthly limit",
     "refresh_button": "Refresh Quota",
-    "fetch_all": "Fetch All"
+    "fetch_all": "Fetch All",
+    "quota_available": "Quota available",
+    "remaining_percent": "{{percent}}% remaining",
+    "refreshes_in": "Refreshes in {{duration}}",
+    "refresh_available": "Refresh available",
+    "duration_day_hour": "{{days}}d {{hours}}h",
+    "duration_hour_minute": "{{hours}}h {{minutes}}m",
+    "duration_minute": "{{minutes}}m",
+    "duration_less_than_minute": "<1m"
   },
   "google_ultra_quota": {
     "empty_title": "No Google(SIWG) OAuth Files",
@@ -2016,7 +2024,8 @@
     "idle": "Check quota",
     "loading": "Loading quota...",
     "read_only_unavailable": "Google AI Ultra quota refresh reads the full configuration and is unavailable in read-only sessions.",
-    "load_failed": "Failed to load quota: {{message}}"
+    "load_failed": "Failed to load quota: {{message}}",
+    "monthly": "Shared monthly quota"
   },
   "plugin_quota": {
     "empty_title": "No Plugin Auth Files",
@@ -4324,7 +4333,7 @@
     "models_catalog_refresh_hint": "Update the shared model catalog to get the latest model information.",
     "models_catalog_refresh_success": "Model catalog updated.",
     "models_catalog_refresh_failed": "Model catalog update failed",
-    "title": "Management Center Info",
+    "title": "System Information",
     "about_title": "CLI Proxy API Management Center",
     "models_title": "Available Models",
     "models_desc": "Click “Refresh list” to see the latest available models. If a new model is missing, try “Update model catalog”.",
@@ -4350,7 +4359,11 @@
     "clear_login_desc": "Clear locally saved login data and sign out.",
     "clear_login_button": "Clear login data",
     "clear_login_confirm": "Clear local login data and sign out now?",
-    "models_catalog_sources_link": "Catalog sources"
+    "models_catalog_sources_link": "Catalog sources",
+    "models_search": "Search models or aliases",
+    "models_no_matches": "No matching models",
+    "other_models": "Other",
+    "copy_value": "Copy {{value}}"
   },
   "notification": {
     "trusted_proxies_restart_required": "Trusted proxy settings saved. Restart the backend to apply them.",
@@ -4422,7 +4435,9 @@
       "keysActive_many": "{{active}}/{{count}} keys enabled",
       "keysActive_other": "{{active}}/{{count}} keys enabled",
       "disableKeys": "Disable all keys in “{{name}}”",
-      "enableKeys": "Enable all keys in “{{name}}”"
+      "enableKeys": "Enable all keys in “{{name}}”",
+      "keyCount": "{{count}} 個金鑰",
+      "keysActive": "{{active}}/{{count}} 個金鑰啟用"
     },
     "nativeGroup": {
       "defaults": "Connection defaults",
@@ -4598,7 +4613,8 @@
       "claudeApi": "ClaudeAPI",
       "code0": "Code0",
       "lmuAI": "LMU AI (Linhmou AI)",
-      "infistar": "Infistar"
+      "infistar": "Infistar",
+      "modelGo": "ModelGo"
     },
     "table": {
       "key": "Key",
@@ -4659,7 +4675,9 @@
         "domestic": "China mainland route",
         "overseas": "Overseas route",
         "mainlandChina": "Mainland China (recommended)",
-        "global": "Global"
+        "global": "Global",
+        "apikeyFunGlobal": "Global acceleration",
+        "apikeyFunMainland": "Optimized for mainland China"
       },
       "urlOptionDescriptions": {
         "aiCodeMirrorGlobal": "A high-protection route for global access.",

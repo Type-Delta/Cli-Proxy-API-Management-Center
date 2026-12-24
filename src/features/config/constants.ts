@@ -259,6 +259,7 @@ export const FIELD_VALUE_KEYS: Record<string, readonly string[]> = {
   // ── advanced ──────────────────────────────────────────────────────────────
   quotaAntigravityCredits: ['quotaAntigravityCredits'],
   antigravityOauthSafeguard: ['antigravityOauthSafeguard'],
+  antigravityOauthSafeguardCapture: [],
   antigravityOauthSafeguardAllowGeminiSdk: ['antigravityOauthSafeguardAllowGeminiSdk'],
   antigravityOauthSafeguardClientIdentities: ['antigravityOauthSafeguardClientIdentities'],
   pluginsEnabled: ['pluginsEnabled'],
@@ -280,6 +281,7 @@ export const FIELD_VALUE_KEYS: Record<string, readonly string[]> = {
   claudeHeaderTimeout: ['claudeHeaderTimeout'],
   claudeHeaderStabilizeDeviceProfile: ['claudeHeaderStabilizeDeviceProfile'],
   claudeHeaderOauthSafeguard: ['claudeHeaderOauthSafeguard'],
+  claudeOauthSafeguardCapture: [],
   claudeHeaderOauthSafeguardClientIdentities: ['claudeHeaderOauthSafeguardClientIdentities'],
   codexHeaderUserAgent: ['codexHeaderUserAgent'],
   codexHeaderBetaFeatures: ['codexHeaderBetaFeatures'],

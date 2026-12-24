@@ -127,7 +127,7 @@
     "plugin_store": "Магазин плагинов",
     "config_management": "Панель конфигурации",
     "logs": "Просмотр логов",
-    "system_info": "Информация системы",
+    "system_info": "О системе",
     "analytics_usage": "Использование",
     "analytics_management": "Управление аналитикой",
     "analytics_leaderboard": "Рейтинг моделей"
@@ -2008,7 +2008,15 @@
     "five_hour_limit": "Лимит на 5 часов",
     "monthly_limit": "Месячный лимит",
     "refresh_button": "Обновить квоту",
-    "fetch_all": "Получить все"
+    "fetch_all": "Получить все",
+    "quota_available": "Квота доступна",
+    "remaining_percent": "Осталось {{percent}}%",
+    "refreshes_in": "Обновится через {{duration}}",
+    "refresh_available": "Можно обновить",
+    "duration_day_hour": "{{days}} д {{hours}} ч",
+    "duration_hour_minute": "{{hours}} ч {{minutes}} мин",
+    "duration_minute": "{{minutes}} мин",
+    "duration_less_than_minute": "<1 мин"
   },
   "claude_quota": {
     "title": "Квота Claude",
@@ -2196,7 +2204,8 @@
     "idle": "Проверить квоту",
     "loading": "Загрузка квоты…",
     "read_only_unavailable": "Обновление квоты Google AI Ultra требует полной конфигурации и недоступно в сеансах только для чтения.",
-    "load_failed": "Не удалось загрузить квоту: {{message}}"
+    "load_failed": "Не удалось загрузить квоту: {{message}}",
+    "monthly": "Общая месячная квота"
   },
   "plugin_quota": {
     "empty_title": "Нет файлов плагинов",
@@ -3221,7 +3230,12 @@
           "antigravity_oauth_safeguard": "Защита OAuth",
           "antigravity_oauth_safeguard_desc": "CPA создаёт закрытый эталон запросов CLI с помощью OAuth-учётных данных личного аккаунта Antigravity и проверяет обновления каждые 24 часа. При сбое сохраняется предыдущий эталон. Прямые запросы к моделям через OAuth блокируются, пока нет действующего эталона.",
           "devin_title": "Devin",
-          "signature_title": "Проверка подписей"
+          "signature_title": "Проверка подписей",
+          "antigravity_oauth_safeguard_capture_label": "Закрытый эталон защиты OAuth",
+          "antigravity_oauth_safeguard_capture_desc": "Это действие является частью защиты Antigravity OAuth. Повторно запустите захват закрытого эталона, если эталон отсутствует, устарел или среда выполнения отклоняется.",
+          "antigravity_oauth_safeguard_capture_button": "Повторно запустить захват защиты",
+          "antigravity_oauth_safeguard_capture_complete": "Захват защиты завершён",
+          "antigravity_oauth_safeguard_capture_failed": "Не удалось выполнить захват защиты"
         },
         "server": {
           "github_token": "Глобальный токен GitHub",
@@ -3330,7 +3344,13 @@
           "oauth_safeguard_desc": "CPA сохраняет собственный закрытый эталон Claude Code, используя OAuth-учётные данные CPA для Claude, и проверяет обновления каждые 24 часа. Глобальные данные Claude не используются. При включённой защите прямые OAuth-запросы к api.anthropic.com должны соответствовать активному эталону. Неудачное обновление сохраняет последний успешно полученный эталон; запросы блокируются до отправки в Anthropic, только если действующий эталон отсутствует или недействителен.",
           "oauth_safeguard_client_identities": "Пользовательские идентификаторы клиентов",
           "oauth_safeguard_client_identities_desc": "Добавьте имена точек входа из claude-cli/X.X.X (external, <identity>), по одному в строке. Регистр не учитывается. Список дополняет встроенные идентификаторы только при включённой защите OAuth. Остальные проверки заголовков и сеанса сохраняются.",
-          "beta_features": "Beta Features"
+          "beta_features": "Beta Features",
+          "oauth_safeguard_capture_label": "Закрытый эталон защиты OAuth",
+          "oauth_safeguard_capture_desc": "Это действие является частью защиты Claude OAuth. Повторно запустите захват закрытого эталона Claude Code, если эталон отсутствует, устарел или среда выполнения отклоняется.",
+          "oauth_safeguard_capture_button": "Повторно запустить захват",
+          "oauth_safeguard_capture_complete": "Захват завершён",
+          "oauth_safeguard_capture_failed": "Не удалось выполнить захват",
+          "oauth_safeguard_capture_error": "Не удалось захватить эталон Claude"
         },
         "network": {
           "title": "Сетевые настройки",
@@ -4313,7 +4333,7 @@
     "models_catalog_refresh_hint": "Обновить общий для всех пользователей каталог моделей, чтобы получить актуальную информацию.",
     "models_catalog_refresh_success": "Каталог моделей обновлён.",
     "models_catalog_refresh_failed": "Не удалось обновить каталог моделей",
-    "title": "Информация о центре управления",
+    "title": "О системе",
     "about_title": "CLI Proxy API Management Center",
     "models_title": "Доступные модели",
     "models_desc": "Нажмите «Обновить список», чтобы увидеть актуальные доступные модели. Если новой модели нет в списке, попробуйте «Обновить каталог моделей».",
@@ -4339,7 +4359,11 @@
     "clear_login_desc": "Очистите локально сохранённые данные входа и выполните выход.",
     "clear_login_button": "Очистить данные входа",
     "clear_login_confirm": "Очистить локальные данные входа и выйти?",
-    "models_catalog_sources_link": "Источники каталога"
+    "models_catalog_sources_link": "Источники каталога",
+    "models_search": "Поиск по модели или псевдониму",
+    "models_no_matches": "Подходящих моделей нет",
+    "other_models": "Другие",
+    "copy_value": "Скопировать {{value}}"
   },
   "notification": {
     "trusted_proxies_restart_required": "Настройки доверенных прокси сохранены. Перезапустите бэкенд для их применения.",
@@ -4411,7 +4435,9 @@
       "keysActive_many": "Включено ключей: {{active}}/{{count}}",
       "keysActive_other": "Включено ключей: {{active}}/{{count}}",
       "disableKeys": "Отключить все ключи «{{name}}»",
-      "enableKeys": "Включить все ключи «{{name}}»"
+      "enableKeys": "Включить все ключи «{{name}}»",
+      "keyCount": "{{count}} 個金鑰",
+      "keysActive": "{{active}}/{{count}} 個金鑰啟用"
     },
     "nativeGroup": {
       "defaults": "Настройки подключения по умолчанию",
@@ -4587,7 +4613,8 @@
       "claudeApi": "КлодAPI",
       "code0": "Код0",
       "lmuAI": "LMU AI (Линьмоу AI)",
-      "infistar": "Инфистар"
+      "infistar": "Инфистар",
+      "modelGo": "ModelGo"
     },
     "table": {
       "key": "Ключ",
@@ -4648,7 +4675,9 @@
         "domestic": "Маршрут для материкового Китая",
         "overseas": "Зарубежный маршрут",
         "mainlandChina": "Материковый Китай (рекомендуется)",
-        "global": "Глобальный"
+        "global": "Глобальный",
+        "apikeyFunGlobal": "Глобальное ускорение",
+        "apikeyFunMainland": "Оптимизировано для материкового Китая"
       },
       "urlOptionDescriptions": {
         "aiCodeMirrorGlobal": "Маршрут с усиленной защитой для доступа по всему миру.",
