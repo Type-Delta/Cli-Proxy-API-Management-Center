@@ -77,7 +77,7 @@ describe('quota history', () => {
     );
     expect(series.actual[7]).toEqual([start + 7 * hour, 62.5]);
   });
-  test('makes the total unknown at an unobserved reset instead of changing its scale', () => {
+  test('refills a plotted window at its reset until the next sample arrives', () => {
     const pro = sample(start, 60, { reset_at: new Date(start + 7 * hour).toISOString() });
     const plus = sample(start + 7 * hour, 50, {
       credential_id: 'b',
@@ -91,7 +91,56 @@ describe('quota history', () => {
       start + 8 * hour,
       start + 8 * hour
     );
-    expect(series.actual[7]).toEqual([start + 7 * hour, null]);
+    expect(series.actual[7]).toEqual([start + 7 * hour, 50]);
+  });
+  test('ignores a passed reset on a window the total does not plot', () => {
+    const monthly = sample(start, 70, {
+      provider: 'opencode-go',
+      window_id: 'opencode-go-monthly',
+      reset_at: null,
+      period_hours: 720,
+      plan_id: '',
+    });
+    const rolling = sample(start, 0, {
+      provider: 'opencode-go',
+      window_id: 'rolling',
+      reset_at: new Date(start + hour).toISOString(),
+      period_hours: 5,
+      plan_id: '',
+    });
+    const series = quotaHistorySeries(
+      'opencode-go',
+      [monthly, rolling],
+      start,
+      start + 2 * hour,
+      start + 2 * hour
+    );
+    expect(series.actual).toEqual([
+      [start, 70],
+      [start + hour, 70],
+      [start + 2 * hour, 70],
+    ]);
+  });
+  test('a refilled window returns to its next recorded value without a hole', () => {
+    const first = sample(start, 40, {
+      reset_at: new Date(start + hour).toISOString(),
+      period_hours: 10,
+    });
+    const next = sample(start + 2 * hour, 70, {
+      reset_at: new Date(start + 10 * hour).toISOString(),
+    });
+    const series = quotaHistorySeries(
+      'codex',
+      [first, next],
+      start,
+      start + 2 * hour,
+      start + 40 * 60_000
+    );
+    expect(series.actual).toEqual([
+      [start, 40],
+      [start + hour, 100],
+      [start + 2 * hour, 70],
+    ]);
   });
   test('draws the live summary at now even if the latest sample is newer than the minute clock', () => {
     const clock = start + hour;
@@ -223,7 +272,7 @@ describe('quota history', () => {
       start + 30 * hour,
       start + 29 * hour
     );
-    expect(blanked.actual[3][1]).toBeNull();
+    expect(blanked.actual[3]).toEqual([start + 3 * hour, 80]);
     expect(blanked.actual[25]).toEqual([start + 25 * hour, 80]);
   });
   test('reuses a credential plan recorded by CPAMC for collector samples without one', () => {
@@ -342,4 +391,19 @@ describe('quota history stats', () => {
     );
     expect(stats).toEqual({ emptyAt: null, nextReset: null, burnPerHour: null });
   });
+});
+
+test('drops an invented refill after the stale refill grace period', () => {
+  const reset = start + hour;
+  const stale = sample(start, 40, {
+    reset_at: new Date(reset).toISOString(),
+    period_hours: 10,
+  });
+  const series = quotaHistorySeries('codex', [stale], start, start + 3 * hour, start + 3 * hour);
+  expect(series.actual).toEqual([
+    [start, 40],
+    [start + hour, 100],
+    [start + 2 * hour, null],
+    [start + 3 * hour, null],
+  ]);
 });

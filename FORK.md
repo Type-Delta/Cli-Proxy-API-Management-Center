@@ -2636,3 +2636,13 @@ model search takes its own row, and the Russian hint is shorter, so the search h
 **Recorded validation:** On 2026-12-24, `bun run verify` passed. In isolated headless Chrome against a loopback CPA with 14 models, all 18 themes were checked at 1440px and 390px: the link measures at least 6.7:1 at rest and on hover, the version stays on one line, and there is no page error or horizontal overflow. The search hint fits at 390px in all seven locales. "Clear login data" in Rosé Pine measures 4.48:1 and was left as is. Firefox and WebKit were not checked.
 
 **Last updated:** 2026-12-24
+
+### DL101 — Quota history without false gaps
+
+The chart aggregates only the window that the provider summary uses, so a reset on another window no longer cuts the line. When a reset passes before the next hourly sample, the credential counts as refilled for up to 75 minutes after its last sample; after that it stops contributing until a new sample arrives. An outage therefore stays visible as a gap.
+
+**Implementation evidence:** `src/features/quota/quotaHistoryModel.ts`; tests: `tests/quotaHistory.test.ts`.
+
+**Recorded validation:** On 2026-12-26, replaying seven days of recorded samples left no gap for four providers, where three had 17, 36 and 2.
+
+**Last updated:** 2026-12-26

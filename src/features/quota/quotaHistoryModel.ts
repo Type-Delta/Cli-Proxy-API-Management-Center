@@ -5,6 +5,7 @@ import type { QuotaProviderType } from './providers/types';
 import {
   aggregateQuotaValues,
   rawPlanId,
+  selectClaudePrimaryWindow,
   selectLongestRecoveryWindow,
   windowsFor,
   type QuotaSummaryWindow,
@@ -32,6 +33,7 @@ const HOUR = 3600000;
 const MAX_GAP = 6 * HOUR;
 /** A credential silent this long (disabled, removed, or failing to fetch) leaves the total. */
 const RETIRE_AFTER = 24 * HOUR;
+const REFILL_GRACE = 75 * 60 * 1000;
 
 export function quotaHistoryInputs(
   entry: QuotaFileEntry,
@@ -91,27 +93,59 @@ const aggregate = (
   project?: (sample: QuotaHistorySample) => number,
   capacity = false
 ): number | null => {
-  const groups = new Map<string, { windows: QuotaSummaryWindow[]; planId: string }>();
   const samples = [...latest.values()].filter(
     (sample) => project || now - Date.parse(sample.observed_at) <= RETIRE_AFTER
   );
   if (!project && !samples.some((sample) => now - Date.parse(sample.observed_at) <= MAX_GAP))
     return null;
+
+  const groups = new Map<
+    string,
+    { samples: QuotaHistorySample[]; planId: string; observedAt: number }
+  >();
   for (const sample of samples) {
-    const reset = sample.reset_at ? Date.parse(sample.reset_at) : NaN;
-    if (
-      !project &&
-      Number.isFinite(reset) &&
-      reset <= now &&
-      Date.parse(sample.observed_at) < reset
-    )
-      return null;
-    const group = groups.get(sample.credential_id) ?? { windows: [], planId: sample.plan_id };
-    group.windows.push(toWindow(sample, project?.(sample)));
-    group.planId = sample.plan_id;
+    const observedAt = Date.parse(sample.observed_at);
+    const group = groups.get(sample.credential_id) ?? {
+      samples: [],
+      planId: sample.plan_id,
+      observedAt: Number.NEGATIVE_INFINITY,
+    };
+    group.samples.push(sample);
+    if (observedAt >= group.observedAt) {
+      group.planId = sample.plan_id;
+      group.observedAt = observedAt;
+    }
     groups.set(sample.credential_id, group);
   }
-  const result = aggregateQuotaValues(provider, [...groups.values()]);
+
+  const records = [...groups.values()].map((group) => ({
+    samples: group.samples,
+    windows: group.samples.map((sample) => toWindow(sample)),
+    planId: group.planId,
+  }));
+  const claudePrimary =
+    provider === 'claude'
+      ? selectClaudePrimaryWindow(records.map((record) => record.windows))
+      : null;
+  const selected = records.flatMap((record) => {
+    const window =
+      provider === 'claude'
+        ? record.windows.find((candidate) => candidate.id === claudePrimary)
+        : selectLongestRecoveryWindow(provider, record.windows);
+    const sample = window && record.samples.find((candidate) => candidate.window_id === window.id);
+    if (!sample || !window) return [];
+    const reset = sample.reset_at ? Date.parse(sample.reset_at) : NaN;
+    const observedAt = Date.parse(sample.observed_at);
+    const refilled = !project && Number.isFinite(reset) && reset <= now && observedAt < reset;
+    if (refilled && now - observedAt > REFILL_GRACE) return [];
+    return [
+      {
+        windows: [toWindow(sample, project ? project(sample) : refilled ? 100 : undefined)],
+        planId: record.planId,
+      },
+    ];
+  });
+  const result = aggregateQuotaValues(provider, selected);
   return capacity ? result.capacity : result.remaining;
 };
 
@@ -260,16 +294,10 @@ export function quotaHistorySeries(
   const hasFresh = [...active.values()].some(
     (sample) => now - Date.parse(sample.observed_at) <= MAX_GAP
   );
-  const hasUnknownReset = [...active.values()].some(
-    (sample) =>
-      sample.reset_at &&
-      Date.parse(sample.reset_at) <= now &&
-      Date.parse(sample.observed_at) < Date.parse(sample.reset_at)
-  );
   const currentAggregate = aggregate(provider, active, now);
   const projectionMatchesLive =
     liveValue == null || currentAggregate == null || Math.abs(currentAggregate - liveValue) < 0.01;
-  if (active.size > 0 && hasFresh && !hasUnknownReset && projectionMatchesLive && end > now) {
+  if (active.size > 0 && hasFresh && projectionMatchesLive && end > now) {
     const rate = new Map(
       [...active].map(([key]) => [key, quotaDrainRate(histories.get(key) ?? [], now)])
     );
