@@ -97,6 +97,10 @@ const createMainRoutes = (supportsPlugin: boolean) => [
     element: <AnalyticsPageRedirect page="usage" />,
   },
   {
+    path: '/analytics/benchmarks',
+    element: <AnalyticsPageRedirect page="benchmarks" />,
+  },
+  {
     path: '/analytics/management',
     element: <AnalyticsPageRedirect page="management" />,
   },
@@ -139,9 +143,6 @@ const createScopedRoutes = (supportsPlugin: boolean, scope: ManagementScope | nu
 export const MainRoutes = memo(function MainRoutes({ location }: { location?: Location }) {
   const supportsPlugin = useAuthStore((state) => state.supportsPlugin);
   const scope = useAuthStore((state) => state.scope);
-  const routes = useMemo(
-    () => createScopedRoutes(supportsPlugin, scope),
-    [supportsPlugin, scope]
-  );
+  const routes = useMemo(() => createScopedRoutes(supportsPlugin, scope), [supportsPlugin, scope]);
   return useRoutes(routes, location);
 });

@@ -218,6 +218,8 @@ export type RoutingGateReason =
   | 'reserve'
   | 'load_limit'
   | 'policy'
+  /** Rejected by a rule, not the gate; see RoutingRuleTrace.rejects. */
+  | 'rule'
   | 'pinned'
   | 'gone';
 
@@ -248,13 +250,17 @@ export type RoutingTraceCandidate = {
 };
 
 export type RoutingRuleTrace = {
-  /** Config index of the rule (0-based). */
+  /** Config index of the rule (0-based), or -1 for a built-in rule. */
   index: number;
+  /** Set on rules CPA adds itself. */
+  builtin?: 'benchmark';
   name?: string;
   /** One-line rendering of the rule's condition, e.g. model match "claude-opus-*" and api-key in [research]. */
   condition?: string;
   /** Candidate indexes of the rule's route-to credentials. */
   targets: number[];
+  /** Candidate indexes the rule rules out; stronger layers cannot override this. */
+  rejects?: number[];
   status: RoutingRuleStatus;
 };
 

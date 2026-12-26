@@ -41,6 +41,7 @@ import {
   IconSidebarQuota,
   IconSidebarRouting,
   IconSidebarSystem,
+  IconFlaskConical,
   IconTrophy,
 } from '@/components/ui/icons';
 import { INLINE_LOGO_JPEG } from '@/assets/logoInline';
@@ -93,6 +94,7 @@ const sidebarIcons: Record<string, ReactNode> = {
   system: <IconSidebarSystem size={18} />,
   analytics: <ANALYTICS_WORKSPACE_ICON size={18} />,
   analyticsLeaderboard: <IconTrophy size={18} />,
+  analyticsBenchmarks: <IconFlaskConical size={18} />,
   analyticsManagement: <IconNotebookPen size={18} />,
   managementKeys: <IconKeyRound size={18} />,
 };
@@ -335,6 +337,7 @@ export function MainLayout() {
   const pluginResources = currentPluginData?.resources ?? [];
   const pluginRequestRef = useRef(0);
   const [supportsAnalytics, setSupportsAnalytics] = useState(false);
+  const [supportsBenchmarks, setSupportsBenchmarks] = useState(false);
   const [expandedPluginResourceIDs, setExpandedPluginResourceIDs] = useState<Set<string>>(
     () => new Set()
   );
@@ -545,16 +548,21 @@ export function MainLayout() {
   useEffect(() => {
     if (connectionStatus !== 'connected') {
       setSupportsAnalytics(false);
+      setSupportsBenchmarks(false);
       return;
     }
     let active = true;
     capabilitiesApi
       .get()
       .then((capabilities) => {
-        if (active) setSupportsAnalytics(capabilities.analytics.supported);
+        if (!active) return;
+        setSupportsAnalytics(capabilities.analytics.supported);
+        setSupportsBenchmarks(capabilities.analytics.benchmarks_v1 === true);
       })
       .catch(() => {
-        if (active) setSupportsAnalytics(false);
+        if (!active) return;
+        setSupportsAnalytics(false);
+        setSupportsBenchmarks(false);
       });
     return () => {
       active = false;
@@ -658,6 +666,18 @@ export function MainLayout() {
                 metaDefault: 'Top models by usage and speed',
                 icon: sidebarIcons.analyticsLeaderboard,
               },
+              ...(supportsBenchmarks
+                ? [
+                    {
+                      path: '/analytics/benchmarks',
+                      labelKey: 'nav.analytics_benchmarks',
+                      labelDefault: 'Benchmarks',
+                      metaKey: 'nav_meta.analytics_benchmarks',
+                      metaDefault: 'Scores of your models over time',
+                      icon: sidebarIcons.analyticsBenchmarks,
+                    },
+                  ]
+                : []),
               {
                 path: '/analytics/management',
                 labelKey: 'nav.analytics_management',

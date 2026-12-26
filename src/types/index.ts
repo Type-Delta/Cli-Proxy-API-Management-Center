@@ -14,3 +14,4 @@ export * from './plugin';
 export * from './apiKeys';
 export * from './analytics';
 export * from './routing';
+export * from './benchmarks';

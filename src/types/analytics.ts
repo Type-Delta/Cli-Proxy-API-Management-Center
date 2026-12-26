@@ -25,6 +25,8 @@ export type AnalyticsCapabilities = {
   shared_enforcement: boolean;
   management_query_v1: boolean;
   viewer_v1: boolean;
+  /** Absent on servers without the benchmark service. */
+  benchmarks_v1?: boolean;
   queue: QueueSnapshot;
   last_successful_write_at: string | null;
 };

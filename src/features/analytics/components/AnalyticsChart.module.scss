@@ -96,6 +96,22 @@
     white-space: nowrap;
   }
 
+  /* Nested rows line up with the name of the row they belong to, after an effort meter. */
+  [data-tt-nested='true'] {
+    padding-left: 35px;
+    font-size: 12px;
+    line-height: 1.35;
+
+    + :not([data-tt-nested='true']) {
+      margin-top: 6px;
+    }
+  }
+
+  [data-tt='row']:not([data-tt-nested='true']):has(+ [data-tt-nested='true']) > * {
+    font-weight: 650;
+    color: var(--viz-tooltip-text);
+  }
+
   /* The stacked Total is separated by a rule, as in the reference. */
   // One-line panels (quota history): the reading in a sentence, no rows.
   [data-tt='line'] {

@@ -7,6 +7,9 @@ import { useAnalyticsCapabilities } from './AnalyticsShellContext';
 import { INVALID_MANAGEMENT_CAPABILITIES_RESPONSE } from '@/services/api/capabilities';
 import { analyticsPageForKind, type AnalyticsPageKind } from './navigation';
 import { resolveAnalyticsAvailability } from './query';
+import { BenchmarkLogs } from './views/benchmarks/BenchmarkLogs';
+import { BenchmarkResults } from './views/benchmarks/BenchmarkResults';
+import { BenchmarkSetup } from './views/benchmarks/BenchmarkSetup';
 import { Analysis } from './views/Analysis';
 import { Events } from './views/Events';
 import { KeysView } from './views/KeysView';
@@ -28,7 +31,8 @@ export function AnalyticsPage({ kind }: { kind: AnalyticsPageKind }) {
       ? t('analytics.invalid_capabilities_response')
       : capabilities.error;
   if (capabilities.loading && !capabilities.data) return <AnalyticsSkeleton />;
-  if (capabilitiesError || !capabilities.data?.analytics.supported)
+  // A failed refresh keeps the page, so unsaved edits survive a restart of CPA.
+  if (!capabilities.data?.analytics.supported)
     return (
       <Card>
         <EmptyState
@@ -49,7 +53,11 @@ export function AnalyticsPage({ kind }: { kind: AnalyticsPageKind }) {
       </Card>
     );
   const queryPage = ['overview', 'analysis', 'keys', 'events', 'model-leaderboard'].includes(kind);
-  if ((queryPage && !analytics.management_query_v1) || (kind === 'shared' && !analytics.viewer_v1))
+  if (
+    (queryPage && !analytics.management_query_v1) ||
+    (kind === 'shared' && !analytics.viewer_v1) ||
+    (analyticsPageForKind(kind) === 'benchmarks' && !analytics.benchmarks_v1)
+  )
     return (
       <Card>
         <EmptyState
@@ -78,6 +86,9 @@ function AnalyticsWorkspace({ kind }: { kind: AnalyticsPageKind }) {
       {kind === 'keys' && <KeysView keys={keys} range={range} />}
       {kind === 'events' && <Events range={range} keyIds={selected} />}
       {kind === 'model-leaderboard' && <ModelLeaderboard />}
+      {kind === 'benchmark-results' && <BenchmarkResults />}
+      {kind === 'benchmark-setup' && <BenchmarkSetup />}
+      {kind === 'benchmark-logs' && <BenchmarkLogs />}
       {kind === 'pricing' && <Pricing />}
       {kind === 'providers' && <Providers />}
       {kind === 'shared' && <SharedViews keys={keys} />}

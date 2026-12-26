@@ -2690,3 +2690,23 @@ Credential nodes resolve OpenAI-compatible executor names such as `openai-compat
 **Recorded validation:** On 2026-12-26, tests cover every quota provider under both names, and the OpenCode Go node was checked in headless Chrome at desktop and phone width in light and dark themes.
 
 **Last updated:** 2026-12-26
+
+### DL106 — Benchmarks page
+
+Analytics gains a Benchmarks page for CPA's scheduled model benchmarks (CPA DL100). The navigation item and routes appear only when capabilities report `benchmarks_v1`.
+
+- **Results** has one card per model with its current score, its usual range and the matching public score. Selecting cards filters every chart, and no selection means all models. Phones put the range and effort filters in the same floating sheet as Usage. Scores over time draw one mark per run and model, with a five-square meter for each tested effort and a line through their average. Other charts compare score with cost, time or tokens, follow those averages over time, compare each model's first and latest score, and show passes per task and run. Score axes start just below the lowest score.
+- **Setup** edits models with their providers and efforts, schedule, sample size, limits and excluded credentials. It shows live progress per model and effort, refreshes every minute without a skeleton, and starts, pauses and stops runs. A failed refresh keeps the page and its unsaved edits. It copies the benchmark key ID and pairs a runner. The runner token is shown once, apart from the command that starts the runner.
+- **Logs** lists every task try with filters and totals. A row opens a sheet with the model, CLI version, credentials, tokens, cost and session, and links to the session's requests in Events. Tasks skipped for lack of a credential share one row per effort.
+
+Shared components changed for this page: `RouteTabs` icons are centered on their labels, `Select` accepts an optional `allOptionLabel` for multiple selection, and the Usage filter sheet moved into `AnalyticsFilterSheet`.
+
+Read-only sessions can view all three tabs but cannot change settings or control runs.
+
+Event routing decisions and the Routing dry run show rules that reject credentials (`rejects`) with a red ban mark in the Custom rules row, and name built-in rules such as Benchmark instead of numbering them. The gate row leaves those credentials unmarked, because the rule rejected them.
+
+**Implementation evidence:** `src/features/analytics/views/benchmarks/`, `src/features/analytics/components/AnalyticsFilterSheet.tsx`, `src/services/api/benchmarks.ts`, `src/types/benchmarks.ts`, `src/features/analytics/navigation.ts`, `src/components/layout/MainLayout.tsx`, `src/router/MainRoutes.tsx`, `src/i18n/locales/**`; tests: `tests/benchmarkModel.test.ts`, `tests/analyticsContracts.test.ts`, `tests/analyticsEventRouting.test.ts`.
+
+**Recorded validation:** `bun run verify` passes: 4008 tests, lint and the production build. All three tabs were checked in Chrome at desktop and phone widths against a local CPA holding sample runs.
+
+**Last updated:** 2026-12-27

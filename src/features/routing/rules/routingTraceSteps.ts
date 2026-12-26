@@ -1,4 +1,4 @@
-import type { RoutingTrace, RoutingTraceCandidate } from '@/types/routing';
+import type { RoutingRuleTrace, RoutingTrace, RoutingTraceCandidate } from '@/types/routing';
 
 /** One rendered layer row in the trace panel. */
 export type StepTone = 'match' | 'over' | 'veto' | 'skip' | 'info';
@@ -33,6 +33,15 @@ const formatTime = (untilMs: number | undefined): string => {
   });
 };
 
+/** `R2 · name` for a config rule, or a built-in rule's own title. */
+export const ruleLabel = (
+  rule: Pick<RoutingRuleTrace, 'index' | 'name' | 'builtin'>,
+  t: (key: string) => string
+): string =>
+  [rule.builtin ? t(`routing.builtin_rule.${rule.builtin}`) : `R${rule.index + 1}`, rule.name]
+    .filter(Boolean)
+    .join(' · ');
+
 /**
  * How a trace ends: a pick, a strategy pick that a dry run cannot predict, or no eligible
  * credential. Go omits `pick_predicted` when it is false, so an unpredicted strategy run
@@ -64,13 +73,20 @@ export function buildRoutingTraceSteps(
     });
   }
   for (const rule of matched) {
-    const title = `R${rule.index + 1}${rule.name ? ` · ${rule.name}` : ''}`;
     const status = t(`config_management.visual.routing_trace.rule_${rule.status}`);
-    const detailParts = [status, rule.condition ?? ''].filter(Boolean);
+    const detailParts = [
+      status,
+      rule.condition ?? '',
+      rule.rejects?.length
+        ? t('config_management.visual.routing_trace.rule_rejects', {
+            credentials: rule.rejects.map((index) => labelOf(trace.candidates[index])).join(', '),
+          })
+        : '',
+    ].filter(Boolean);
     steps.push({
-      key: `rule-${rule.index}`,
+      key: `rule-${rule.builtin ?? rule.index}`,
       tone: rule.status === 'applied' ? 'match' : rule.status === 'overridden' ? 'over' : 'veto',
-      title,
+      title: ruleLabel(rule, t),
       detail: detailParts.join(' · '),
     });
   }
@@ -132,7 +148,7 @@ export function buildRoutingTraceSteps(
 
   const blocked = trace.candidates
     .map((candidate, index) => ({ candidate, index }))
-    .filter((entry) => Boolean(entry.candidate.gate));
+    .filter(({ candidate }) => candidate.gate && candidate.gate !== 'rule');
   const blockedText =
     blocked.length === 0
       ? t('config_management.visual.routing_trace.gate_ok')
