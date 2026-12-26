@@ -21,3 +21,4 @@ export * from './transformers';
 export * from './vertex';
 export * from './managementKeys';
 export * from './overview';
+export { benchmarksApi } from './benchmarks';

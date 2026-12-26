@@ -143,7 +143,17 @@ export function normalizeRoutingTrace(value: unknown): RoutingTrace | null {
     rules = {
       ...input.rules,
       matched: nullableArray<RoutingRuleTrace>(input.rules.matched).flatMap((rule) =>
-        isRecord(rule) ? [{ ...rule, targets: nullableArray<number>(rule.targets) }] : []
+        isRecord(rule)
+          ? [
+              {
+                ...rule,
+                targets: nullableArray<number>(rule.targets),
+                rejects: nullableArray<unknown>(rule.rejects).filter((index): index is number =>
+                  validIndex(index, candidates.length)
+                ),
+              },
+            ]
+          : []
       ),
       pool: nullableArray<number>(input.rules.pool),
     };

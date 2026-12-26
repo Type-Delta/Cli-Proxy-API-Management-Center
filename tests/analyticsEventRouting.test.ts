@@ -116,6 +116,41 @@ beforeAll(async () => {
 });
 
 describe('routing decision matrix', () => {
+  test('a built-in rule rejects credentials without the gate blocking them', () => {
+    const trace: RoutingTrace = {
+      ...baseTrace,
+      candidates: candidates.map((candidate, index) =>
+        index === 2 || index === 3 ? { ...candidate, gate: 'rule' } : candidate
+      ),
+      rules: {
+        ...baseTrace.rules!,
+        matched: [
+          ...baseTrace.rules!.matched,
+          {
+            index: -1,
+            builtin: 'benchmark',
+            name: 'claude only',
+            targets: [],
+            rejects: [2, 3],
+            status: 'applied',
+          },
+        ],
+      },
+    };
+    expect(glyphs(trace, 'rules')).toMatchObject({ 0: 'wanted', 2: 'rejected', 3: 'rejected' });
+    expect(glyphs(trace, 'gate')).toMatchObject({ 0: 'pass', 1: 'blocked', 2: 'none', 3: 'none' });
+    expect(summarizeRoutingDecision(trace)!.gateBlockers.map(({ index }) => index)).toEqual([
+      1, 4, 6,
+    ]);
+
+    const alone = { ...trace, rules: { applied: -1, matched: [trace.rules!.matched[1]] } };
+    expect(summarizeRoutingDecision(alone)!.appliedRule).toBeNull();
+    const html = renderDetail(makeEvent(alone));
+    expect(html).toContain('Benchmark · claude only');
+    expect(html).toContain('Benchmark · claude only rejected: claude-max-03, claude-pro-03.');
+    expect(html).not.toContain('R0');
+  });
+
   test('builds the rule + strategy scenario in stack order', () => {
     const matrix = buildRoutingMatrix(baseTrace);
 

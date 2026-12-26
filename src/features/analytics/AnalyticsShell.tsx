@@ -10,10 +10,6 @@ import {
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { usePageTransitionLayer } from '@/components/common/PageTransitionLayer';
-import { useHeaderActionSlot } from '@/components/layout/headerActionSlot';
-import { Button } from '@/components/ui/Button';
-import { IconSlidersHorizontal } from '@/components/ui/icons';
-import { Sheet } from '@/components/ui/Sheet';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { useHeaderRefresh } from '@/hooks/useHeaderRefresh';
@@ -32,6 +28,7 @@ import {
 import { AnalyticsTabs } from './AnalyticsTabs';
 import { AnalyticsSkeleton } from './AnalyticsSkeleton';
 import { AnalyticsShellContext, useAnalyticsContentHost } from './AnalyticsShellContext';
+import { AnalyticsFilterSheet } from './components/AnalyticsFilterSheet';
 import { Filters } from './components/AnalyticsShared';
 import { formatTime } from './components/analyticsFormatting';
 import { canClaimAnalyticsContent } from './analyticsShellState';
@@ -63,11 +60,8 @@ export function AnalyticsShell({ pathname, children }: { pathname: string; child
   const [manualRefreshing, setManualRefreshing] = useState(false);
   const setContentHostRef = useCallback((node: HTMLDivElement | null) => setContentHost(node), []);
   const isMobile = useMediaQuery('(max-width: 768px)');
-  const headerActionSlot = useHeaderActionSlot();
-  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [viewFilterHost, setViewFilterHost] = useState<HTMLElement | null>(null);
   const [viewFilterCount, setViewFilterCount] = useState(0);
-  const closeFilterSheet = useCallback(() => setFilterSheetOpen(false), []);
   const setPortalPayloadPresent = useCallback((token: symbol, present: boolean) => {
     if (present) portalPayloadsRef.current.add(token);
     else portalPayloadsRef.current.delete(token);
@@ -146,7 +140,6 @@ export function AnalyticsShell({ pathname, children }: { pathname: string; child
   const updatedAt = updatedByKind[kind];
   const mobileFilters = isAnalyticsPath && filterable && isMobile;
   const activeFilterCount = (filters.selectedKeyIds.length > 0 ? 1 : 0) + viewFilterCount;
-  const filtersLabel = t('analytics.filters');
   const filterControls = filterable && (
     <Filters
       range={filters.range}
@@ -237,39 +230,10 @@ export function AnalyticsShell({ pathname, children }: { pathname: string; child
         >
           {children}
         </div>
-        {mobileFilters &&
-          headerActionSlot &&
-          createPortal(
-            <Button
-              variant="ghost"
-              size="sm"
-              className={styles.headerFilterButton}
-              title={filtersLabel}
-              aria-label={
-                activeFilterCount > 0 ? `${filtersLabel} (${activeFilterCount})` : filtersLabel
-              }
-              aria-haspopup="dialog"
-              aria-expanded={filterSheetOpen}
-              onClick={() => setFilterSheetOpen(true)}
-            >
-              <IconSlidersHorizontal size={18} />
-              {activeFilterCount > 0 && (
-                <span className={styles.headerFilterCount} aria-hidden="true">
-                  {activeFilterCount}
-                </span>
-              )}
-            </Button>,
-            headerActionSlot
-          )}
         {mobileFilters && (
-          <Sheet
-            open={filterSheetOpen}
-            onClose={closeFilterSheet}
-            title={filtersLabel}
-            className={styles.filterSheet}
-          >
+          <AnalyticsFilterSheet activeCount={activeFilterCount}>
             {filterControls}
-          </Sheet>
+          </AnalyticsFilterSheet>
         )}
       </AnalyticsShellContext.Provider>
     </AnalyticsRefreshContext.Provider>

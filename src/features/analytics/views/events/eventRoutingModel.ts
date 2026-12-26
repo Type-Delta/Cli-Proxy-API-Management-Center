@@ -10,7 +10,16 @@ import { normalizeRoutingTrace } from '@/services/api/routingTrace';
 export type RoutingLayerId = 'rules' | 'strategy' | 'affinity' | 'gate' | 'absolute';
 
 export type RoutingCellGlyph =
-  'none' | 'wanted' | 'lost' | 'routed' | 'bound' | 'kept' | 'broken' | 'pass' | 'blocked';
+  | 'none'
+  | 'wanted'
+  | 'lost'
+  | 'rejected'
+  | 'routed'
+  | 'bound'
+  | 'kept'
+  | 'broken'
+  | 'pass'
+  | 'blocked';
 
 export type RoutingCell = {
   /** Candidate index; the collapsed gate column represents many candidates and has no one index. */
@@ -23,7 +32,13 @@ export type RoutingCell = {
 
 export type RoutingMatrixStatus =
   | { kind: 'none'; code: 'not_matched' | 'skipped' | 'off' | 'no_session' }
-  | { kind: 'rule'; index: number; name?: string; fellThrough?: boolean }
+  | {
+      kind: 'rule';
+      index: number;
+      name?: string;
+      builtin?: RoutingRuleTrace['builtin'];
+      fellThrough?: boolean;
+    }
   | { kind: 'strategy'; strategy?: string; skipped?: boolean }
   | { kind: 'affinity'; state: NonNullable<RoutingTrace['affinity']>['state'] }
   | { kind: 'gate'; blocked: number; total: number };
@@ -59,6 +74,13 @@ function candidateIndexes(trace: RoutingTrace): number[] {
   return trace.candidates.map((_, index) => index);
 }
 
+/** True when the gate itself blocked the candidate, not a rule. */
+const gateBlocked = (candidate: RoutingTraceCandidate | undefined) =>
+  Boolean(candidate?.gate) && candidate?.gate !== 'rule';
+
+const rejectingRules = (rules: RoutingTrace['rules']) =>
+  (rules?.matched ?? []).filter((rule) => rule.rejects?.length);
+
 function targetSets(rules: RoutingTrace['rules']): Set<number> {
   const targets = new Set<number>();
   for (const rule of rules?.matched ?? []) {
@@ -69,7 +91,7 @@ function targetSets(rules: RoutingTrace['rules']): Set<number> {
 
 function appliedRule(rules: RoutingTrace['rules']): RoutingRuleTrace | null {
   const matched = rules?.matched ?? [];
-  return matched.find((rule) => rule.index === rules?.applied) ?? null;
+  return matched.find((rule) => !rule.builtin && rule.index === rules?.applied) ?? null;
 }
 
 function fellThroughRule(rules: RoutingTrace['rules']): RoutingRuleTrace | null {
@@ -92,7 +114,7 @@ export function buildRoutingMatrix(
   const ruleTargets = targetSets(trace.rules);
   const collapsedIndexes =
     columns.length > 16
-      ? columns.filter((index) => Boolean(trace.candidates[index]?.gate) && !ruleTargets.has(index))
+      ? columns.filter((index) => gateBlocked(trace.candidates[index]) && !ruleTargets.has(index))
       : [];
   const visibleColumns = columns.filter((index) => !collapsedIndexes.includes(index));
   const collapsed = collapsedIndexes.length ? { indexes: collapsedIndexes } : null;
@@ -104,6 +126,7 @@ export function buildRoutingMatrix(
       .filter((rule) => rule !== applied)
       .flatMap((rule) => nullableArray<number>(rule.targets))
   );
+  const rejected = new Set(rejectingRules(trace.rules).flatMap((rule) => rule.rejects ?? []));
   const strategyPool = new Set(
     nullableArray<number>(trace.tier?.pool).filter((index) => validIndex(index, count))
   );
@@ -130,7 +153,13 @@ export function buildRoutingMatrix(
 
     rulesCells[index] = cell(
       index,
-      appliedTargets.has(index) ? 'wanted' : overriddenTargets.has(index) ? 'lost' : 'none'
+      rejected.has(index)
+        ? 'rejected'
+        : appliedTargets.has(index)
+          ? 'wanted'
+          : overriddenTargets.has(index)
+            ? 'lost'
+            : 'none'
     );
     strategyCells[index] = cell(
       index,
@@ -151,9 +180,9 @@ export function buildRoutingMatrix(
       affinityCells[index] = cell(index, 'none');
     }
 
-    gateCells[index] = candidate?.gate
+    gateCells[index] = gateBlocked(candidate)
       ? cell(index, 'blocked', { blockedReason: candidate.gate })
-      : cell(index, 'pass');
+      : cell(index, candidate?.gate ? 'none' : 'pass');
   }
 
   if (affinityState === 'broken' && winner !== bound && winner >= 0) {
@@ -184,6 +213,9 @@ export function buildRoutingMatrix(
     cells: affinityCells,
   };
 
+  const shownRule =
+    applied ?? fellThroughRule(trace.rules) ?? rejectingRules(trace.rules)[0] ?? null;
+
   const rows: RoutingMatrixRow[] = [
     {
       id: 'strategy',
@@ -199,16 +231,15 @@ export function buildRoutingMatrix(
     {
       id: 'rules',
       deciding: false,
-      status: applied
-        ? { kind: 'rule', index: applied.index, name: applied.name }
-        : fellThroughRule(trace.rules)
-          ? {
-              kind: 'rule',
-              index: fellThroughRule(trace.rules)!.index,
-              name: fellThroughRule(trace.rules)!.name,
-              fellThrough: true,
-            }
-          : { kind: 'none', code: 'not_matched' },
+      status: shownRule
+        ? {
+            kind: 'rule',
+            index: shownRule.index,
+            name: shownRule.name,
+            ...(shownRule.builtin ? { builtin: shownRule.builtin } : {}),
+            ...(shownRule.status === 'fell_through' ? { fellThrough: true } : {}),
+          }
+        : { kind: 'none', code: 'not_matched' },
       cells: rulesCells,
     },
     // ASA cannot coexist with session affinity on one request; it sits below the gate.
@@ -218,7 +249,7 @@ export function buildRoutingMatrix(
       deciding: decidingRow === 'gate',
       status: {
         kind: 'gate',
-        blocked: columns.filter((index) => Boolean(trace.candidates[index]?.gate)).length,
+        blocked: columns.filter((index) => gateBlocked(trace.candidates[index])).length,
         total: columns.length,
       },
       cells: gateCells,
@@ -238,6 +269,7 @@ export type RoutingDecisionSummary = {
   affinityState: NonNullable<RoutingTrace['affinity']>['state'];
   absolute: boolean;
   gateBlockers: Array<{ candidate: RoutingTraceCandidate; index: number }>;
+  rejectingRules: RoutingRuleTrace[];
 };
 
 /** Stable facts used by the verdict and its full plain-language explanation. */
@@ -259,6 +291,7 @@ export function summarizeRoutingDecision(
     absolute: Boolean(trace.affinity?.absolute),
     gateBlockers: trace.candidates
       .map((candidate, index) => ({ candidate, index }))
-      .filter(({ candidate }) => Boolean(candidate.gate)),
+      .filter(({ candidate }) => gateBlocked(candidate)),
+    rejectingRules: rejectingRules(trace.rules),
   };
 }

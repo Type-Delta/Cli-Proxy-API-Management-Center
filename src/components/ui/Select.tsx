@@ -59,7 +59,8 @@ interface MultiSelectProps extends CommonSelectProps {
   mode: 'multiple';
   value: string[];
   onChange: (value: string[]) => void;
-  allOptionLabel: string;
+  /** Adds an option that clears the selection, for lists where an empty selection means all. */
+  allOptionLabel?: string;
   searchPlaceholder: string;
   emptyLabel: string;
   selectionLabel?: (selected: ReadonlyArray<SelectOption>) => string;
@@ -167,7 +168,8 @@ export function Select(props: SelectProps) {
     ? (props.maxRendered ?? filteredOptions.length)
     : filteredOptions.length;
   const visibleOptions = filteredOptions.slice(0, maxRendered);
-  const optionOffset = multiple ? 1 : 0;
+  const hasAllOption = multiple && props.allOptionLabel !== undefined;
+  const optionOffset = hasAllOption ? 1 : 0;
   const optionCount = visibleOptions.length + optionOffset;
   const singleIndex = !multiple
     ? visibleOptions.findIndex((option) => option.value === props.value)
@@ -242,15 +244,15 @@ export function Select(props: SelectProps) {
   }, [isOpen, resolvedIndex, selectId]);
   useEffect(() => {
     if (searchable) {
-      setHighlightedIndex(query && visibleOptions.length ? (multiple ? 1 : 0) : multiple ? 0 : -1);
+      setHighlightedIndex(query && visibleOptions.length ? optionOffset : multiple ? 0 : -1);
     }
-  }, [multiple, query, searchable, visibleOptions.length]);
+  }, [multiple, optionOffset, query, searchable, visibleOptions.length]);
 
   const commit = useCallback(
     (index: number) => {
       if (props.mode === 'multiple') {
-        if (index === 0) return props.onChange([]);
-        const option = visibleOptions[index - 1];
+        if (index < optionOffset) return props.onChange([]);
+        const option = visibleOptions[index - optionOffset];
         if (!option) return;
         if (props.value.includes(option.value))
           return props.onChange(props.value.filter((value) => value !== option.value));
@@ -265,7 +267,7 @@ export function Select(props: SelectProps) {
       setHighlightedIndex(index);
       triggerRef.current?.focus({ preventScroll: true });
     },
-    [close, props, visibleOptions]
+    [close, optionOffset, props, visibleOptions]
   );
 
   const move = useCallback(
@@ -315,7 +317,7 @@ export function Select(props: SelectProps) {
     : undefined;
   const displayText = multiple
     ? props.value.length === 0
-      ? props.allOptionLabel
+      ? (props.allOptionLabel ?? placeholder ?? '')
       : (props.selectionLabel?.(selectedOptions) ??
         selectedOptions.map((option) => option.label).join(', '))
     : (selectedOption?.label ?? placeholder ?? '');
@@ -344,7 +346,7 @@ export function Select(props: SelectProps) {
       aria-labelledby={ariaLabelledBy}
       aria-multiselectable={multiple || undefined}
     >
-      {multiple && (
+      {hasAllOption && (
         <button
           id={`${selectId}-option-0`}
           type="button"

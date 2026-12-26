@@ -265,6 +265,9 @@ describe('analytics client contracts', () => {
       'keys',
       'events',
       'model-leaderboard',
+      'benchmark-results',
+      'benchmark-setup',
+      'benchmark-logs',
       'pricing',
       'providers',
       'shared',
@@ -285,6 +288,14 @@ describe('analytics client contracts', () => {
     ]);
     expect(analyticsPageRedirectTarget('usage')).toBe('/analytics/overview');
     expect(analyticsPageRedirectTarget('model-leaderboard')).toBe('/analytics/model-leaderboard');
+    expect(analyticsKindsForPage('benchmarks')).toEqual([
+      'benchmark-results',
+      'benchmark-setup',
+      'benchmark-logs',
+    ]);
+    expect(analyticsPageRedirectTarget('benchmarks')).toBe('/analytics/benchmark-results');
+    expect(analyticsPageFromPathname('/analytics/benchmarks')).toBe('benchmarks');
+    expect(analyticsPageFromPathname('/analytics/benchmark-logs')).toBe('benchmarks');
     expect(analyticsPageRedirectTarget('management')).toBe('/analytics/pricing');
     expect(analyticsPageKindFromPathname('/analytics/events')).toBe('events');
     expect(analyticsPageKindFromPathname('/analytics/model-leaderboard')).toBe('model-leaderboard');

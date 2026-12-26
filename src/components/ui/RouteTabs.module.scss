@@ -183,6 +183,8 @@
 }
 
 .tabGlyph {
+  // An inline icon would sit on the text baseline, above the label's center.
+  display: flex;
   flex-shrink: 0;
   color: var(--text-tertiary);
 

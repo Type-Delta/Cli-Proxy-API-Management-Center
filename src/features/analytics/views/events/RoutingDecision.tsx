@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/icons';
 import { RoutingConditionText } from '@/components/ui/RoutingConditionText';
 import { ROUTING_GATE_ICONS } from '@/components/ui/routingIcons';
+import { ruleLabel } from '@/features/routing/rules/routingTraceSteps';
 import type {
   RoutingGateReason,
   RoutingRuleTrace,
@@ -130,7 +131,8 @@ export function RoutingDecision({ trace: traceInput }: { trace: RoutingTrace | n
       : t('analytics.routing_decision.no_credential', { defaultValue: 'No credential' });
   const appliedRule = summary.appliedRule;
   const fellThroughRule = summary.fellThroughRule;
-  const conditionRule = appliedRule ?? fellThroughRule;
+  const conditionRule = appliedRule ?? fellThroughRule ?? summary.rejectingRules[0];
+  const viaRules = [...(appliedRule?.condition ? [appliedRule] : []), ...summary.rejectingRules];
   const isHome = trace.mode === 'home';
   const explanation = [
     summary.winner >= 0
@@ -158,9 +160,20 @@ export function RoutingDecision({ trace: traceInput }: { trace: RoutingTrace | n
               defaultValue:
                 '{{rule}} matched ({{condition}}), but none of its targets could serve the request, so it fell through.',
             })
-          : t('analytics.routing_decision.explanation_no_rule', {
-              defaultValue: 'No custom routing rule applied.',
-            }),
+          : summary.rejectingRules.length
+            ? ''
+            : t('analytics.routing_decision.explanation_no_rule', {
+                defaultValue: 'No custom routing rule applied.',
+              }),
+    ...summary.rejectingRules.map((rule) =>
+      t('analytics.routing_decision.explanation_rejected', {
+        rule: ruleLabel(rule, t),
+        credentials: (rule.rejects ?? [])
+          .map((index) => credentialLabel(trace.candidates[index]))
+          .join(', '),
+        defaultValue: '{{rule}} rejected: {{credentials}}.',
+      })
+    ),
     summary.absolute
       ? t(`analytics.routing_decision.explanation_absolute_${summary.affinityState}`, {
           credential:
@@ -266,7 +279,7 @@ export function RoutingDecision({ trace: traceInput }: { trace: RoutingTrace | n
         })
       : '';
     return t('analytics.routing_decision.rule_tooltip', {
-      rule: `R${rule.index + 1}${rule.name ? ` · ${rule.name}` : ''}`,
+      rule: ruleLabel(rule, t),
       status,
       condition,
       defaultValue: '{{rule}} — {{status}}{{condition}}.',
@@ -386,21 +399,23 @@ export function RoutingDecision({ trace: traceInput }: { trace: RoutingTrace | n
           ? `${name} — ${layer}: no opinion.`
           : glyph === 'wanted'
             ? `${name} — wanted by this layer.`
-            : glyph === 'lost'
-              ? lostToAffinity
-                ? `${name} — wanted by this rule, overridden by session binding.`
-                : `${name} — wanted, then overridden by a stronger layer.`
-              : glyph === 'routed'
-                ? `${name} — routed here.`
-                : glyph === 'bound'
-                  ? `${name} — newly bound.`
-                  : glyph === 'kept'
-                    ? heldBinding
-                      ? `${name} — existing binding kept while another credential served this attempt.`
-                      : `${name} — existing binding kept.`
-                    : glyph === 'broken'
-                      ? `${name} — previous binding broken.`
-                      : `${name} — passed this layer.`,
+            : glyph === 'rejected'
+              ? `${name} — rejected by this rule.`
+              : glyph === 'lost'
+                ? lostToAffinity
+                  ? `${name} — wanted by this rule, overridden by session binding.`
+                  : `${name} — wanted, then overridden by a stronger layer.`
+                : glyph === 'routed'
+                  ? `${name} — routed here.`
+                  : glyph === 'bound'
+                    ? `${name} — newly bound.`
+                    : glyph === 'kept'
+                      ? heldBinding
+                        ? `${name} — existing binding kept while another credential served this attempt.`
+                        : `${name} — existing binding kept.`
+                      : glyph === 'broken'
+                        ? `${name} — previous binding broken.`
+                        : `${name} — passed this layer.`,
     });
   };
 
@@ -408,7 +423,7 @@ export function RoutingDecision({ trace: traceInput }: { trace: RoutingTrace | n
     if (row.id === 'rules') {
       const matched = trace.rules?.matched ?? [];
       if (matched.length > 1) {
-        return matched.map((rule) => `R${rule.index + 1}`).join(' · ');
+        return matched.map((rule) => ruleLabel({ ...rule, name: undefined }, t)).join(' · ');
       }
       if (matched.length === 1) {
         const rule = matched[0];
@@ -420,9 +435,7 @@ export function RoutingDecision({ trace: traceInput }: { trace: RoutingTrace | n
               rule: `R${row.status.index + 1}`,
               defaultValue: '{{rule}} · fell through',
             })
-          : row.status.name
-            ? `R${row.status.index + 1} · ${row.status.name}`
-            : `R${row.status.index + 1}`
+          : ruleLabel(row.status, t)
         : '';
     }
     if (row.id === 'strategy') {
@@ -486,7 +499,7 @@ export function RoutingDecision({ trace: traceInput }: { trace: RoutingTrace | n
     );
     const isCollapsed = Boolean(cell.collapsedIndexes?.length);
     const GateIcon =
-      cell.glyph === 'blocked' && !isCollapsed
+      (cell.glyph === 'blocked' || cell.glyph === 'rejected') && !isCollapsed
         ? (cell.blockedReason && ROUTING_GATE_ICONS[cell.blockedReason]) || IconBan
         : null;
     return {
@@ -495,7 +508,7 @@ export function RoutingDecision({ trace: traceInput }: { trace: RoutingTrace | n
       className: [
         styles.cell,
         className,
-        cell.glyph === 'blocked' ? styles.blocked : '',
+        GateIcon ? styles.blocked : '',
         columnIndex !== null && focusedColumn === columnIndex ? styles.columnActive : '',
         columnIndex !== null && columnIndex === matrix.columns.length - 1 ? styles.lastColumn : '',
       ]
@@ -555,11 +568,11 @@ export function RoutingDecision({ trace: traceInput }: { trace: RoutingTrace | n
           {t('analytics.routing_decision.via', { defaultValue: 'via' })}
         </span>
         <span className={styles.viaItem}>{decider}</span>
-        {appliedRule?.condition ? (
-          <span className={styles.viaItem}>
-            {`R${appliedRule.index + 1}${appliedRule.name ? ` · ${appliedRule.name}` : ''}`}
+        {viaRules.map((rule) => (
+          <span key={rule.builtin ?? rule.index} className={styles.viaItem}>
+            {ruleLabel(rule, t)}
           </span>
-        ) : null}
+        ))}
         {summary.absolute && trace.decided_by !== 'affinity' ? (
           <span className={`${styles.viaItem} ${styles.viaAbsolute}`}>
             <IconRouteOff size={13} />

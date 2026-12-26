@@ -1,0 +1,269 @@
+import { describe, expect, test } from 'bun:test';
+import {
+  buildCaseMatrix,
+  buildModelRanges,
+  buildTargetSeries,
+  describeCase,
+  entryTargetIds,
+  estimateRunCost,
+  modelDisplayName,
+  paretoFrontier,
+  passRate,
+  scoreAxisRange,
+  scoreChanges,
+  summarizeModels,
+  summarizeSeries,
+  type TargetSeries,
+} from '@/features/analytics/views/benchmarks/benchmarkModel';
+import type { BenchmarkResultsResponse, BenchmarkSet, BenchmarkTargetResult } from '@/types';
+
+const target = {
+  id: 'codex/gpt-6.2-sol@high',
+  model: 'gpt-6.2-sol',
+  providers: ['codex'],
+  effort: 'high',
+  harness: 'codex' as const,
+};
+
+const result = (passed: number, graded: number, cost: number | null): BenchmarkTargetResult => ({
+  target,
+  planned: graded,
+  passed,
+  graded,
+  invalid: 0,
+  cli_versions: [],
+  cases: [
+    { case: 'a', passed, graded, invalid: 0 },
+    ...(graded > 2 ? [{ case: 'b', passed: 0, graded: 1, invalid: 0 }] : []),
+  ],
+  median_agent_ms: null,
+  avg_agent_ms: null,
+  avg_cost_usd: cost,
+  avg_input_tokens: null,
+  avg_cached_tokens: null,
+  avg_output_tokens: null,
+  avg_reasoning_tokens: null,
+  avg_total_tokens: null,
+  avg_requests: null,
+  samples: { cost: cost === null ? 0 : graded, time: 0, usage: 0 },
+  total_cost_usd: (cost ?? 0) * graded,
+  total_tokens: 10,
+});
+
+const set = (
+  id: string,
+  started: string,
+  state: BenchmarkSet['state'],
+  entry: BenchmarkTargetResult
+) =>
+  ({
+    id,
+    trigger: 'manual',
+    state,
+    started_at: started,
+    ended_at: started,
+    suite_revision: 'r',
+    task_count: 2,
+    repeats: 1,
+    targets: [entry],
+  }) satisfies BenchmarkSet;
+
+const NOW = Date.parse('2026-12-26T00:00:00Z');
+const data: BenchmarkResultsResponse = {
+  sets: [
+    set('old', '2026-08-01T00:00:00Z', 'completed', result(1, 1, 9)),
+    set('one', '2026-12-10T00:00:00Z', 'completed', result(1, 2, 1)),
+    set('two', '2026-12-20T00:00:00Z', 'completed', result(6, 6, 3)),
+    set('empty', '2026-12-21T00:00:00Z', 'completed', result(0, 0, null)),
+    set('live', '2026-12-25T00:00:00Z', 'running', result(1, 1, 5)),
+  ],
+  targets: [
+    {
+      target,
+      assessment: {
+        status: 'normal',
+        baseline: null,
+        recent: null,
+        change_percent: null,
+        p_value: null,
+      },
+      public_label: 'GPT-6.2 Sol (high)',
+    },
+  ],
+  public_scores: ['GPT-6.2 Sol (high)', 'Opus 5.6 (high)'].map((label) => ({
+    tracker: label,
+    label,
+    date: '2026-12-20',
+    daily: null,
+    weekly: null,
+    monthly: null,
+    baseline_rate: null,
+  })),
+  public_fetched_at: null,
+  public_source: '',
+  public_source_url: '',
+  public_suite_tasks: 50,
+  drop_percent: 30,
+  case_titles: {},
+};
+
+describe('benchmark results model', () => {
+  test('keeps finished, scored sets in range and only the matching public scores', () => {
+    const [series] = buildTargetSeries(data, '30', NOW);
+    expect(series.points.map((point) => point.set.id)).toEqual(['one', 'two']);
+    expect(series.publicScores.map((score) => score.label)).toEqual(['GPT-6.2 Sol (high)']);
+    expect(buildTargetSeries(data, 'all', NOW)[0].points).toHaveLength(3);
+  });
+
+  test('weights each average by the attempts that have the measurement', () => {
+    const sparse = { ...result(20, 24, 0), samples: { cost: 1, time: 0, usage: 0 } };
+    const single = { ...result(1, 1, 5), samples: { cost: 1, time: 0, usage: 0 } };
+    const points = [sparse, single].map((entry) => ({
+      set: set('s', '2026-12-10T00:00:00Z', 'completed', entry),
+      result: entry,
+    }));
+    expect(summarizeSeries(points).metrics.cost).toBe(2.5);
+  });
+
+  test('pools averages over runs', () => {
+    const summary = summarizeSeries(buildTargetSeries(data, '30', NOW)[0].points);
+    expect(summary.rate).toBe(87.5);
+    expect(summary.metrics.cost).toBe(2.5);
+    expect(summary.metrics.time).toBeNull();
+  });
+
+  test('leaves a gap for a task a set did not run', () => {
+    const matrix = buildCaseMatrix(buildTargetSeries(data, '30', NOW)[0].points);
+    expect(matrix.rows.map((row) => row.name)).toEqual(['a', 'b']);
+    expect(matrix.rows[1].cells[0]).toBeNull();
+  });
+
+  test('estimates from the last completed run and reports unknown models', () => {
+    expect(estimateRunCost(data, [target.id, 'other'], 10)).toEqual({ cost: 30, unknown: 1 });
+    expect(estimateRunCost(data, ['other'], 10)).toBeNull();
+    expect(estimateRunCost(null, [], 10)).toBeNull();
+  });
+
+  test('names one target per effort the way CPA does', () => {
+    const entry = { model: 'm', harness: 'codex' as const, scheduled: true };
+    expect(entryTargetIds({ ...entry, providers: ['kiro', 'claude'], efforts: ['high'] })).toEqual([
+      'claude,kiro/m@high',
+    ]);
+    expect(entryTargetIds({ ...entry, providers: [], efforts: ['medium', 'high'] })).toEqual([
+      'm@medium',
+      'm@high',
+    ]);
+  });
+
+  test('merges the efforts of one model into a range around their average', () => {
+    const medium = { ...target, id: 'codex/gpt-6.2-sol@medium', effort: 'medium' };
+    const both: BenchmarkResultsResponse = {
+      ...data,
+      sets: data.sets.map((entry) =>
+        entry.id === 'two'
+          ? { ...entry, targets: [{ ...result(1, 2, 1), target: medium }, ...entry.targets] }
+          : entry
+      ),
+      targets: [...data.targets, { ...data.targets[0], target: medium }],
+    };
+    const series = buildTargetSeries(both, '30', NOW);
+    expect(series.map(({ colorIndex }) => colorIndex)).toEqual([0, 0]);
+    const ranges = buildModelRanges(series, passRate);
+    expect(ranges).toHaveLength(1);
+    expect(ranges[0].points.map(({ set: { id }, middle }) => [id, middle])).toEqual([
+      ['one', 50],
+      ['two', 75],
+    ]);
+    expect(ranges[0].points[1].marks.map(({ target: { effort } }) => effort)).toEqual([
+      'high',
+      'medium',
+    ]);
+  });
+
+  test('finds points that no cheaper point beats', () => {
+    const points = [
+      { x: 3, y: 60 },
+      { x: 1, y: 50 },
+      { x: 2, y: 40 },
+      { x: 1, y: 45 },
+    ];
+    expect(paretoFrontier(points)).toEqual([
+      { x: 1, y: 50 },
+      { x: 3, y: 60 },
+    ]);
+  });
+
+  test('names models and tasks for display', () => {
+    expect(modelDisplayName('claude-opus-5-6')).toBe('Opus 5.6');
+    expect(modelDisplayName('gpt-6.2-sol')).toBe('GPT-6.2 Sol');
+    expect(modelDisplayName('gemini-4-neon-high')).toBe('Gemini 4 Neon High');
+    expect(
+      describeCase('instance_future-architect__vuls-6682232b5c8a9d08c0e9f15bd90d41bff3875adc')
+    ).toEqual({ owner: 'future-architect', repository: 'vuls', commit: '6682232' });
+    expect(describeCase('custom')).toEqual({ owner: '', repository: 'custom', commit: '' });
+  });
+});
+
+describe('model cards', () => {
+  const effort = (
+    name: string,
+    status: 'normal' | 'drop',
+    baseline: [number, number],
+    recent: [number, number]
+  ): TargetSeries => ({
+    target: { id: name, model: 'gpt-6.2-sol', effort: name, harness: 'codex' },
+    colorIndex: 0,
+    points: [],
+    assessment: {
+      status,
+      baseline: { passed: baseline[0], graded: baseline[1] },
+      recent: { passed: recent[0], graded: recent[1] },
+      change_percent: null,
+      p_value: null,
+    },
+    publicScores: [],
+  });
+
+  test('pools the efforts of a model without letting uneven history look like a change', () => {
+    // Each effort scores exactly as before; only the amount of history differs.
+    const [steady] = summarizeModels([
+      effort('medium', 'normal', [40, 100], [4, 10]),
+      effort('xhigh', 'normal', [9, 10], [9, 10]),
+    ]);
+    expect(steady.current).toEqual({ passed: 13, graded: 20 });
+    expect(steady.usual).toBeCloseTo(65);
+    expect(steady.changePercent).toBeCloseTo(0);
+    const [low, high] = steady.usualRange!;
+    expect(low).toBeCloseTo(47.67, 1);
+    expect(high).toBeCloseTo(82.33, 1);
+  });
+
+  test('reports the most serious status and which efforts have it', () => {
+    const [model] = summarizeModels([
+      effort('medium', 'normal', [5, 10], [5, 10]),
+      effort('high', 'drop', [8, 10], [2, 10]),
+    ]);
+    expect(model.status).toBe('drop');
+    expect(model.statusEfforts.map(({ target }) => target.effort)).toEqual(['high']);
+  });
+});
+
+test('compares the first and latest run in range, over the efforts that ran more than once', () => {
+  const [series] = buildTargetSeries(data, '30', NOW);
+  const added: TargetSeries = {
+    ...series,
+    target: { ...target, id: 'low', effort: 'low' },
+    points: [{ ...series.points[1], result: result(0, 6, 1) }],
+  };
+  const [change] = scoreChanges([series, added]);
+  expect([change.first?.rate, change.latest.rate]).toEqual([50, 100]);
+  expect(change.changePercent).toBeCloseTo(100);
+  expect(scoreChanges([added])[0]).toMatchObject({ first: null, changePercent: null });
+});
+
+test('score axes skip the range below every score', () => {
+  expect(scoreAxisRange([92, 74])).toEqual({ min: 70, interval: 10 });
+  expect(scoreAxisRange([92, 29])).toEqual({ min: 20, interval: 20 });
+  expect(scoreAxisRange([60, 0])).toEqual({ min: 0, interval: 20 });
+  expect(scoreAxisRange([])).toEqual({ min: 0, interval: 20 });
+});

@@ -70,6 +70,8 @@ export type TooltipRow = {
   /** Optional palette colour for rows added by a custom tooltip formatter. */
   color?: string;
   detail?: boolean;
+  /** Belongs to the closest row above that is not nested. */
+  nested?: boolean;
 };
 
 /**
@@ -80,7 +82,7 @@ export type TooltipRow = {
  */
 export function tooltipPanel(header: string, rows: TooltipRow[], total?: TooltipRow) {
   const line = (row: TooltipRow, isTotal = false) =>
-    `<div data-tt="row"${isTotal ? ' data-tt-total="true"' : row.detail ? ' data-tt-detail="true"' : ''}>` +
+    `<div data-tt="row"${isTotal ? ' data-tt-total="true"' : row.detail ? ' data-tt-detail="true"' : ''}${row.nested ? ' data-tt-nested="true"' : ''}>` +
     `<span data-tt="name">${
       row.marker ??
       (row.color

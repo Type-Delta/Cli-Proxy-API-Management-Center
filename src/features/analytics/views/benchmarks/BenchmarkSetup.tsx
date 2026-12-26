@@ -1,0 +1,735 @@
+import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
+import { Button } from '@/components/ui/Button';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { IconPause, IconPlay, IconPlus, IconTrash2, IconX } from '@/components/ui/icons';
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { Input } from '@/components/ui/Input';
+import { Modal } from '@/components/ui/Modal';
+import { Select } from '@/components/ui/Select';
+import { Tooltip } from '@/components/ui/Tooltip';
+import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
+import { benchmarksApi } from '@/services/api';
+import { getRoutingCredentials } from '@/services/api/routing';
+import { useAuthStore, useNotificationStore } from '@/stores';
+import type {
+  BenchmarkModelEntry,
+  BenchmarkSettings,
+  BenchmarkStatus,
+  BenchmarkTargetProgress,
+} from '@/types';
+import { AnalyticsCard } from '../../components/AnalyticsCard';
+import { AsyncState } from '../../components/AnalyticsShared';
+import { formatCost, formatDateTime } from '../../components/analyticsFormatting';
+import { useAnalyticsLoad } from '../../useAnalyticsLoad';
+import { CopyButton } from '../events/EventDetailParts';
+import { ModelLogo } from './BenchmarkBits';
+import {
+  EFFORT_ORDER,
+  entryTargetIds,
+  estimateRunCost,
+  modelDisplayName,
+  targetName,
+} from './benchmarkModel';
+import styles from './Benchmarks.module.scss';
+
+const HARNESS_NAMES = {
+  'claude-code': 'Claude Code',
+  codex: 'Codex CLI',
+  'antigravity-cli': 'Antigravity CLI',
+} as const;
+
+const harnessForModel = (model: string): BenchmarkModelEntry['harness'] =>
+  /claude/i.test(model) ? 'claude-code' : /gemini/i.test(model) ? 'antigravity-cli' : 'codex';
+
+const localTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+
+/** A first-time setup starts in the operator's own time zone rather than the server default. */
+const editableSettings = (status: BenchmarkStatus): BenchmarkSettings =>
+  status.settings.models.length === 0 && status.settings.time_zone === 'UTC'
+    ? { ...status.settings, time_zone: localTimeZone() }
+    : status.settings;
+
+export function BenchmarkSetup() {
+  const { t } = useTranslation();
+  const fullAccess = useAuthStore((state) => state.scope === 'full-access');
+  const notify = useNotificationStore((state) => state.showNotification);
+  const load = useAnalyticsLoad(() => benchmarksApi.status(), 'benchmark-status');
+  const results = useAnalyticsLoad(() => benchmarksApi.results(), 'benchmark-setup-results');
+  // Actions answer with the new status, which is newer than the last load until the next refresh.
+  const [override, setOverride] = useState<BenchmarkStatus | null>(null);
+  const [draft, setDraft] = useState<BenchmarkSettings | null>(null);
+  const [busy, setBusy] = useState('');
+  const status = override ?? load.data;
+
+  useEffect(() => setOverride(null), [load.data]);
+
+  const act = async (name: string, action: () => Promise<BenchmarkStatus>, message?: string) => {
+    setBusy(name);
+    try {
+      setOverride(await action());
+      if (message) notify(message, 'success');
+      return true;
+    } catch (caught) {
+      notify(caught instanceof Error ? caught.message : t('analytics.benchmarks.failed'), 'error');
+      return false;
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const settings = draft ?? (status ? editableSettings(status) : null);
+  const save = async () => {
+    if (!draft) return;
+    if (await act('save', () => benchmarksApi.saveSettings(draft), t('analytics.benchmarks.saved')))
+      setDraft(null);
+  };
+
+  return (
+    <AsyncState
+      loading={load.loading && !status}
+      error={load.error}
+      errorStatus={load.errorStatus}
+      retryAt={load.retryAt}
+      onRetry={() => void load.refresh()}
+    >
+      {status && settings && (
+        <div className={styles.page}>
+          <StatusCard
+            status={status}
+            editable={fullAccess}
+            edited={draft !== null}
+            busy={busy}
+            act={act}
+          />
+          <fieldset className={styles.fieldset} disabled={!fullAccess || busy === 'save'}>
+            <ModelsCard
+              settings={settings}
+              canRun={!draft && !status.active && !status.paused && status.runner.task_count > 0}
+              onChange={setDraft}
+              onRun={(entry) => void act('run', () => benchmarksApi.run(entryTargetIds(entry)))}
+            />
+            <div className={styles.columns}>
+              <ScheduleCard
+                settings={settings}
+                onChange={setDraft}
+                estimate={estimateRunCost(
+                  results.data,
+                  settings.models.filter(({ scheduled }) => scheduled).flatMap(entryTargetIds),
+                  Math.min(settings.task_count, status.runner.task_count || settings.task_count) *
+                    settings.repeats
+                )}
+              />
+              <div className={styles.stack}>
+                <CredentialsCard settings={settings} onChange={setDraft} />
+                <RunnerCard status={status} editable={fullAccess} refresh={load.refresh} />
+              </div>
+            </div>
+          </fieldset>
+          {draft &&
+            createPortal(
+              <div className={styles.saveBar} role="status">
+                <span>{t('analytics.benchmarks.unsaved')}</span>
+                <Button variant="ghost" onClick={() => setDraft(null)} disabled={busy === 'save'}>
+                  {t('analytics.benchmarks.discard')}
+                </Button>
+                <Button onClick={() => void save()} loading={busy === 'save'}>
+                  {t('analytics.benchmarks.save')}
+                </Button>
+              </div>,
+              document.body
+            )}
+        </div>
+      )}
+    </AsyncState>
+  );
+}
+
+function StatusCard({
+  status,
+  editable,
+  edited,
+  busy,
+  act,
+}: {
+  status: BenchmarkStatus;
+  editable: boolean;
+  /** Unsaved settings, which a run would not use. */
+  edited: boolean;
+  busy: string;
+  act: (name: string, action: () => Promise<BenchmarkStatus>) => Promise<boolean>;
+}) {
+  const { t, i18n } = useTranslation();
+  const confirm = useNotificationStore((state) => state.showConfirmation);
+  const locale = i18n.resolvedLanguage;
+  const { active, paused, runner } = status;
+  const current = active?.targets.find(({ target }) => target.id === active.current_target);
+  const remaining = active
+    ? active.targets.filter(
+        ({ done, total, target }) => done < total && target.id !== active.current_target
+      ).length
+    : 0;
+
+  let headline: string;
+  if (active && current) {
+    headline = t(paused ? 'analytics.benchmarks.now_paused' : 'analytics.benchmarks.now_running', {
+      current: Math.min(current.done + 1, current.total),
+      total: current.total,
+      model: targetName(current.target),
+    });
+  } else if (active) headline = t('analytics.benchmarks.now_finishing');
+  else if (paused) headline = t('analytics.benchmarks.now_schedule_paused');
+  else if (status.next_run_at)
+    headline = t('analytics.benchmarks.now_next', {
+      time: formatDateTime(status.next_run_at, locale, status.settings.time_zone),
+    });
+  else headline = t('analytics.benchmarks.now_idle');
+
+  return (
+    <AnalyticsCard>
+      <div className={styles.status}>
+        <div className={styles.statusText}>
+          <h2>{headline}</h2>
+          <p className={styles.note}>
+            {[
+              active && remaining > 0
+                ? t('analytics.benchmarks.models_remaining', { n: remaining })
+                : '',
+              active
+                ? t('analytics.benchmarks.cost_so_far', {
+                    cost: formatCost(active.cost_usd, locale),
+                  })
+                : '',
+              !runner.configured
+                ? t('analytics.benchmarks.runner_missing')
+                : !runner.online
+                  ? t('analytics.benchmarks.runner_offline_hint')
+                  : '',
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        </div>
+        {editable && (
+          <div className={styles.actions}>
+            {active ? (
+              <Button
+                variant="danger"
+                icon={<IconX size={16} />}
+                loading={busy === 'cancel'}
+                onClick={() =>
+                  confirm({
+                    title: t('analytics.benchmarks.cancel_title'),
+                    message: t('analytics.benchmarks.cancel_message'),
+                    confirmText: t('analytics.benchmarks.cancel'),
+                    variant: 'danger',
+                    onConfirm: async () => {
+                      await act('cancel', () => benchmarksApi.cancel(active.id));
+                    },
+                  })
+                }
+              >
+                {t('analytics.benchmarks.cancel')}
+              </Button>
+            ) : (
+              <Button
+                icon={<IconPlay size={16} />}
+                loading={busy === 'run'}
+                disabled={
+                  edited || paused || status.settings.models.length === 0 || runner.task_count === 0
+                }
+                onClick={() => void act('run', () => benchmarksApi.run())}
+              >
+                {t('analytics.benchmarks.run_all')}
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              icon={paused ? <IconPlay size={16} /> : <IconPause size={16} />}
+              loading={busy === 'pause'}
+              onClick={() => void act('pause', paused ? benchmarksApi.resume : benchmarksApi.pause)}
+            >
+              {t(paused ? 'analytics.benchmarks.resume' : 'analytics.benchmarks.pause')}
+            </Button>
+          </div>
+        )}
+      </div>
+      {active && (
+        <ul className={styles.progress}>
+          {active.targets.map((entry) => (
+            <li key={entry.target.id}>
+              <span className={styles.barName}>
+                <ModelLogo model={entry.target.model} size={16} />
+                {modelDisplayName(entry.target.model)}
+                <span className={styles.effort}>{entry.target.effort}</span>
+                {entry.running > 0 && (
+                  <span title={t('analytics.benchmarks.state_running')}>
+                    <LoadingSpinner size={13} />
+                  </span>
+                )}
+              </span>
+              <ProgressBar entry={entry} />
+              <b>
+                {entry.skipped === entry.total
+                  ? t('analytics.benchmarks.result_skipped')
+                  : `${entry.done}/${entry.total}`}
+              </b>
+            </li>
+          ))}
+        </ul>
+      )}
+    </AnalyticsCard>
+  );
+}
+
+/** A model's tries by outcome; hover, focus or tap lists the counts. */
+function ProgressBar({ entry }: { entry: BenchmarkTargetProgress }) {
+  const { t } = useTranslation();
+  const parts = [
+    { kind: 'pass', label: 'result_pass', count: entry.passed },
+    { kind: 'fail', label: 'result_fail', count: entry.failed },
+    { kind: 'invalid', label: 'result_invalid', count: entry.invalid },
+    { kind: 'running', label: 'result_running', count: entry.running },
+    { kind: 'waiting', label: 'waiting', count: entry.total - entry.done - entry.running },
+  ].map((part) => ({ ...part, label: t(`analytics.benchmarks.${part.label}`) }));
+  return (
+    <Tooltip
+      pinOnClick
+      content={
+        <span className={styles.progressTip}>
+          <strong>
+            {modelDisplayName(entry.target.model)} {entry.target.effort}
+          </strong>
+          {parts.map(({ kind, label, count }) => (
+            <span key={kind}>
+              <i data-kind={kind} />
+              {label}
+              <b>{count}</b>
+            </span>
+          ))}
+          {entry.skipped > 0 && <em>{t('analytics.benchmarks.reason_no_credential')}</em>}
+        </span>
+      }
+    >
+      <span
+        className={styles.segmentsHit}
+        role="img"
+        tabIndex={0}
+        aria-label={parts.map(({ label, count }) => `${label}: ${count}`).join(', ')}
+      >
+        <span className={styles.segments}>
+          {parts.map(({ kind, count }) => (
+            <i key={kind} data-kind={kind} style={{ flexGrow: count }} />
+          ))}
+        </span>
+      </span>
+    </Tooltip>
+  );
+}
+
+function ModelsCard({
+  settings,
+  canRun,
+  onChange,
+  onRun,
+}: {
+  settings: BenchmarkSettings;
+  canRun: boolean;
+  onChange: (settings: BenchmarkSettings) => void;
+  onRun: (entry: BenchmarkModelEntry) => void;
+}) {
+  const { t } = useTranslation();
+  const catalog = useAnalyticsLoad(() => benchmarksApi.models(), 'benchmark-models');
+  const models = useMemo(() => catalog.data?.models ?? [], [catalog.data]);
+  const efforts = catalog.data?.efforts ?? ['medium', 'high', 'xhigh'];
+  const entries = settings.models;
+  const replace = (index: number, change: Partial<BenchmarkModelEntry>) =>
+    onChange({
+      ...settings,
+      models: entries.map((entry, position) => {
+        if (position !== index) return entry;
+        const next = { ...entry, ...change };
+        return { ...next, harness: harnessForModel(next.model) };
+      }),
+    });
+  const add = () => {
+    const unused = models.find(({ model }) => !entries.some((entry) => entry.model === model));
+    const model = unused?.model ?? '';
+    onChange({
+      ...settings,
+      models: [
+        ...entries,
+        {
+          model,
+          providers: [],
+          efforts: ['high'],
+          harness: harnessForModel(model),
+          scheduled: true,
+        },
+      ],
+    });
+  };
+  const ids = entries.flatMap(entryTargetIds);
+  const duplicates = new Set(ids.filter((id, index) => ids.indexOf(id) !== index));
+
+  return (
+    <AnalyticsCard
+      title={t('analytics.benchmarks.models')}
+      extra={
+        <Button variant="secondary" size="sm" icon={<IconPlus size={15} />} onClick={add}>
+          {t('analytics.benchmarks.add_model')}
+        </Button>
+      }
+    >
+      {entries.length === 0 ? (
+        <EmptyState
+          title={t('analytics.benchmarks.no_models')}
+          description={t('analytics.benchmarks.add_model_hint')}
+        />
+      ) : (
+        <ul className={styles.targetRows}>
+          {entries.map((entry, index) => {
+            const known = models.find(({ model }) => model === entry.model);
+            const providers = [...new Set([...(known?.providers ?? []), ...entry.providers])];
+            return (
+              <li key={index}>
+                <label className={styles.field} data-wide>
+                  <span>{t('analytics.benchmarks.model')}</span>
+                  <Select
+                    searchable
+                    searchPlaceholder={t('analytics.benchmarks.search_model')}
+                    ariaLabel={t('analytics.benchmarks.model')}
+                    loading={catalog.loading && !catalog.data}
+                    value={entry.model}
+                    onChange={(model) => replace(index, { model, providers: [] })}
+                    options={[
+                      ...(known || !entry.model ? [] : [{ model: entry.model }]),
+                      ...models,
+                    ].map(({ model }) => ({
+                      value: model,
+                      label: model,
+                      icon: <ModelLogo model={model} size={16} />,
+                    }))}
+                  />
+                </label>
+                <label className={styles.field} data-list>
+                  <span>{t('analytics.benchmarks.provider')}</span>
+                  <Select
+                    mode="multiple"
+                    ariaLabel={t('analytics.benchmarks.provider')}
+                    value={entry.providers}
+                    onChange={(next) => replace(index, { providers: [...next].sort() })}
+                    allOptionLabel={t('analytics.benchmarks.any_provider')}
+                    searchPlaceholder={t('analytics.benchmarks.filter_search')}
+                    emptyLabel={t('analytics.benchmarks.filter_empty')}
+                    options={providers.map((provider) => ({ value: provider, label: provider }))}
+                  />
+                </label>
+                <label className={styles.field} data-list>
+                  <span>{t('analytics.benchmarks.effort')}</span>
+                  <Select
+                    mode="multiple"
+                    ariaLabel={t('analytics.benchmarks.effort')}
+                    value={entry.efforts}
+                    // A model without an effort has nothing to run, so the last one stays.
+                    onChange={(next) =>
+                      next.length > 0 &&
+                      replace(index, {
+                        efforts: EFFORT_ORDER.filter((effort) => next.includes(effort)),
+                      })
+                    }
+                    searchPlaceholder={t('analytics.benchmarks.filter_search')}
+                    emptyLabel={t('analytics.benchmarks.filter_empty')}
+                    options={efforts.map((effort) => ({ value: effort, label: effort }))}
+                  />
+                </label>
+                <div className={styles.field}>
+                  <span>{t('analytics.benchmarks.cli')}</span>
+                  <span className={styles.fieldText}>{HARNESS_NAMES[entry.harness]}</span>
+                </div>
+                <div className={styles.field}>
+                  <span>{t('analytics.benchmarks.scheduled')}</span>
+                  <span className={styles.fieldText}>
+                    <ToggleSwitch
+                      checked={entry.scheduled}
+                      ariaLabel={t('analytics.benchmarks.scheduled')}
+                      onChange={(scheduled) => replace(index, { scheduled })}
+                    />
+                  </span>
+                </div>
+                <div className={styles.rowActions}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={<IconPlay size={15} />}
+                    disabled={!canRun}
+                    title={t('analytics.benchmarks.run_one')}
+                    aria-label={t('analytics.benchmarks.run_one')}
+                    onClick={() => onRun(entry)}
+                  />
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={<IconTrash2 size={15} />}
+                    title={t('analytics.benchmarks.remove_model')}
+                    aria-label={t('analytics.benchmarks.remove_model')}
+                    onClick={() =>
+                      onChange({
+                        ...settings,
+                        models: entries.filter((_, position) => position !== index),
+                      })
+                    }
+                  />
+                </div>
+                {entryTargetIds(entry).some((id) => duplicates.has(id)) && (
+                  <p className={styles.rowError}>{t('analytics.benchmarks.duplicate')}</p>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </AnalyticsCard>
+  );
+}
+
+const TIME_ZONES: string[] =
+  (Intl as { supportedValuesOf?: (key: 'timeZone') => string[] }).supportedValuesOf?.('timeZone') ??
+  [];
+
+function ScheduleCard({
+  settings,
+  onChange,
+  estimate,
+}: {
+  settings: BenchmarkSettings;
+  onChange: (settings: BenchmarkSettings) => void;
+  estimate: ReturnType<typeof estimateRunCost>;
+}) {
+  const { t, i18n } = useTranslation();
+  const number = (
+    field:
+      'interval_days' | 'task_count' | 'repeats' | 'concurrency' | 'drop_percent' | 'max_cost_usd',
+    min: number,
+    max: number,
+    hint?: string
+  ) => (
+    <Input
+      type="number"
+      inputMode="numeric"
+      label={t(`analytics.benchmarks.${field}`)}
+      hint={hint}
+      min={min}
+      max={max}
+      value={Number.isFinite(settings[field]) ? settings[field] : ''}
+      onChange={(event) => onChange({ ...settings, [field]: event.target.valueAsNumber })}
+      onBlur={() => {
+        const value = settings[field];
+        const next = Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : min;
+        if (next !== value) onChange({ ...settings, [field]: next });
+      }}
+    />
+  );
+  const zones = TIME_ZONES.includes(settings.time_zone)
+    ? TIME_ZONES
+    : [settings.time_zone, ...TIME_ZONES];
+  const attempts = settings.task_count * settings.repeats;
+  return (
+    <AnalyticsCard title={t('analytics.benchmarks.schedule')}>
+      <div className={styles.formGrid}>
+        {number('interval_days', 1, 90)}
+        <Input
+          type="time"
+          label={t('analytics.benchmarks.start_time')}
+          value={settings.start_time}
+          onChange={(event) =>
+            event.target.value && onChange({ ...settings, start_time: event.target.value })
+          }
+        />
+        <label className={styles.field} data-wide>
+          <span>{t('analytics.benchmarks.time_zone')}</span>
+          <Select
+            searchable
+            ariaLabel={t('analytics.benchmarks.time_zone')}
+            value={settings.time_zone}
+            onChange={(time_zone) => onChange({ ...settings, time_zone })}
+            options={zones.map((zone) => ({ value: zone, label: zone }))}
+          />
+        </label>
+        {number('task_count', 1, 50, t('analytics.benchmarks.task_count_hint'))}
+        {number('repeats', 1, 10, t('analytics.benchmarks.repeats_hint'))}
+        {number('concurrency', 1, 8, t('analytics.benchmarks.concurrency_hint'))}
+        {number('drop_percent', 5, 90, t('analytics.benchmarks.drop_percent_hint'))}
+        {number('max_cost_usd', 0, 100_000, t('analytics.benchmarks.max_cost_usd_hint'))}
+      </div>
+      <p className={styles.note}>
+        {t('analytics.benchmarks.attempts_summary', { n: attempts })}{' '}
+        {estimate
+          ? t('analytics.benchmarks.estimate', {
+              cost: formatCost(estimate.cost, i18n.resolvedLanguage),
+            })
+          : t('analytics.benchmarks.estimate_unknown')}
+        {estimate && estimate.unknown > 0
+          ? ` ${t('analytics.benchmarks.estimate_partial', { n: estimate.unknown })}`
+          : ''}
+      </p>
+    </AnalyticsCard>
+  );
+}
+
+function CredentialsCard({
+  settings,
+  onChange,
+}: {
+  settings: BenchmarkSettings;
+  onChange: (settings: BenchmarkSettings) => void;
+}) {
+  const { t } = useTranslation();
+  const load = useAnalyticsLoad(() => getRoutingCredentials(), 'benchmark-credentials');
+  const credentials = load.data?.credentials ?? [];
+  const excluded = settings.excluded_credentials;
+  const missing = excluded.filter((id) => !credentials.some((credential) => credential.id === id));
+  return (
+    <AnalyticsCard title={t('analytics.benchmarks.credentials')}>
+      <p className={styles.lead}>{t('analytics.benchmarks.credentials_hint')}</p>
+      <Select
+        mode="multiple"
+        ariaLabel={t('analytics.benchmarks.credentials')}
+        value={excluded}
+        onChange={(excluded_credentials) => onChange({ ...settings, excluded_credentials })}
+        allOptionLabel={t('analytics.benchmarks.credentials_none')}
+        searchPlaceholder={t('analytics.benchmarks.search_credential')}
+        emptyLabel={t('analytics.benchmarks.no_credentials')}
+        loading={load.loading && !load.data}
+        error={load.error || undefined}
+        onRetry={() => void load.refresh()}
+        selectionLabel={(selected) =>
+          selected.length === 1
+            ? selected[0].label
+            : t('analytics.benchmarks.credentials_count', { n: selected.length })
+        }
+        options={[
+          ...credentials.map(({ id, label, provider, disabled }) => ({
+            value: id,
+            label: label || id,
+            description: provider,
+            badge: disabled ? t('analytics.benchmarks.disabled') : undefined,
+          })),
+          ...missing.map((id) => ({ value: id, label: id })),
+        ]}
+      />
+    </AnalyticsCard>
+  );
+}
+
+function RunnerCard({
+  status,
+  editable,
+  refresh,
+}: {
+  status: BenchmarkStatus;
+  editable: boolean;
+  refresh: () => Promise<void>;
+}) {
+  const { t, i18n } = useTranslation();
+  const notify = useNotificationStore((state) => state.showNotification);
+  const confirm = useNotificationStore((state) => state.showConfirmation);
+  const apiBase = useAuthStore((state) => state.apiBase);
+  const [token, setToken] = useState('');
+  const [creating, setCreating] = useState(false);
+  const { runner, key } = status;
+  const create = async () => {
+    setCreating(true);
+    try {
+      setToken((await benchmarksApi.createRunnerToken()).token);
+      await refresh();
+    } catch (caught) {
+      notify(caught instanceof Error ? caught.message : t('analytics.benchmarks.failed'), 'error');
+    } finally {
+      setCreating(false);
+    }
+  };
+  const command = `benchmark-runner --cpa-url ${apiBase.replace(/\/$/, '')} --token-file runner-token`;
+  return (
+    <AnalyticsCard title={t('analytics.benchmarks.connection')}>
+      <dl className={styles.facts}>
+        <div>
+          <dt>{t('analytics.benchmarks.key_id')}</dt>
+          <dd>
+            <code>{key.id.slice(0, 12)}</code>
+            <CopyButton value={key.id} label={t('analytics.benchmarks.copy_key_id')} />
+          </dd>
+        </div>
+        <div>
+          <dt>{t('analytics.benchmarks.key_state')}</dt>
+          <dd>
+            {t(
+              !key.present
+                ? 'analytics.benchmarks.key_missing'
+                : key.active
+                  ? 'analytics.benchmarks.key_active'
+                  : 'analytics.benchmarks.key_inactive'
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt>{t('analytics.benchmarks.runner')}</dt>
+          <dd>
+            <i className={styles.dot} data-online={runner.online} aria-hidden="true" />
+            {runner.online
+              ? t('analytics.benchmarks.runner_online', { host: runner.host })
+              : runner.last_seen_at
+                ? t('analytics.benchmarks.runner_last_seen', {
+                    host: runner.host,
+                    time: formatDateTime(runner.last_seen_at, i18n.resolvedLanguage),
+                  })
+                : t('analytics.benchmarks.runner_never')}
+          </dd>
+        </div>
+      </dl>
+      {editable && (
+        <Button
+          variant="secondary"
+          loading={creating}
+          onClick={() =>
+            runner.configured
+              ? confirm({
+                  title: t('analytics.benchmarks.replace_token'),
+                  message: t('analytics.benchmarks.replace_token_message'),
+                  confirmText: t('analytics.benchmarks.replace_token'),
+                  variant: 'danger',
+                  onConfirm: create,
+                })
+              : void create()
+          }
+        >
+          {t(
+            runner.configured
+              ? 'analytics.benchmarks.replace_token'
+              : 'analytics.benchmarks.connect_runner'
+          )}
+        </Button>
+      )}
+      <Modal
+        open={Boolean(token)}
+        onClose={() => setToken('')}
+        title={t('analytics.benchmarks.connect_runner')}
+        footer={
+          <Button onClick={() => setToken('')}>{t('analytics.benchmarks.token_done')}</Button>
+        }
+      >
+        <p>{t('analytics.benchmarks.token_hint')}</p>
+        <div className={styles.secret}>
+          <code>{token}</code>
+          <CopyButton value={token} label={t('analytics.benchmarks.copy_token')} />
+        </div>
+        <p>{t('analytics.benchmarks.command_hint')}</p>
+        <div className={styles.secret}>
+          <code>{command}</code>
+          <CopyButton value={command} label={t('analytics.benchmarks.copy_command')} />
+        </div>
+      </Modal>
+    </AnalyticsCard>
+  );
+}

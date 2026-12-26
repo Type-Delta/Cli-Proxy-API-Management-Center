@@ -32,6 +32,7 @@ export const ROUTING_GATE_ICONS: Record<RoutingGateReason, typeof IconBan> = {
   tried: IconHistory,
   weight: IconWeight,
   policy: IconFileLock,
+  rule: IconBan,
   pinned: IconPin,
   gone: IconCircleDashed,
 };
