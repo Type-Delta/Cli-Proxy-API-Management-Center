@@ -1,3 +1,4 @@
+import { healthSuccessPercent } from '../../healthRate';
 import {
   useEffect,
   useLayoutEffect,
@@ -504,11 +505,11 @@ export function ActivityHeatmaps({
       output: result.output + bucket.output_tokens,
       succeeded: result.succeeded + bucket.succeeded,
       failed: result.failed + bucket.failed,
+      healthFailed: result.healthFailed + (bucket.health_failed ?? bucket.failed),
     }),
-    { tokens: 0, input: 0, output: 0, succeeded: 0, failed: 0 }
+    { tokens: 0, input: 0, output: 0, succeeded: 0, failed: 0, healthFailed: 0 }
   );
-  const attempts = totals.succeeded + totals.failed;
-  const successRate = attempts > 0 ? (totals.succeeded / attempts) * 100 : null;
+  const successRate = healthSuccessPercent(totals.succeeded, totals.failed, totals.healthFailed);
   const tokenSummary = summarizeActivityYear(buckets, (bucket) => bucket.total_tokens, zone);
   const healthSummary = summarizeActivityYear(buckets, (bucket) => bucket.requests, zone);
 
@@ -543,7 +544,13 @@ export function ActivityHeatmaps({
 
   const healthTooltip = (bucket: ActivityBucket, day: string) => {
     const bucketAttempts = bucket.succeeded + bucket.failed;
-    const rate = bucketAttempts > 0 ? (bucket.succeeded / bucketAttempts) * 100 : null;
+    const bucketHealthTotal = bucket.succeeded + (bucket.health_failed ?? bucket.failed);
+    const rate =
+      bucketHealthTotal > 0
+        ? (bucket.succeeded / bucketHealthTotal) * 100
+        : bucketAttempts > 0
+          ? 100
+          : null;
     return {
       day: formatDay(day, locale),
       rows: [

@@ -35,6 +35,7 @@ import type {
   AnalyticsSummary,
   AnalyticsTimeseries,
   AnalyticsTimeseriesResponse,
+  RequestHealthResponse,
   PricingRule,
   PricingSnapshot,
   PricingSnapshotResponse,
@@ -44,6 +45,11 @@ import type {
   ViewerCreateResponse,
   ViewerMetadata,
 } from '@/types';
+import {
+  defaultAnalyticsRange,
+  resolveAnalyticsRange,
+  type AnalyticsRange,
+} from '@/features/analytics/query';
 import { apiClient } from './client';
 
 type QueryResult =
@@ -55,7 +61,8 @@ type QueryResult =
   | AnalyticsLeaderboardResponse
   | AnalyticsActivityResponse
   | AnalyticsAnalysis
-  | AnalyticsModelLeaderboard;
+  | AnalyticsModelLeaderboard
+  | RequestHealthResponse;
 
 export const analyticsCollection = <T>(value: T[] | null | undefined): T[] => value ?? [];
 
@@ -392,6 +399,32 @@ async function keys(
   return { ...data, keys: analyticsCollection(data.keys) };
 }
 
+export type RequestHealthQuery = {
+  start: string;
+  end: string;
+  time_zone: string;
+  grain?: 'hour' | 'day';
+  key_ids?: string[];
+  filters?: Record<string, string[] | boolean | undefined>;
+  models?: number;
+  forecast_hours?: number;
+};
+
+export function buildRequestHealthQuery(request: RequestHealthQuery): AnalyticsQuery {
+  return {
+    schema_version: 1,
+    operation: 'request_health',
+    start: request.start,
+    end: request.end,
+    time_zone: request.time_zone,
+    grain: request.grain ?? 'hour',
+    key_ids: request.key_ids,
+    filters: request.filters,
+    models: Math.min(20, Math.max(1, request.models ?? 8)),
+    forecast_hours: Math.min(24, Math.max(0, request.forecast_hours ?? 24)),
+  };
+}
+
 export type AnalyticsEventExportOptions = { format?: 'csv' | 'json'; max_rows?: number };
 
 function exportQuery(request: AnalyticsQuery): AnalyticsQuery {
@@ -400,18 +433,20 @@ function exportQuery(request: AnalyticsQuery): AnalyticsQuery {
   return fullFilter;
 }
 
-/**
- * The Model Leaderboard always reads a rolling week in the viewer's zone and ignores the global
- * analytics filters, so its request is fixed and built here instead of from AnalyticsRange.
- */
+/** Resolve the standalone leaderboard range at request time and send explicit query bounds. */
 export function buildModelLeaderboardRequest(
-  timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+  rangeOrTimeZone: AnalyticsRange | string = defaultAnalyticsRange(),
+  now = new Date()
 ): AnalyticsModelLeaderboardQuery {
+  const range =
+    typeof rangeOrTimeZone === 'string' ? defaultAnalyticsRange(rangeOrTimeZone) : rangeOrTimeZone;
+  const resolved = resolveAnalyticsRange(range, now);
   return {
     schema_version: 2,
     operation: 'model_leaderboard',
-    range: { preset: 'last_n_days', n: 7 },
-    time_zone: timeZone,
+    start: resolved.start,
+    end: resolved.end,
+    time_zone: resolved.time_zone,
   };
 }
 
@@ -485,6 +520,18 @@ export const analyticsApi = {
   },
   async analysis(request: AnalyticsAnalysisQuery): Promise<AnalyticsAnalysis> {
     return normalizeAnalysis(await query<AnalyticsAnalysis>(request));
+  },
+  requestHealth: async (request: RequestHealthQuery): Promise<RequestHealthResponse> => {
+    const data = await query<RequestHealthResponse>(buildRequestHealthQuery(request));
+    return {
+      ...data,
+      classes: analyticsCollection(data.classes),
+      series: analyticsCollection(data.series).map((series) => ({
+        ...series,
+        buckets: analyticsCollection(series.buckets),
+        forecast: analyticsCollection(series.forecast),
+      })),
+    };
   },
   keys,
   async pricing(): Promise<PricingSnapshot> {

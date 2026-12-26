@@ -8,6 +8,7 @@ export const EVENT_COLUMN_IDS = [
   'model',
   'service_tier',
   'result',
+  'error_class',
   'request_type',
   'latency',
   'speed',
@@ -24,7 +25,7 @@ export const shortIdentifier = (value: string | null | undefined) =>
   value && value.length > 16 ? `${value.slice(0, 8)}…${value.slice(-6)}` : value || '—';
 
 export type EventColumnPreferences = {
-  version: 1;
+  version: 2;
   visible: EventColumnId[];
   order: EventColumnId[];
 };
@@ -44,17 +45,18 @@ const normalizeIds = (value: unknown) => {
 
 export function normalizeEventColumnPreferences(value: unknown): EventColumnPreferences {
   const input = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
-  if (input.version !== 1) {
-    return { version: 1, visible: [...EVENT_COLUMN_IDS], order: [...EVENT_COLUMN_IDS] };
+  if (input.version !== 1 && input.version !== 2) {
+    return { version: 2, visible: [...EVENT_COLUMN_IDS], order: [...EVENT_COLUMN_IDS] };
   }
   const visible = normalizeIds(input.visible);
+  if (input.version === 1 && !visible.includes('error_class')) visible.push('error_class');
   const normalizedOrder = normalizeIds(input.order);
   const order = [
     ...normalizedOrder,
     ...EVENT_COLUMN_IDS.filter((id) => !normalizedOrder.includes(id)),
   ];
   return {
-    version: 1,
+    version: 2,
     visible: visible.length ? visible : [...EVENT_COLUMN_IDS],
     order,
   };

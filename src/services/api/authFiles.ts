@@ -340,7 +340,9 @@ const normalizeAuthFileEntry = (
     useSiwc: entry.use_siwc === true,
     siwcBound: entry.siwc_bound === true,
     siwcStatus:
-      entry.siwc_status === 'off' || entry.siwc_status === 'valid' || entry.siwc_status === 'invalid'
+      entry.siwc_status === 'off' ||
+      entry.siwc_status === 'valid' ||
+      entry.siwc_status === 'invalid'
         ? entry.siwc_status
         : undefined,
     siwcExpiresAt: readTextField(entry, 'siwc_expires_at') || undefined,
@@ -353,6 +355,9 @@ const normalizeAuthFileEntry = (
     recentRequests: normalizeRecentRequestBuckets(entry.recent_requests ?? entry.recentRequests),
     successCount: normalizeUsageTotal(entry.success),
     failureCount: normalizeUsageTotal(entry.failed),
+    ...(entry.health_failed !== undefined || entry.healthFailed !== undefined
+      ? { healthFailed: normalizeUsageTotal(entry.health_failed ?? entry.healthFailed) }
+      : {}),
     ...(statusMessage ? { statusMessage } : {}),
     ...(modified > 0 ? { modified } : {}),
     priority,
@@ -765,8 +770,7 @@ export const authFilesApi = {
     );
   },
 
-  deleteOauthModelAlias: (channel: string) =>
-    updateOauthProviderMap('model-alias', channel),
+  deleteOauthModelAlias: (channel: string) => updateOauthProviderMap('model-alias', channel),
 
   // Get models supported by the credential
   async getModelsForAuthFile(

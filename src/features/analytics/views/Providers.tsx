@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { ErrorClassBadge } from '../components/ErrorClassBadge';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { AnalyticsCard as Card } from '@/features/analytics/components/AnalyticsCard';
@@ -451,7 +452,9 @@ function CredentialDetail({ row }: { row: ProviderCredential }) {
         </TableRow>
         <TableRow>
           <TableHead>{t('analytics.last_error', { defaultValue: 'Last error' })}</TableHead>
-          <TableCell>{row.last_error_class ?? '—'}</TableCell>
+          <TableCell>
+            <ErrorClassBadge value={row.last_error_class} />
+          </TableCell>
         </TableRow>
         <TableRow>
           <TableHead>

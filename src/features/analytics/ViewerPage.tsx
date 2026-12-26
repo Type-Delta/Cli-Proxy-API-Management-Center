@@ -15,6 +15,7 @@ import {
   TableRow,
 } from '@/components/ui/Table';
 import { AnalyticsChart } from './components/AnalyticsChart';
+import { ErrorClassBadge } from './components/ErrorClassBadge';
 import { axisTooltipFormatter, snapAxisPointer } from './components/chartTheme';
 import { AnalyticsSkeleton } from './AnalyticsSkeleton';
 import { AsyncState, TimeRangeControl } from './components/AnalyticsShared';
@@ -597,6 +598,9 @@ export function ViewerPage() {
                     <TableHead>{t('analytics.provider')}</TableHead>
                     <TableHead>{t('analytics.model')}</TableHead>
                     <TableHead>{t('analytics.result', { defaultValue: 'Result' })}</TableHead>
+                    <TableHead>
+                      {t('analytics.error_class', { defaultValue: 'Error class' })}
+                    </TableHead>
                     <TableHead>{t('analytics.latency')}</TableHead>
                     <TableHead>{t('analytics.total_tokens')}</TableHead>
                     <TableHead>{t('analytics.known_cost')}</TableHead>
@@ -619,6 +623,9 @@ export function ViewerPage() {
                           >
                             {event.succeeded ? t('common.success') : t('common.failure')}
                           </span>
+                        </TableCell>
+                        <TableCell>
+                          <ErrorClassBadge value={event.error_class} />
                         </TableCell>
                         <TableCell>
                           {formatDuration(event.latency_ms, i18n.resolvedLanguage)}

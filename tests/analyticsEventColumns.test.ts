@@ -17,17 +17,18 @@ import {
 
 describe('Events column preferences', () => {
   test('offers only columns CPA records and repairs stale preferences', () => {
-    expect(EVENT_COLUMN_IDS).toHaveLength(13);
+    expect(EVENT_COLUMN_IDS).toHaveLength(14);
+    expect(EVENT_COLUMN_IDS).toContain('executor_type');
     const preferences = normalizeEventColumnPreferences({
       version: 1,
       visible: ['result', 'model', 'result', 'removed'],
       order: ['model', 'result', 'removed'],
     });
 
-    expect(preferences.visible).toEqual(['result', 'model']);
+    expect(preferences.visible).toEqual(['result', 'model', 'error_class']);
     expect(preferences.order.slice(0, 2)).toEqual(['model', 'result']);
-    expect(preferences.order).toHaveLength(13);
-    expect(new Set(preferences.order).size).toBe(13);
+    expect(preferences.order).toHaveLength(14);
+    expect(new Set(preferences.order).size).toBe(14);
   });
 
   test('drops columns CPA can never populate, including from a persisted preference', () => {
@@ -40,7 +41,7 @@ describe('Events column preferences', () => {
       order: [...impossible, 'timestamp'],
     });
 
-    expect(migrated.visible).toEqual(['timestamp']);
+    expect(migrated.visible).toEqual(['timestamp', 'error_class']);
     expect(migrated.order[0]).toBe('timestamp');
     expect(migrated.order.some((id) => impossible.includes(id))).toBe(false);
   });
@@ -56,8 +57,8 @@ describe('Events column preferences', () => {
 
     expect(values.has(EVENT_COLUMNS_STORAGE_KEY)).toBe(true);
     expect(loadEventColumnPreferences(storage)).toEqual({
-      version: 1,
-      visible: ['result', 'model'],
+      version: 2,
+      visible: ['result', 'model', 'error_class'],
       order,
     });
   });

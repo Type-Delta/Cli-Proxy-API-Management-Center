@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { errorClassLabel, errorSubclassLabel } from '../../errorClass';
 import { IconCheck, IconX } from '@/components/ui/icons';
 import {
   formatPreciseTime,
@@ -7,7 +8,7 @@ import {
   type EventStepId,
   type EventStepState,
 } from './eventDiagnostics';
-import { formatAnalyticsEnum, formatDuration } from '../../components/analyticsFormatting';
+import { formatDuration } from '../../components/analyticsFormatting';
 import styles from './EventDetail.module.scss';
 
 const STATE_CLASS: Record<EventStepState, string> = {
@@ -84,22 +85,20 @@ export function EventTimeline({ steps }: { steps: readonly EventStep[] }) {
         };
       }
       case 'dispatch_failed': {
-        const reason = summary.errorClass
-          ? formatAnalyticsEnum(t, 'error_class', summary.errorClass)
-          : '';
+        const reason = summary.errorClass ? errorClassLabel(summary.errorClass, t) : '';
         const detail = t('analytics.event_detail.summary_dispatch_failed', {
           defaultValue: 'CPA failed before the provider request was sent',
         });
         return {
-          caption: reason || stateLabel('failed'),
+          caption: summary.errorClass
+            ? errorSubclassLabel(summary.errorClass, t)
+            : stateLabel('failed'),
           detail: reason ? `${detail} (${reason})` : detail,
         };
       }
       case 'provider_result': {
         const status = summary.status === null ? null : String(summary.status);
-        const reason = summary.errorClass
-          ? formatAnalyticsEnum(t, 'error_class', summary.errorClass)
-          : '';
+        const reason = summary.errorClass ? errorClassLabel(summary.errorClass, t) : '';
         const ttft = summary.ttftMs === null ? '' : formatDuration(summary.ttftMs, locale);
         if (step.state === 'failed') {
           const caption = status ?? reason ?? notRecorded;

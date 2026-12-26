@@ -157,10 +157,131 @@
     "system_info": "Çalışma Zamanı ve Tanılama",
     "analytics_usage": "Kullanım ölçümleri ve etkinliği",
     "analytics_management": "Fiyatlandırma, sağlayıcılar ve bakım",
-    "analytics_leaderboard": "Haftanın öne çıkan modelleri",
-    "analytics_model-leaderboard": "Tüm sağlayıcılar ve kimlik bilgileri genelinde haftanın en iyi modelleri."
+    "analytics_leaderboard": "Kullanım ve hıza göre öne çıkan modeller",
+    "analytics_model-leaderboard": "Seçilen dönemde tüm sağlayıcılar ve kimlik bilgileri genelinde öne çıkan modeller."
   },
   "analytics": {
+    "request_health": {
+      "overall": "Genel",
+      "title": "İstek sağlığı",
+      "description": "Sağlayıcı kaynaklı başarısız isteklerin nedene göre oranı.",
+      "empty": "Sağlayıcı denemeleri kaydedildikten sonra istek sağlığı görünür.",
+      "models": "Model",
+      "chart_summary": "Zamana göre sağlayıcı hata oranı",
+      "forecast_caption": "Açık alan: sonraki 24 saat için kaba tahmin",
+      "insufficient_data": "Tahmin için yeterli trafik yok",
+      "now": "Şimdi",
+      "rate": "Hata oranı",
+      "attempts": "Denemeler",
+      "classes": "Hata sınıfları",
+      "forecast_value": "Tahmin",
+      "forecast_range": "Aralık",
+      "partial_bucket": "Mevcut kısmi aralık",
+      "no_failures": "Sağlayıcı hatası yok",
+      "share_of_failures": "Sağlayıcı hataları içindeki pay",
+      "share_of_requests": "İstekler içindeki pay"
+    },
+    "error_breakdown": {
+      "title": "Hata dağılımı",
+      "description": "Nedenine göre tüm başarısız istekler. Mesajlarını görmek için bir neden seçin.",
+      "empty": "Bu aralıkta başarısız istek yok.",
+      "total": "hata, tüm isteklerin {{share}} kadarı",
+      "more_events": "Daha fazla göster",
+      "open_events": "Tümünü Olaylar’da görüntüle ({{total}})",
+      "more_classes": "{{total}} tane daha göster",
+      "no_message": "Mesaj kaydedilmedi",
+      "no_events": "Bu hata için kalan olay yok.",
+      "compacted": "{{cutoff}} öncesindeki mesajlar artık saklanmıyor."
+    },
+    "error_categories": {
+      "client": "İstemci",
+      "cpa": "CPA",
+      "provider": "Sağlayıcı",
+      "cached": "Önbellek",
+      "legacy": "Eski"
+    },
+    "error_classes": {
+      "client": {
+        "invalid_api_key": "Geçersiz API anahtarı",
+        "invalid_request": "Geçersiz istek",
+        "unsupported_parameter": "Desteklenmeyen parametre",
+        "context_length": "Bağlam uzunluğu",
+        "payload_too_large": "Yük çok büyük",
+        "model_not_found": "Model bulunamadı",
+        "content_policy": "İçerik politikası",
+        "not_found": "Bulunamadı",
+        "safeguard_rejected": "Güvenlik reddi",
+        "key_limit_reached": "Anahtar sınırına ulaşıldı"
+      },
+      "cpa": {
+        "safeguard_failed": "Koruma hatası",
+        "credential_unavailable": "Kullanılabilir kimlik bilgisi yok",
+        "network": "Ağ",
+        "upstream_request_invalid": "Geçersiz üst istek",
+        "interrupted": "Kesildi",
+        "internal": "İç hata"
+      },
+      "provider": {
+        "overloaded": "Aşırı yüklü",
+        "quota_exhausted": "Kota tükendi",
+        "rate_limited": "Hız sınırlandı",
+        "auth_rejected": "Kimlik doğrulama reddedildi",
+        "unavailable": "Kullanılamıyor",
+        "timeout": "Zaman aşımı",
+        "connection": "Bağlantı",
+        "model_unavailable": "Model kullanılamıyor",
+        "other": "Diğer"
+      },
+      "cached": {
+        "quota_exhausted": "Kota tükendi",
+        "overloaded": "Aşırı yüklü",
+        "rate_limited": "Hız sınırlandı",
+        "auth_rejected": "Kimlik doğrulama reddedildi",
+        "credential_unavailable": "Kullanılabilir kimlik bilgisi yok",
+        "other": "Diğer"
+      }
+    },
+    "error_explanations": {
+      "client": {
+        "invalid_api_key": "İstemci geçerli bir CPA API anahtarı göndermedi.",
+        "invalid_request": "İstek hatalı biçimlendirilmiş veya eksik.",
+        "unsupported_parameter": "İstek, modelin desteklemediği bir parametre veya özellik kullandı.",
+        "context_length": "İstem, modelin bağlam penceresinden uzundu.",
+        "payload_too_large": "İstek, boyut sınırını aştı.",
+        "model_not_found": "İstemci, CPA'nın sunmadığı bir model istedi.",
+        "content_policy": "İçerik, güvenlik veya içerik politikası nedeniyle reddedildi.",
+        "not_found": "İstemci, var olmayan bir şey istedi.",
+        "safeguard_rejected": "İsteğin biçimi desteklenen bir istemciyle eşleşmediği için CPA'nın koruması isteği engelledi. Sağlayıcıya hiçbir şey gönderilmedi.",
+        "key_limit_reached": "API anahtarı, CPA'da kendisi için belirlenen kullanım sınırına ulaştı."
+      },
+      "cpa": {
+        "safeguard_failed": "CPA'nın koruması isteği denetleyemedi; bunun nedeni genellikle referans yakalamanın eksik olmasıdır. Sağlayıcıya hiçbir şey gönderilmedi.",
+        "credential_unavailable": "CPA'da isteği karşılayabilecek etkin bir kimlik bilgisi yoktu.",
+        "network": "CPA, bir ağ veya proxy sorunu nedeniyle sağlayıcıya ulaşamadı.",
+        "upstream_request_invalid": "CPA, sağlayıcının kabul edemeyeceği bir istek gönderdi.",
+        "interrupted": "İstek, sağlayıcı yanıt vermeden iptal edildi.",
+        "internal": "CPA içinde bir hata oluştu."
+      },
+      "provider": {
+        "overloaded": "Sağlayıcının kapasitesi yetersizdi veya yanıtı yarıda kesti.",
+        "quota_exhausted": "Hesabın sağlayıcıdaki kotası veya bakiyesi tükendi.",
+        "rate_limited": "Hesap, sağlayıcının izin verdiğinden daha hızlı istek gönderdi.",
+        "auth_rejected": "Sağlayıcı kimlik bilgisini reddetti. Süresi dolmuş, iptal edilmiş veya yetkisiz olabilir.",
+        "unavailable": "Sağlayıcıda sunucu hatası oluştu.",
+        "timeout": "Sağlayıcının yanıt vermesi çok uzun sürdü.",
+        "connection": "Sağlayıcıyla bağlantı kesildi.",
+        "model_unavailable": "Sağlayıcı bu modeli bu hesaba sunmuyor.",
+        "other": "Sağlayıcı, CPA'nın tanımadığı bir nedenle başarısız oldu."
+      },
+      "cached": {
+        "quota_exhausted": "Kota yakın zamanda tükendiği için CPA sağlayıcıya bağlanmadı.",
+        "overloaded": "Sağlayıcı yakın zamanda aşırı yüklendiği için CPA bağlanmadı.",
+        "rate_limited": "Sağlayıcı yakın zamanda istek hızını sınırladığı için CPA bağlanmadı.",
+        "auth_rejected": "Sağlayıcı yakın zamanda kimlik bilgisini reddettiği için CPA bağlanmadı.",
+        "credential_unavailable": "Eşleşen tüm kimlik bilgileri hâlâ duraklatıldığı için CPA sağlayıcıya bağlanmadı.",
+        "other": "Yakın zamandaki bir hata nedeniyle CPA sağlayıcıya bağlanmadı."
+      }
+    },
     "events_pagination": "Geçmişi sayfalandırmayı deneyin",
     "next_page": "Sonraki",
     "previous_page": "Önceki",
@@ -605,6 +726,7 @@
       "rpm": "RPM",
       "succeeded": "Başarılı",
       "success_rate": "Başarı oranı",
+      "health_rate_help": "Sağlık oranı başarılı istekleri CPA ve sağlayıcı hatalarıyla karşılaştırır; istemci ve önbellek hataları hesaba katılmaz.",
       "timeseries_status": "Zaman serisi durumu",
       "token_activity": "Jeton Etkinliği",
       "token_grid": "Zaman aralığına göre jeton etkinliği",

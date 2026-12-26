@@ -1410,7 +1410,7 @@ The API keys filter is disabled on the Keys tab and shows All API keys, because 
 
 ### DL064 — Standalone Model Leaderboard analytics page
 
-Adds a standalone Analytics page at '/analytics/model-leaderboard' (sidebar group between Usage and Analytics Management; the legacy '/analytics/leaderboard' Keys redirect is untouched). The page reads a fixed rolling week through the v2 analytics query with the new 'model_leaderboard' operation — schema_version 2, named 'last_n_days' range with n=7, and the viewer's IANA zone beside the range — and renders the four CPAUK awards (Most Used, Most Reliable, Speed Maniac, Most Talkative) as podium cards: ranks 2-1-3 on the left with medal-framed avatars, award header and runners-up (ranks 4-6) in the right rail. Below the mobile breakpoint the runners-up collapse into a keyboard-operable details accordion; empty awards show per-metric copy, and podiums with one or two ranked models keep dashed placeholder slots instead of collapsing. Avatars resolve a provider-independent model family from the model id; the mascot registry ships empty (one line adds a family mascot) and falls back to lab logos, with a neutral placeholder for unknown families. Medal tokens ('--medal-*') join every theme, and all six locales carry the new strings.
+Adds a standalone Analytics page at '/analytics/model-leaderboard' (sidebar group between Usage and Analytics Management; the legacy '/analytics/leaderboard' Keys redirect is untouched). The page reads the viewer's chosen range (see DL103) through the v2 analytics query with the 'model_leaderboard' operation and renders the four CPAUK awards (Most Used, Most Reliable, Speed Maniac, Most Talkative) as podium cards: ranks 2-1-3 on the left with medal-framed avatars, award header and runners-up (ranks 4-6) in the right rail. Below the mobile breakpoint the runners-up collapse into a keyboard-operable details accordion; empty awards show per-metric copy, and podiums with one or two ranked models keep dashed placeholder slots instead of collapsing. Avatars resolve a provider-independent model family from the model id; the mascot registry ships empty (one line adds a family mascot) and falls back to lab logos, with a neutral placeholder for unknown families. Medal tokens ('--medal-*') join every theme, and all six locales carry the new strings.
 
 **Implementation evidence:** 'src/types/analytics.ts', 'src/services/api/analytics.ts', 'src/features/analytics/navigation.ts', 'src/features/analytics/{AnalyticsPage.tsx,AnalyticsTabs.tsx}', 'src/components/layout/MainLayout.tsx', 'src/features/analytics/views/ModelLeaderboard.tsx', 'src/features/analytics/views/leaderboard/*', 'src/styles/themes.scss', 'src/i18n/locales/*', 'tests/analyticsModelLeaderboard.test.ts', 'tests/analyticsContracts.test.ts'.
 
@@ -2654,6 +2654,30 @@ The sheet hands the listed credential to the quota-reserve editor. It used to pa
 **Implementation evidence:** `src/features/authFiles/components/AuthFileDetailsSheet.tsx`, `src/features/authFiles/hooks/useAuthFilesPrefixProxyEditor.ts`.
 
 **Recorded validation:** On 2026-12-26, in headless Chrome, uploading a credential and loading its bars failed on the previous build and sent the credential's index on this one.
+
+**Last updated:** 2026-12-26
+
+### DL103 — Model Leaderboard range
+
+The page has the shared range picker, starts at seven days, and remembers the choice in the browser. The label shows the dates CPA returned and is hidden when a range fails to load. A range older than the raw history shows the earliest usable date.
+
+**Implementation evidence:** `src/features/analytics/views/ModelLeaderboard.tsx`, `src/features/analytics/views/leaderboard/{modelLeaderboardRange.ts,ModelLeaderboard.module.scss}`; tests: `tests/modelLeaderboardRange.test.ts`, `tests/analyticsModelLeaderboard.test.ts`.
+
+**Recorded validation:** On 2026-12-26, keyboard use and phone width were checked in headless Chrome.
+
+**Last updated:** 2026-12-26
+
+### DL104 — Request health and error classes
+
+Usage → Analysis has a Request health card: a stacked area of provider failure rates by cause, for all traffic or one model. The causes share one denominator, so the top of the stack is the failure rate. The lighter part is CPA's 24-hour estimate, with its range as a grey band. Selecting a legend entry hides that cause; its tooltip explains the cause and gives its share of provider failures and of requests over the whole range. An hour without traffic is a gap; an hour with only client errors is zero.
+
+The Error breakdown card below it covers every failure, including client and CPA ones, from the existing `failure` dimension. It ranks the classes; opening one lists its latest events with their messages, and an event opens the usual detail sheet. When the range starts before the oldest kept event, the list starts at the retention cutoff and says so.
+
+Success rates on the dashboard, provider bars, Overview and leaderboard use CPA's `health_failed` and fall back to `failed` on older servers. Each category (client, CPA, provider, cached) has one icon and one color across the panel, from `ErrorClassIcon` and `errorClassColor`. Compact places show that icon with the subclass name; the full name and a short explanation are in the tooltip. Events show the class as a column and a filter, including the names older rows use.
+
+**Implementation evidence:** `src/features/analytics/views/analysis/{RequestHealthChart.tsx,requestHealthModel.ts,ErrorBreakdown.tsx,errorBreakdownModel.ts}`, `src/features/analytics/{errorClass.ts,healthRate.ts}`, `src/features/analytics/components/ErrorClassBadge.tsx`, `src/features/analytics/views/events/eventColumns.ts`, `src/features/dashboard/hooks/useDashboardOverview.ts`, `src/utils/recentRequests.ts`, all seven locales; tests: `tests/requestHealthModel.test.ts`, `tests/recentRequests.test.ts`, `tests/analyticsEventColumns.test.ts`, `tests/localeParity.test.ts` (which also rejects duplicate keys).
+
+**Recorded validation:** On 2026-12-26, the card was checked in headless Chrome against a CPA with ClickHouse holding 15 days of seeded events: light and dark at 1440 px and light at 390 px, the model menu, hiding a cause, and the tooltips. The Error breakdown card was checked the same way: opening a class, more events, the detail sheet, the Events link, and the retention cutoff with a stubbed response. Firefox and WebKit were not checked.
 
 **Last updated:** 2026-12-26
 

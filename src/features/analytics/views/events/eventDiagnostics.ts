@@ -638,6 +638,24 @@ export function errorPayloadFormat(source: string): { language: 'json' | 'text';
   }
 }
 
+/** The readable sentence of an event's error: the message inside a JSON body, else the raw text. */
+export function eventErrorMessage(event: AnalyticsEvent): string {
+  const source = text(event.upstream_error_body) ?? text(event.proxy_error) ?? '';
+  let message: unknown;
+  try {
+    const body: unknown = JSON.parse(source);
+    const read = (value: unknown, key: string): unknown =>
+      value && typeof value === 'object' ? (value as Record<string, unknown>)[key] : undefined;
+    const error = read(body, 'error');
+    message = [read(error, 'message'), error, read(body, 'message'), read(body, 'detail')].find(
+      (value) => typeof value === 'string' && value.trim()
+    );
+  } catch {
+    // Plain text, or JSON cut off at the storage limit.
+  }
+  return (typeof message === 'string' ? message : source).replace(/\s+/g, ' ').trim();
+}
+
 /** One `[name, value]` pair per header value, sorted by name as a raw dump would list them. */
 export function headerLines(headers: Record<string, string[]>): Array<[string, string]> {
   return Object.entries(headers)

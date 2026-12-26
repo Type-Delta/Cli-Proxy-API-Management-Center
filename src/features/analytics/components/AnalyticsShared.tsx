@@ -24,6 +24,7 @@ import type {
 } from '@/types';
 import { AnalyticsKeyFilter } from '../AnalyticsKeyFilter';
 import { AnalyticsSkeleton } from '../AnalyticsSkeleton';
+import { ErrorClassBadge } from './ErrorClassBadge';
 import {
   formatAnalyticsEnum,
   formatCompactTokens,
@@ -395,7 +396,13 @@ export function EventTable({ data }: { data: AnalyticsEventPage }) {
                 <TableCell>{event.provider}</TableCell>
                 <TableCell>{event.model}</TableCell>
                 <TableCell>
-                  {event.succeeded ? t('common.success') : event.error_class || t('common.failure')}
+                  {event.succeeded ? (
+                    t('common.success')
+                  ) : event.error_class ? (
+                    <ErrorClassBadge value={event.error_class} />
+                  ) : (
+                    t('common.failure')
+                  )}
                 </TableCell>
                 <TableCell>{formatDuration(event.latency_ms, i18n.resolvedLanguage)}</TableCell>
                 <TableCell>{formatNumber(event.tokens.total, i18n.resolvedLanguage)}</TableCell>

@@ -179,6 +179,30 @@ describe('read-only dashboard data', () => {
     expect(traffic.total).toBe(0);
   });
 
+  test('uses lifetime health_failed instead of the recent bucket failures for provider rates', () => {
+    const result = aggregateDashboardTraffic(
+      new Map([
+        [
+          'codex',
+          new Map([
+            [
+              'https://x|sk-a',
+              normalizeRecentRequestUsageEntry({
+                success: 90,
+                failed: 10,
+                health_failed: 1,
+                recent_requests: [{ success: 1, failed: 1, health_failed: 1 }],
+              }),
+            ],
+          ]),
+        ],
+      ]),
+      [],
+      false
+    );
+    expect(result.providers[0]?.successRate).toBeCloseTo((90 / 91) * 100);
+  });
+
   test('full-access dedupe still matches raw composite identities', () => {
     const fullUsage = new Map([
       ['codex', new Map([['https://x|sk-a', normalizeRecentRequestUsageEntry({ success: 1 })]])],

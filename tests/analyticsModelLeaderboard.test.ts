@@ -360,6 +360,22 @@ describe('model leaderboard first load', () => {
   });
 });
 
+describe('most reliable health failure display', () => {
+  test('uses health_failed when the leaderboard supplies it', () => {
+    const markup = renderToStaticMarkup(
+      createElement(ModelLeaderboardAwardCard, {
+        metric: 'most_reliable',
+        rows: [
+          { rank: 1, model: 'gpt-5', value: 0.9, attempts: 100, failed: 40, health_failed: 2 },
+        ],
+        runnersCollapsed: false,
+      })
+    );
+    expect(markup).toContain('2 of 100 failed');
+    expect(markup).not.toContain('40 failed');
+  });
+});
+
 describe('marathon award key attribution', () => {
   const marathonCard = (
     rows: AnalyticsModelLeaderboardRow[],
@@ -435,11 +451,18 @@ describe('model leaderboard navigation model', () => {
 });
 
 describe('model leaderboard API adapter', () => {
-  test('builds the frozen contract request with the viewer time zone', () => {
-    expect(buildModelLeaderboardRequest('Asia/Bangkok')).toEqual({
+  test('resolves the remembered range to explicit request bounds', () => {
+    const now = new Date('2026-10-23T12:00:00Z');
+    expect(
+      buildModelLeaderboardRequest(
+        { preset: 'last_n_days', n: 7, timeZone: 'Asia/Bangkok', grain: '1d' },
+        now
+      )
+    ).toEqual({
       schema_version: 2,
       operation: 'model_leaderboard',
-      range: { preset: 'last_n_days', n: 7 },
+      start: '2026-10-16T12:00:00.000Z',
+      end: '2026-10-23T12:00:00.000Z',
       time_zone: 'Asia/Bangkok',
     });
   });
@@ -460,7 +483,12 @@ describe('model leaderboard API adapter', () => {
     );
     apiClient.getRaw = getRaw as unknown as typeof apiClient.getRaw;
     try {
-      const data = await analyticsApi.modelLeaderboard(buildModelLeaderboardRequest('UTC'));
+      const data = await analyticsApi.modelLeaderboard(
+        buildModelLeaderboardRequest(
+          { preset: 'last_n_days', n: 7, timeZone: 'UTC', grain: '1d' },
+          new Date('2026-10-23T12:00:00Z')
+        )
+      );
       expect(data.awards).toHaveLength(4);
       expect(data.awards[0]?.rows).toEqual([
         { rank: 1, model: 'claude-sonnet-5-5', value: 1284, providers: 3 },
@@ -474,7 +502,8 @@ describe('model leaderboard API adapter', () => {
       expect(request).toEqual({
         schema_version: 2,
         operation: 'model_leaderboard',
-        range: { preset: 'last_n_days', n: 7 },
+        start: '2026-10-16T12:00:00.000Z',
+        end: '2026-10-23T12:00:00.000Z',
         time_zone: 'UTC',
       });
     } finally {

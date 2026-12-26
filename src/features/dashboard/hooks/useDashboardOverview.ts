@@ -10,6 +10,7 @@ import {
   type ProviderRecentRequests,
 } from '@/components/providers/hooks/useProviderRecentRequests';
 import { normalizeRecentRequestUsageEntry } from '@/utils/recentRequests';
+import { healthSuccessPercent } from '@/features/analytics/healthRate';
 import { mergeTrafficSamples, type TrafficSample } from '../trafficBuckets';
 import type { Config } from '@/types';
 import type { AuthFileItem } from '@/types/authFile';
@@ -53,6 +54,7 @@ const buildTrafficWindow = (bucketGroups: TrafficSample[]): TrafficWindow => {
 
   let totalSuccess = 0;
   let totalFailure = 0;
+  let totalHealthFailure = 0;
   let peakTotal = 0;
   let peakIndex = -1;
 
@@ -60,6 +62,7 @@ const buildTrafficWindow = (bucketGroups: TrafficSample[]): TrafficWindow => {
     const bucketTotal = bucket.success + bucket.failed;
     totalSuccess += bucket.success;
     totalFailure += bucket.failed;
+    totalHealthFailure += bucket.health_failed ?? bucket.failed;
     if (bucketTotal > peakTotal) {
       peakTotal = bucketTotal;
       peakIndex = index;
@@ -72,8 +75,9 @@ const buildTrafficWindow = (bucketGroups: TrafficSample[]): TrafficWindow => {
     buckets,
     totalSuccess,
     totalFailure,
+    healthFailed: totalHealthFailure,
     total,
-    successRate: total > 0 ? (totalSuccess / total) * 100 : null,
+    successRate: healthSuccessPercent(totalSuccess, totalFailure, totalHealthFailure),
     peakTotal,
     peakIndex,
     windowMinutes: buckets.length * TRAFFIC_BUCKET_MINUTES,
@@ -84,6 +88,7 @@ interface ProviderAccumulator {
   credentials: number;
   success: number;
   failure: number;
+  healthFailure: number;
   bucketGroups: TrafficSample[];
 }
 
@@ -91,6 +96,7 @@ const createAccumulator = (): ProviderAccumulator => ({
   credentials: 0,
   success: 0,
   failure: 0,
+  healthFailure: 0,
   bucketGroups: [],
 });
 
@@ -152,6 +158,12 @@ export function aggregateDashboardTraffic(
       accumulator.credentials += 1;
       accumulator.success += entry.success;
       accumulator.failure += entry.failed;
+      accumulator.healthFailure +=
+        entry.healthFailed ??
+        entry.recentRequests.reduce(
+          (sum, bucket) => sum + (bucket.health_failed ?? bucket.failed),
+          0
+        );
       if (entry.recentRequests.length > 0) {
         const sample = { buckets: entry.recentRequests, sampledAt: usageSampledAt };
         accumulator.bucketGroups.push(sample);
@@ -176,6 +188,12 @@ export function aggregateDashboardTraffic(
     accumulator.credentials += 1;
     accumulator.success += entry.success;
     accumulator.failure += entry.failed;
+    accumulator.healthFailure +=
+      entry.healthFailed ??
+      entry.recentRequests.reduce(
+        (sum, bucket) => sum + (bucket.health_failed ?? bucket.failed),
+        0
+      );
     if (entry.recentRequests.length > 0) {
       const sample = { buckets: entry.recentRequests, sampledAt: authSampledAt };
       accumulator.bucketGroups.push(sample);
@@ -191,8 +209,13 @@ export function aggregateDashboardTraffic(
         credentials: accumulator.credentials,
         success: accumulator.success,
         failure: accumulator.failure,
+        healthFailed: accumulator.healthFailure,
         total,
-        successRate: total > 0 ? (accumulator.success / total) * 100 : null,
+        successRate: healthSuccessPercent(
+          accumulator.success,
+          accumulator.failure,
+          accumulator.healthFailure
+        ),
         buckets: mergeTrafficSamples(accumulator.bucketGroups),
       };
     })
@@ -258,10 +281,7 @@ export function useDashboardOverview() {
   const loadModels = useCallback(async () => {
     if (!connected || !apiBase || readOnly) return;
     try {
-      await fetchModelsFromStore(
-        apiBase,
-        async () => (await resolveApiKeysForModels())[0]
-      );
+      await fetchModelsFromStore(apiBase, async () => (await resolveApiKeysForModels())[0]);
     } catch {
       // A failed model list should not block the rest of the dashboard.
     }

@@ -213,9 +213,13 @@ export function ModelLeaderboardAwardCard({
           ? ''
           : t('analytics.leaderboard.providers', { count: row.providers });
       case 'most_reliable':
-        return row.attempts === undefined || row.failed === undefined
+        return row.attempts === undefined ||
+          (row.health_failed === undefined && row.failed === undefined)
           ? ''
-          : t('analytics.leaderboard.failed', { failed: row.failed, attempts: row.attempts });
+          : t('analytics.leaderboard.failed', {
+              failed: row.health_failed ?? row.failed,
+              attempts: row.attempts,
+            });
       case 'speed':
         if (row.samples === undefined) return '';
         return row.attempts === undefined

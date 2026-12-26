@@ -63,6 +63,9 @@ export function ThroughputChart({ traffic }: ThroughputChartProps) {
 
   const activeBucket = activeIndex === null ? null : buckets[activeIndex];
   const activeTotal = activeBucket ? activeBucket.success + activeBucket.failed : 0;
+  const activeHealthTotal = activeBucket
+    ? activeBucket.success + (activeBucket.health_failed ?? activeBucket.failed)
+    : 0;
 
   if (buckets.length === 0) {
     return (
@@ -207,9 +210,11 @@ export function ThroughputChart({ traffic }: ThroughputChartProps) {
                 <b>{activeBucket.failed.toLocaleString()}</b>
               </span>
               <span className={styles.tooltipRate}>
-                {activeTotal > 0
-                  ? formatPercent((activeBucket.success / activeTotal) * 100)
-                  : t('status_bar.no_requests')}
+                {activeHealthTotal > 0
+                  ? formatPercent((activeBucket.success / activeHealthTotal) * 100)
+                  : activeTotal > 0
+                    ? formatPercent(100)
+                    : t('status_bar.no_requests')}
               </span>
             </div>
           )}
@@ -241,13 +246,18 @@ export function ThroughputChart({ traffic }: ThroughputChartProps) {
           <tbody>
             {buckets.map((bucket, index) => {
               const bucketTotal = bucket.success + bucket.failed;
+              const bucketHealthTotal = bucket.success + (bucket.health_failed ?? bucket.failed);
               return (
                 <tr key={bucket.time ?? index}>
                   <th scope="row">{bucketRangeLabel(bucket.time, index, buckets.length)}</th>
                   <td>{bucket.success.toLocaleString()}</td>
                   <td>{bucket.failed.toLocaleString()}</td>
                   <td>
-                    {bucketTotal > 0 ? formatPercent((bucket.success / bucketTotal) * 100) : '—'}
+                    {bucketHealthTotal > 0
+                      ? formatPercent((bucket.success / bucketHealthTotal) * 100)
+                      : bucketTotal > 0
+                        ? formatPercent(100)
+                        : '—'}
                   </td>
                 </tr>
               );

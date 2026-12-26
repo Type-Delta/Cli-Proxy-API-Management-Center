@@ -18,6 +18,67 @@ const flattenLeaves = (value: unknown, prefix = ''): Leaves => {
 const loadLeaves = async (locale: string) =>
   flattenLeaves(await Bun.file(`src/i18n/locales/${locale}.json`).json());
 
+const assertNoDuplicateJsonKeys = (source: string) => {
+  let index = 0;
+  const whitespace = () => {
+    while (/\s/.test(source[index] ?? '')) index += 1;
+  };
+  const parseString = () => {
+    const start = index;
+    index += 1;
+    while (index < source.length) {
+      if (source[index] === '\\') index += 2;
+      else if (source[index++] === '"') return JSON.parse(source.slice(start, index)) as string;
+    }
+    throw new Error('unterminated JSON string');
+  };
+  const parseValue = (): void => {
+    whitespace();
+    if (source[index] === '"') {
+      parseString();
+      return;
+    }
+    if (source[index] === '{') {
+      index += 1;
+      const keys = new Set<string>();
+      whitespace();
+      while (source[index] !== '}') {
+        const key = parseString();
+        if (keys.has(key)) throw new Error(`duplicate key ${key}`);
+        keys.add(key);
+        whitespace();
+        if (source[index++] !== ':') throw new Error('missing colon');
+        parseValue();
+        whitespace();
+        if (source[index] === ',') {
+          index += 1;
+          whitespace();
+        } else if (source[index] !== '}') throw new Error('missing object separator');
+      }
+      index += 1;
+      return;
+    }
+    if (source[index] === '[') {
+      index += 1;
+      whitespace();
+      while (source[index] !== ']') {
+        parseValue();
+        whitespace();
+        if (source[index] === ',') {
+          index += 1;
+          whitespace();
+        } else if (source[index] !== ']') throw new Error('missing array separator');
+      }
+      index += 1;
+      return;
+    }
+    while (index < source.length && !',]}'.includes(source[index])) index += 1;
+  };
+  parseValue();
+  whitespace();
+  if (index !== source.length) throw new Error('trailing JSON data');
+};
+
 /** Groups plural variants (`key_one`, `key_few`, …) with their bare key, as i18next resolves them. */
 const groupByBaseKey = (leaves: Leaves) => {
   const groups = new Map<string, Map<string, string>>();
@@ -45,6 +106,13 @@ describe('locale parity with English', () => {
     expect(LANGUAGE_ORDER).toContain('en');
     for (const locale of LANGUAGE_ORDER) {
       expect(await Bun.file(`src/i18n/locales/${locale}.json`).exists()).toBe(true);
+    }
+  });
+
+  test('locale JSON has no duplicate object keys', async () => {
+    for (const locale of LANGUAGE_ORDER) {
+      const source = await Bun.file(`src/i18n/locales/${locale}.json`).text();
+      expect(() => assertNoDuplicateJsonKeys(source)).not.toThrow();
     }
   });
 

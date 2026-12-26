@@ -359,7 +359,12 @@ export function OverviewKpis({
           />
           <DetailValue
             label={t('analytics.overview.success_rate', { defaultValue: 'Success rate' })}
-            value={exactPercentValue(metrics.successRate)}
+            value={{
+              ...exactPercentValue(metrics.successRate),
+              title: t('analytics.overview.health_rate_help', {
+                defaultValue: 'Succeeded divided by succeeded plus CPA and provider failures.',
+              }),
+            }}
           />
         </MetricDetail>
       ),

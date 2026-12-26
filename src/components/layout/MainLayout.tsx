@@ -655,7 +655,7 @@ export function MainLayout() {
                 labelKey: 'nav.analytics_leaderboard',
                 labelDefault: 'Model Leaderboard',
                 metaKey: 'nav_meta.analytics_leaderboard',
-                metaDefault: 'Top models of the week',
+                metaDefault: 'Top models by usage and speed',
                 icon: sidebarIcons.analyticsLeaderboard,
               },
               {

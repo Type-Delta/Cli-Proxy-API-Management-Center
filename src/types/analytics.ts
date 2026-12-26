@@ -115,6 +115,7 @@ export type AnalyticsSummary = {
   unpriced_tokens: number;
   succeeded: number;
   failed: number;
+  health_failed?: number;
   success_rate: string | null;
   requests_per_minute: string;
   tokens_per_minute: string;
@@ -408,6 +409,7 @@ export type AnalyticsModelLeaderboardRow = {
   providers?: number;
   attempts?: number;
   failed?: number;
+  health_failed?: number;
   samples?: number;
   reasoning_share?: number;
   key_id?: string;
@@ -425,13 +427,14 @@ export type AnalyticsModelLeaderboard = {
 };
 
 /**
- * Wire form of the leaderboard query. Unlike the other v2 operations it carries the IANA zone
- * beside the range (the range itself omits it) and rejects keys, filters, cursors, and sorting.
+ * Wire form of the leaderboard query. The viewer resolves its range picker to explicit bounds,
+ * and the operation rejects keys, filters, cursors, and sorting.
  */
 export type AnalyticsModelLeaderboardQuery = {
   schema_version: 2;
   operation: 'model_leaderboard';
-  range: { preset: 'last_n_days'; n: 7 };
+  start: string;
+  end: string;
   time_zone: string;
 };
 
@@ -444,6 +447,7 @@ export type ActivityBucket = {
   requests: number;
   succeeded: number;
   failed: number;
+  health_failed?: number;
   input_tokens: number;
   output_tokens: number;
   cached_tokens: number;
@@ -584,6 +588,39 @@ export type AnalyticsAnalysis = {
   key_model_matrix: AnalysisKeyModelMatrix | null;
 };
 
+export type RequestHealthBucket = {
+  start: string;
+  attempts: number;
+  succeeded: number;
+  failures: Record<string, number>;
+};
+
+export type RequestHealthForecast = {
+  start: string;
+  failure_rate: number;
+  low: number;
+  high: number;
+  by_class: Record<string, number>;
+};
+
+export type RequestHealthSeries = {
+  model: string | null;
+  attempts: number;
+  health_failed: number;
+  buckets: RequestHealthBucket[] | null;
+  forecast?: RequestHealthForecast[] | null;
+  forecast_status?: 'ok' | 'insufficient_data';
+};
+
+export type RequestHealthResponse = {
+  meta: AnalyticsMeta;
+  start: string;
+  end: string;
+  grain: 'hour' | 'day';
+  classes: string[];
+  series: RequestHealthSeries[] | null;
+};
+
 export type AnalyticsOperation =
   | 'summary'
   | 'timeseries'
@@ -593,7 +630,8 @@ export type AnalyticsOperation =
   | 'activity'
   | 'analysis'
   | 'model_cost_series'
-  | 'model_leaderboard';
+  | 'model_leaderboard'
+  | 'request_health';
 
 export type AnalyticsFilters = {
   session_id?: string[];
@@ -627,6 +665,9 @@ type AnalyticsQueryFields = {
   dimension?: string;
   sort_by?: 'tokens' | 'cost';
   window?: ActivityWindow;
+  grain?: 'hour' | 'day';
+  models?: number;
+  forecast_hours?: number;
 };
 
 export type AnalyticsQuery = {

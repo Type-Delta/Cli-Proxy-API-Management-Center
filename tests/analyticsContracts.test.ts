@@ -51,7 +51,11 @@ import {
   exchangeViewerCredential,
 } from '@/features/analytics/viewerSecurity';
 import { loginRedirectFromState } from '@/pages/LoginPage';
-import { analyticsCollection, keyCatalogParams } from '@/services/api/analytics';
+import {
+  analyticsCollection,
+  buildRequestHealthQuery,
+  keyCatalogParams,
+} from '@/services/api/analytics';
 import type { AnalyticsCapabilities, AnalyticsKey } from '@/types';
 
 const analyticsKey = (keyId: string, shortKeyId: string, label: string): AnalyticsKey => ({
@@ -105,6 +109,24 @@ describe('analytics client contracts', () => {
     expect(query).toMatchObject({
       schema_version: 2,
       range: { preset: 'last_n_days', n: 7, time_zone: 'Asia/Bangkok' },
+    });
+  });
+
+  test('puts request-health key IDs in the analytics query body, never its URL', () => {
+    const request = {
+      start: '2026-08-01T00:00:00.000Z',
+      end: '2026-08-09T00:00:00.000Z',
+      time_zone: 'UTC',
+      key_ids: ['key-secret-id'],
+      models: 99,
+      forecast_hours: 99,
+    };
+    const body = buildRequestHealthQuery(request);
+    expect(body).toMatchObject({
+      operation: 'request_health',
+      key_ids: request.key_ids,
+      models: 20,
+      forecast_hours: 24,
     });
   });
 

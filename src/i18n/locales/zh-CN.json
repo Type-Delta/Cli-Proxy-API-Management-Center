@@ -157,10 +157,131 @@
     "system_info": "运行与诊断信息",
     "analytics_usage": "用量指标与活动",
     "analytics_management": "定价、供应商与维护",
-    "analytics_leaderboard": "每周最佳模型",
-    "analytics_model-leaderboard": "本周跨所有提供商与凭证的最佳模型。"
+    "analytics_leaderboard": "按用量和速度排名的最佳模型",
+    "analytics_model-leaderboard": "所选时间段内，所有提供商和凭证中的最佳模型。"
   },
   "analytics": {
+    "request_health": {
+      "overall": "总体",
+      "title": "请求健康",
+      "description": "因提供商问题而失败的请求占比（按原因划分）。",
+      "empty": "记录供应商尝试后将显示请求健康。",
+      "models": "模型",
+      "chart_summary": "随时间变化的供应商失败率",
+      "forecast_caption": "浅色区域：未来 24 小时的粗略估计",
+      "insufficient_data": "流量太少，无法估计",
+      "now": "现在",
+      "rate": "失败率",
+      "attempts": "尝试次数",
+      "classes": "失败类别",
+      "forecast_value": "估计值",
+      "forecast_range": "范围",
+      "partial_bucket": "当前未完整时间桶",
+      "no_failures": "没有供应商失败",
+      "share_of_failures": "占供应商失败的比例",
+      "share_of_requests": "占请求的比例"
+    },
+    "error_breakdown": {
+      "title": "错误分布",
+      "description": "按原因列出所有失败的请求。选择一个原因可查看其错误消息。",
+      "empty": "此范围内没有失败的请求。",
+      "total": "个错误，占全部请求的 {{share}}",
+      "more_events": "显示更多",
+      "open_events": "在事件中查看全部 {{total}} 条",
+      "more_classes": "再显示 {{total}} 项",
+      "no_message": "未记录错误消息",
+      "no_events": "此错误已没有保留的事件。",
+      "compacted": "{{cutoff}} 之前的消息已不再保留。"
+    },
+    "error_categories": {
+      "client": "客户端",
+      "cpa": "CPA",
+      "provider": "供应商",
+      "cached": "缓存",
+      "legacy": "旧版"
+    },
+    "error_classes": {
+      "client": {
+        "invalid_api_key": "API 密钥无效",
+        "invalid_request": "请求无效",
+        "unsupported_parameter": "不支持的参数",
+        "context_length": "上下文长度",
+        "payload_too_large": "负载过大",
+        "model_not_found": "未找到模型",
+        "content_policy": "内容策略",
+        "not_found": "未找到",
+        "safeguard_rejected": "安全措施拒绝",
+        "key_limit_reached": "达到密钥限制"
+      },
+      "cpa": {
+        "safeguard_failed": "安全措施失效",
+        "credential_unavailable": "没有可用凭证",
+        "network": "网络",
+        "upstream_request_invalid": "上游请求无效",
+        "interrupted": "已中断",
+        "internal": "内部错误"
+      },
+      "provider": {
+        "overloaded": "过载",
+        "quota_exhausted": "配额已用尽",
+        "rate_limited": "受到限流",
+        "auth_rejected": "身份验证被拒绝",
+        "unavailable": "不可用",
+        "timeout": "超时",
+        "connection": "连接失败",
+        "model_unavailable": "模型不可用",
+        "other": "其他"
+      },
+      "cached": {
+        "quota_exhausted": "配额已用尽",
+        "overloaded": "过载",
+        "rate_limited": "受到限流",
+        "auth_rejected": "身份验证被拒绝",
+        "credential_unavailable": "没有可用凭证",
+        "other": "其他"
+      }
+    },
+    "error_explanations": {
+      "client": {
+        "invalid_api_key": "客户端未提供有效的 CPA API 密钥。",
+        "invalid_request": "请求格式错误或内容不完整。",
+        "unsupported_parameter": "请求使用了模型不支持的参数或功能。",
+        "context_length": "提示词超出了模型的上下文窗口。",
+        "payload_too_large": "请求超过了大小限制。",
+        "model_not_found": "客户端请求了 CPA 未提供的模型。",
+        "content_policy": "内容被安全或内容策略拒绝。",
+        "not_found": "客户端请求的内容不存在。",
+        "safeguard_rejected": "请求格式与受支持的客户端不符，被 CPA 的安全措施拦截，未向供应商发送任何内容。",
+        "key_limit_reached": "该 API 密钥已达到在 CPA 中设置的用量限制。"
+      },
+      "cpa": {
+        "safeguard_failed": "CPA 的安全措施无法检查请求，通常是因为缺少参考捕获。未向供应商发送任何内容。",
+        "credential_unavailable": "CPA 没有可处理该请求的已启用凭证。",
+        "network": "由于网络或代理问题，CPA 无法连接到供应商。",
+        "upstream_request_invalid": "CPA 发送了供应商无法接受的请求。",
+        "interrupted": "请求在供应商响应之前被取消。",
+        "internal": "CPA 内部出错。"
+      },
+      "provider": {
+        "overloaded": "供应商容量不足，或中途切断了响应。",
+        "quota_exhausted": "该账号在供应商处的配额或余额已用完。",
+        "rate_limited": "该账号发送请求的速度超过了供应商的限制。",
+        "auth_rejected": "供应商拒绝了该凭证，可能已过期、被撤销或无权限。",
+        "unavailable": "供应商发生服务器错误。",
+        "timeout": "供应商响应时间过长。",
+        "connection": "与供应商的连接已断开。",
+        "model_unavailable": "供应商未向该账号提供此模型。",
+        "other": "供应商因 CPA 无法识别的原因失败。"
+      },
+      "cached": {
+        "quota_exhausted": "由于配额近期已用完，CPA 未联系供应商。",
+        "overloaded": "由于供应商近期过载，CPA 未联系供应商。",
+        "rate_limited": "由于供应商近期限制了请求速率，CPA 未联系供应商。",
+        "auth_rejected": "由于供应商近期拒绝了该凭证，CPA 未联系供应商。",
+        "credential_unavailable": "由于所有匹配的凭证仍处于暂停状态，CPA 未联系供应商。",
+        "other": "由于近期发生过失败，CPA 未联系供应商。"
+      }
+    },
     "events_pagination": "尝试记录分页",
     "next_page": "下一页",
     "previous_page": "上一页",
@@ -605,6 +726,7 @@
       "rpm": "RPM",
       "succeeded": "成功了",
       "success_rate": "成功率",
+      "health_rate_help": "健康率按成功请求与 CPA 和供应商失败计算，客户端和缓存失败不计入。",
       "timeseries_status": "时间序列状态",
       "token_activity": "代币活动",
       "token_grid": "按时间段划分的代币活动",

@@ -13,6 +13,7 @@ import {
   analyticsRangeBucketWidth,
   buildAnalyticsQuery,
   freezeAnalyticsCursorQuery,
+  resolveAnalyticsRange,
 } from '../query';
 import { useAnalyticsLoad } from '../useAnalyticsLoad';
 import { CostBreakdown, ModelEfficiency } from './analysis/CostInsights';
@@ -22,9 +23,16 @@ import { LatencyDiagnostics } from './analysis/LatencyDiagnostics';
 import { ANALYSIS_DISTRIBUTIONS, type AnalysisDistribution } from './analysis/analysisModel';
 import { TokenUsageChart, TopModelsChart } from './analysis/TimeSeriesCharts';
 import { UsageDistribution } from './analysis/UsageDistribution';
+import { ErrorBreakdown } from './analysis/ErrorBreakdown';
+import { RequestHealthChart } from './analysis/RequestHealthChart';
+import { requestHealthGrain } from './analysis/requestHealthModel';
 import styles from './analysis/Analysis.module.scss';
 
-function useDistribution(dimension: AnalysisDistribution, range: AnalyticsRange, keyIds: string[]) {
+function useDistribution(
+  dimension: AnalysisDistribution | 'failure',
+  range: AnalyticsRange,
+  keyIds: string[]
+) {
   const request = useMemo(
     () => buildAnalyticsQuery('dimensions', range, keyIds, { dimension, page_size: 100 }),
     [dimension, keyIds, range]
@@ -68,6 +76,22 @@ export function Analysis({ range, keyIds }: { range: AnalyticsRange; keyIds: str
       }) as AnalyticsAnalysisQuery,
     [keyIds, range]
   );
+  const requestHealth = useAnalyticsLoad(
+    () => {
+      // Resolved per load, so a refresh moves the window and the projection forward.
+      const resolved = resolveAnalyticsRange(range);
+      return analyticsApi.requestHealth({
+        start: resolved.start,
+        end: resolved.end,
+        time_zone: resolved.time_zone,
+        grain: requestHealthGrain(resolved.start, resolved.end),
+        key_ids: keyIds,
+        models: 20,
+        forecast_hours: 24,
+      });
+    },
+    `request-health:${JSON.stringify([range, keyIds])}`
+  );
   const tokenUsage = useAnalysisCard(request, 'token-usage');
   const topModels = useAnalysisCard(request, 'top-models');
   const latency = useAnalysisCard(request, 'latency');
@@ -92,6 +116,7 @@ export function Analysis({ range, keyIds }: { range: AnalyticsRange; keyIds: str
   const modelDistribution = useDistribution('model', range, keyIds);
   const credentialDistribution = useDistribution('credential', range, keyIds);
   const providerDistribution = useDistribution('provider', range, keyIds);
+  const failures = useDistribution('failure', range, keyIds);
   const distributions = {
     key: keyDistribution,
     model: modelDistribution,
@@ -142,6 +167,28 @@ export function Analysis({ range, keyIds }: { range: AnalyticsRange; keyIds: str
         <Eyebrow as="h2" id="analytics-analysis-behaviour">
           {t('analytics.analysis.section_behaviour', { defaultValue: 'Behaviour' })}
         </Eyebrow>
+        <RequestHealthChart
+          data={requestHealth.data}
+          loading={requestHealth.loading}
+          error={requestHealth.error}
+          errorStatus={requestHealth.errorStatus}
+          retryAt={requestHealth.retryAt}
+          onRetry={() => void requestHealth.refresh()}
+          locale={locale}
+        />
+        <ErrorBreakdown
+          rows={failures.data?.rows}
+          resolvedRange={failures.data?.meta.range}
+          range={range}
+          keyIds={keyIds}
+          keyCatalog={keys}
+          loading={failures.loading}
+          error={failures.error}
+          errorStatus={failures.errorStatus}
+          retryAt={failures.retryAt}
+          onRetry={() => void failures.refresh()}
+          locale={locale}
+        />
         <ModelEfficiency
           request={efficiencyRequest}
           selectionKey={modelCostSelectionKey(request)}

@@ -5,6 +5,7 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
+  gap: 16px;
 }
 
 // AsyncState wraps the chip and cards in its own block, so the spacing lives on that block.
@@ -17,14 +18,24 @@
 
 .toolbar {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
   margin: 0;
+}
+
+.rangeControl {
+  flex: 0 1 420px;
+  min-width: 0;
 }
 
 .rangeChip {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  max-width: 100%;
+  margin: 0 0 3px;
   padding: 6px 10px;
   border: 1px solid var(--border-color);
   border-radius: $radius-md;
@@ -38,6 +49,29 @@
   border-radius: 4px;
   background: var(--bg-tertiary);
   color: transparent;
+}
+
+.retainedRange {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 16px 18px;
+  border: 1px solid var(--destructive-30);
+  border-radius: $radius-md;
+  background: var(--destructive-10);
+  color: var(--text-primary);
+
+  strong {
+    font-size: 14px;
+  }
+
+  p {
+    margin: 4px 0 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 1.45;
+  }
 }
 
 .awards {
@@ -452,6 +486,24 @@
 
 // Below the mobile breakpoint the award stacks and the runners-up become a details accordion.
 @media (max-width: #{$breakpoint-mobile}) {
+  .toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .rangeControl {
+    flex-basis: auto;
+  }
+
+  .rangeChip {
+    align-self: flex-start;
+  }
+
+  .retainedRange {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
   .award {
     grid-template-columns: 1fr;
     grid-template-areas:

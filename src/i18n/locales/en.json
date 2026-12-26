@@ -157,10 +157,131 @@
     "system_info": "Runtime & diagnostics",
     "analytics_usage": "Usage metrics and activity",
     "analytics_management": "Pricing, providers, and maintenance",
-    "analytics_leaderboard": "Top models of the week",
-    "analytics_model-leaderboard": "Top models of the week, across every provider and credential."
+    "analytics_leaderboard": "Top models by usage and speed",
+    "analytics_model-leaderboard": "Top models for the selected period, across every provider and credential."
   },
   "analytics": {
+    "request_health": {
+      "overall": "Overall",
+      "title": "Request health",
+      "description": "Share of requests that failed because of the provider, by cause.",
+      "empty": "Request health will appear after provider attempts are recorded.",
+      "models": "Model",
+      "chart_summary": "Provider failure rate over time",
+      "forecast_caption": "Lighter area: rough estimate for the next 24 hours",
+      "insufficient_data": "Too little traffic for an estimate",
+      "now": "Now",
+      "rate": "Failure rate",
+      "attempts": "Attempts",
+      "classes": "Failure classes",
+      "forecast_value": "Estimate",
+      "forecast_range": "Range",
+      "partial_bucket": "Current partial bucket",
+      "no_failures": "No provider failures",
+      "share_of_failures": "Share of provider failures",
+      "share_of_requests": "Share of requests"
+    },
+    "error_breakdown": {
+      "title": "Error breakdown",
+      "description": "All failed requests by cause. Select a cause to see its messages.",
+      "empty": "No failed requests in this range.",
+      "total": "errors, {{share}} of all requests",
+      "more_events": "Show more",
+      "open_events": "View all {{total}} in Events",
+      "more_classes": "Show {{total}} more",
+      "no_message": "No message was recorded",
+      "no_events": "No events are left for this error.",
+      "compacted": "Messages before {{cutoff}} are no longer kept."
+    },
+    "error_categories": {
+      "client": "Client",
+      "cpa": "CPA",
+      "provider": "Provider",
+      "cached": "Cached",
+      "legacy": "Legacy"
+    },
+    "error_classes": {
+      "client": {
+        "invalid_api_key": "Invalid API key",
+        "invalid_request": "Invalid request",
+        "unsupported_parameter": "Unsupported parameter",
+        "context_length": "Context length",
+        "payload_too_large": "Payload too large",
+        "model_not_found": "Model not found",
+        "content_policy": "Content policy",
+        "not_found": "Not found",
+        "safeguard_rejected": "Safeguard rejected",
+        "key_limit_reached": "Key limit reached"
+      },
+      "cpa": {
+        "safeguard_failed": "Safeguard failed",
+        "credential_unavailable": "Credential unavailable",
+        "network": "Network",
+        "upstream_request_invalid": "Invalid upstream request",
+        "interrupted": "Interrupted",
+        "internal": "Internal error"
+      },
+      "provider": {
+        "overloaded": "Overloaded",
+        "quota_exhausted": "Quota exhausted",
+        "rate_limited": "Rate limited",
+        "auth_rejected": "Authentication rejected",
+        "unavailable": "Unavailable",
+        "timeout": "Timeout",
+        "connection": "Connection",
+        "model_unavailable": "Model unavailable",
+        "other": "Other"
+      },
+      "cached": {
+        "quota_exhausted": "Quota exhausted",
+        "overloaded": "Overloaded",
+        "rate_limited": "Rate limited",
+        "auth_rejected": "Authentication rejected",
+        "credential_unavailable": "Credential unavailable",
+        "other": "Other"
+      }
+    },
+    "error_explanations": {
+      "client": {
+        "invalid_api_key": "The client did not send a valid CPA API key.",
+        "invalid_request": "The request was malformed or incomplete.",
+        "unsupported_parameter": "The request used a parameter or feature the model does not support.",
+        "context_length": "The prompt was longer than the model's context window.",
+        "payload_too_large": "The request was larger than the size limit.",
+        "model_not_found": "The client asked for a model that CPA does not serve.",
+        "content_policy": "The content was refused by a safety or content policy.",
+        "not_found": "The client asked for something that does not exist.",
+        "safeguard_rejected": "CPA's safeguard blocked the request because its format did not match a supported client. Nothing was sent to the provider.",
+        "key_limit_reached": "The API key reached the usage limit set for it in CPA."
+      },
+      "cpa": {
+        "safeguard_failed": "CPA's safeguard could not check the request, usually because its reference capture is missing. Nothing was sent to the provider.",
+        "credential_unavailable": "CPA had no enabled credential that could serve the request.",
+        "network": "CPA could not reach the provider because of a network or proxy problem.",
+        "upstream_request_invalid": "CPA sent a request that the provider could not accept.",
+        "interrupted": "The request was cancelled before the provider answered.",
+        "internal": "Something went wrong inside CPA."
+      },
+      "provider": {
+        "overloaded": "The provider was out of capacity or cut the response off partway.",
+        "quota_exhausted": "The account ran out of quota or balance with the provider.",
+        "rate_limited": "The account sent requests faster than the provider allows.",
+        "auth_rejected": "The provider refused the credential. It may be expired, revoked or not allowed.",
+        "unavailable": "The provider had a server error.",
+        "timeout": "The provider took too long to answer.",
+        "connection": "The connection to the provider was lost.",
+        "model_unavailable": "The provider does not offer this model to the account.",
+        "other": "The provider failed for a reason CPA does not recognize."
+      },
+      "cached": {
+        "quota_exhausted": "CPA did not contact the provider because the quota had recently run out.",
+        "overloaded": "CPA did not contact the provider because it was recently overloaded.",
+        "rate_limited": "CPA did not contact the provider because it had recently limited the request rate.",
+        "auth_rejected": "CPA did not contact the provider because it had recently refused the credential.",
+        "credential_unavailable": "CPA did not contact the provider because every matching credential was still paused.",
+        "other": "CPA did not contact the provider because of a recent failure."
+      }
+    },
     "events_pagination": "Attempt history pagination",
     "next_page": "Next",
     "previous_page": "Previous",
@@ -605,6 +726,7 @@
       "rpm": "RPM",
       "succeeded": "Succeeded",
       "success_rate": "Success rate",
+      "health_rate_help": "Health rate counts successful requests against CPA and provider failures. Client and cached failures are excluded.",
       "timeseries_status": "Time-series status",
       "token_activity": "Token Activity",
       "token_grid": "Token activity by time bucket",

@@ -128,6 +128,7 @@ export interface AuthFileItem {
   note?: string;
   success?: unknown;
   failed?: unknown;
+  healthFailed?: number;
   /** Cumulative success/failure counts normalized by the API boundary. */
   successCount?: number;
   failureCount?: number;

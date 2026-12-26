@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/icons';
 import type { MeterTone } from '@/features/dashboard/utils';
 import { analyticsRate as rate, formatNumber } from '../../components/analyticsFormatting';
+import { healthSuccessPercent } from '../../healthRate';
 import { MAX_ANALYTICS_KEY_FILTERS, type AnalyticsRange } from '../../query';
 import type { ComparisonMetric } from './comparisonModel';
 
@@ -78,17 +79,27 @@ export function tokenActivityIntensities(values: readonly number[]): number[] {
   });
 }
 
-export function requestHealthIntensity(succeeded: number, failed: number): number {
+export function requestHealthIntensity(
+  succeeded: number,
+  failed: number,
+  healthFailed?: number
+): number {
   const success = Number.isFinite(succeeded) && succeeded > 0 ? succeeded : 0;
-  const failure = Number.isFinite(failed) && failed > 0 ? failed : 0;
+  const rawFailure = Number.isFinite(failed) && failed > 0 ? failed : 0;
+  const failure =
+    Number.isFinite(healthFailed ?? failed) && (healthFailed ?? failed) > 0
+      ? (healthFailed ?? failed)
+      : 0;
   const total = success + failure;
   // Negative intensity keeps no-attempt days distinct from real 0% success days in the renderer.
-  if (total === 0) return -1;
+  if (total === 0) return success + rawFailure > 0 ? 1 : -1;
   return success / total;
 }
 
 export const requestHealthIntensities = (buckets: readonly ActivityBucket[]): number[] =>
-  buckets.map((bucket) => requestHealthIntensity(bucket.succeeded, bucket.failed));
+  buckets.map((bucket) =>
+    requestHealthIntensity(bucket.succeeded, bucket.failed, bucket.health_failed)
+  );
 
 export type OverviewMetricKey = Exclude<ComparisonMetric, 'processing'>;
 
@@ -283,7 +294,10 @@ export function buildOverviewMetrics(summary: AnalyticsSummary): OverviewMetrics
     upstreamAttempts,
     succeeded,
     failed,
-    successRate: numeric(summary.success_rate) ?? rate(succeeded, succeeded + failed),
+    successRate:
+      healthSuccessPercent(succeeded, failed, summary.health_failed) ??
+      numeric(summary.success_rate) ??
+      null,
     totalTokens,
     inputTokens,
     cacheReadTokens,

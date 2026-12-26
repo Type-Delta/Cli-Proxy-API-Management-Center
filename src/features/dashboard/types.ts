@@ -11,6 +11,7 @@ export interface TrafficWindow {
   total: number;
   /** 0–100；窗口内无请求时为 null */
   successRate: number | null;
+  healthFailed?: number;
   /** 单桶最大请求数，用于图表纵轴 */
   peakTotal: number;
   /** 峰值所在桶下标，-1 表示无数据 */
@@ -27,6 +28,7 @@ export interface ProviderTraffic {
   failure: number;
   total: number;
   successRate: number | null;
+  healthFailed?: number;
   buckets: RecentRequestBucket[];
 }
 

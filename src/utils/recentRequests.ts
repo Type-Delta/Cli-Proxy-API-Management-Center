@@ -20,12 +20,14 @@ export interface RecentRequestBucket {
   time?: string;
   success: number;
   failed: number;
+  health_failed?: number;
 }
 
 export interface RecentRequestUsageEntry {
   success: number;
   failed: number;
   recentRequests: RecentRequestBucket[];
+  healthFailed?: number;
 }
 
 export type ApiKeyUsageResponse = Record<
@@ -37,6 +39,8 @@ export type ApiKeyUsageResponse = Record<
       failed?: unknown;
       recent_requests?: unknown;
       recentRequests?: unknown;
+      health_failed?: unknown;
+      healthFailed?: unknown;
     }
   >
 >;
@@ -94,6 +98,9 @@ export function normalizeRecentRequestBuckets(input: unknown): RecentRequestBuck
       ...(time ? { time } : {}),
       success: toFiniteNumber(record.success),
       failed: toFiniteNumber(record.failed),
+      ...(record.health_failed !== undefined || record.healthFailed !== undefined
+        ? { health_failed: toFiniteNumber(record.health_failed ?? record.healthFailed) }
+        : {}),
     };
   });
 }
@@ -112,6 +119,9 @@ export function normalizeRecentRequestUsageEntry(input: unknown): RecentRequestU
   return {
     success: normalizeUsageTotal(record.success),
     failed: normalizeUsageTotal(record.failed),
+    ...(record.health_failed !== undefined || record.healthFailed !== undefined
+      ? { healthFailed: normalizeUsageTotal(record.health_failed ?? record.healthFailed) }
+      : {}),
     recentRequests: normalizeRecentRequestBuckets(record.recent_requests ?? record.recentRequests),
   };
 }
@@ -135,6 +145,7 @@ export function mergeRecentRequestBucketGroups(
     success: 0,
     failed: 0,
   }));
+  const missingHealthFailures = Array.from({ length: mergedLength }, () => 0);
 
   normalizedGroups.forEach((group) => {
     const tail = group.slice(-mergedLength);
@@ -144,11 +155,23 @@ export function mergeRecentRequestBucketGroups(
       const target = merged[offset + index];
       target.success += bucket.success;
       target.failed += bucket.failed;
+      if (bucket.health_failed !== undefined)
+        target.health_failed = (target.health_failed ?? 0) + bucket.health_failed;
+      else missingHealthFailures[offset + index] += bucket.failed;
       if (!target.time && bucket.time) {
         target.time = bucket.time;
       }
     });
   });
+
+  const hasHealthFailure = normalizedGroups.some((group) =>
+    group.some((bucket) => bucket.health_failed !== undefined)
+  );
+  if (hasHealthFailure) {
+    for (const [index, bucket] of merged.entries()) {
+      bucket.health_failed = (bucket.health_failed ?? 0) + missingHealthFailures[index];
+    }
+  }
 
   return merged;
 }
@@ -169,7 +192,7 @@ export function sumRecentRequests(buckets: RecentRequestBucket[]): {
 export function statusBarDataFromRecentRequests(buckets: RecentRequestBucket[]): StatusBarData {
   const normalizedBuckets = normalizeRecentRequestBuckets(buckets);
   const emptyBucketCount = Math.max(0, RECENT_REQUEST_BLOCK_COUNT - normalizedBuckets.length);
-  const blockStats = [
+  const blockStats: RecentRequestBucket[] = [
     ...Array.from({ length: emptyBucketCount }, () => ({ success: 0, failed: 0 })),
     ...normalizedBuckets.slice(-RECENT_REQUEST_BLOCK_COUNT),
   ];
@@ -181,6 +204,7 @@ export function statusBarDataFromRecentRequests(buckets: RecentRequestBucket[]):
   const blockDetails: StatusBarData['blockDetails'] = [];
   let totalSuccess = 0;
   let totalFailure = 0;
+  let totalHealthFailure = 0;
 
   blockStats.forEach((bucket, index) => {
     const success = bucket.success;
@@ -189,6 +213,7 @@ export function statusBarDataFromRecentRequests(buckets: RecentRequestBucket[]):
 
     totalSuccess += success;
     totalFailure += failure;
+    totalHealthFailure += bucket.health_failed ?? failure;
 
     if (total === 0) {
       blocks.push('idle');
@@ -204,18 +229,24 @@ export function statusBarDataFromRecentRequests(buckets: RecentRequestBucket[]):
     blockDetails.push({
       success,
       failure,
-      rate: total > 0 ? success / total : -1,
+      rate:
+        success + (bucket.health_failed ?? failure) > 0
+          ? success / (success + (bucket.health_failed ?? failure))
+          : total > 0
+            ? 1
+            : -1,
       startTime: blockStartTime,
       endTime: blockStartTime + RECENT_REQUEST_BLOCK_DURATION_MS,
     });
   });
 
-  const total = totalSuccess + totalFailure;
-
   return {
     blocks,
     blockDetails,
-    successRate: total > 0 ? (totalSuccess / total) * 100 : 100,
+    successRate:
+      totalSuccess + totalHealthFailure > 0
+        ? (totalSuccess / (totalSuccess + totalHealthFailure)) * 100
+        : 100,
     totalSuccess,
     totalFailure,
   };

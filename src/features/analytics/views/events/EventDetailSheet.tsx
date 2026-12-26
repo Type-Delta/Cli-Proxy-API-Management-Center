@@ -1,4 +1,5 @@
 import { useMemo, type ReactNode } from 'react';
+import { ErrorClassBadge } from '../../components/ErrorClassBadge';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -392,7 +393,7 @@ export function EventDetailSheet({
             {event.error_class ? (
               <StatusPill
                 caption={t('analytics.error_class', { defaultValue: 'Error class' })}
-                value={formatAnalyticsEnum(t, 'error_class', event.error_class)}
+                value={<ErrorClassBadge value={event.error_class} />}
                 tone="failure"
               />
             ) : null}
@@ -666,11 +667,7 @@ export function EventDetailSheet({
                 value={event.requested_alias}
               />
               {event.model_original ? (
-                <Fact
-                  label={t('analytics.model_original')}
-                  value={event.model_original}
-                  mono
-                />
+                <Fact label={t('analytics.model_original')} value={event.model_original} mono />
               ) : null}
               <Fact
                 label={t('analytics.endpoint', { defaultValue: 'Endpoint' })}
@@ -830,7 +827,7 @@ export function EventDetailSheet({
                 {failureHop !== 'cpa_to_client' ? (
                   <Fact
                     label={t('analytics.error_class', { defaultValue: 'Error class' })}
-                    value={formatAnalyticsEnum(t, 'error_class', event.error_class)}
+                    value={<ErrorClassBadge value={event.error_class} />}
                   />
                 ) : null}
                 <Fact
@@ -877,7 +874,7 @@ export function EventDetailSheet({
                 {failureHop === 'cpa_to_client' ? (
                   <Fact
                     label={t('analytics.error_class', { defaultValue: 'Error class' })}
-                    value={formatAnalyticsEnum(t, 'error_class', event.error_class)}
+                    value={<ErrorClassBadge value={event.error_class} />}
                   />
                 ) : null}
                 <Fact

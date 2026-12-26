@@ -157,10 +157,131 @@
     "system_info": "런타임 및 진단",
     "analytics_usage": "사용량 지표와 활동",
     "analytics_management": "가격, 공급자, 유지 관리",
-    "analytics_leaderboard": "이번 주 최고 모델",
-    "analytics_model-leaderboard": "모든 공급자와 자격 증명에서 이번 주 최고 모델."
+    "analytics_leaderboard": "사용량과 속도별 최고 모델",
+    "analytics_model-leaderboard": "선택한 기간의 모든 제공자와 자격 증명에 걸친 최고 모델입니다."
   },
   "analytics": {
+    "request_health": {
+      "overall": "전체",
+      "title": "요청 상태",
+      "description": "제공자 문제로 실패한 요청의 비율을 원인별로 표시합니다.",
+      "empty": "공급자 시도가 기록되면 요청 상태가 표시됩니다.",
+      "models": "모델",
+      "chart_summary": "시간별 공급자 실패율",
+      "forecast_caption": "옅은 영역: 향후 24시간의 대략적인 추정",
+      "insufficient_data": "트래픽이 적어 추정할 수 없습니다",
+      "now": "현재",
+      "rate": "실패율",
+      "attempts": "시도",
+      "classes": "실패 분류",
+      "forecast_value": "예상치",
+      "forecast_range": "범위",
+      "partial_bucket": "현재 미완료 구간",
+      "no_failures": "공급자 실패 없음",
+      "share_of_failures": "제공자 실패 중 비율",
+      "share_of_requests": "전체 요청 중 비율"
+    },
+    "error_breakdown": {
+      "title": "오류 분석",
+      "description": "실패한 모든 요청을 원인별로 표시합니다. 원인을 선택하면 메시지를 볼 수 있습니다.",
+      "empty": "이 범위에 실패한 요청이 없습니다.",
+      "total": "개 오류, 전체 요청의 {{share}}",
+      "more_events": "더 보기",
+      "open_events": "이벤트에서 {{total}}개 모두 보기",
+      "more_classes": "{{total}}개 더 보기",
+      "no_message": "기록된 메시지 없음",
+      "no_events": "이 오류에 남아 있는 이벤트가 없습니다.",
+      "compacted": "{{cutoff}} 이전 메시지는 더 이상 보관되지 않습니다."
+    },
+    "error_categories": {
+      "client": "클라이언트",
+      "cpa": "CPA",
+      "provider": "공급자",
+      "cached": "캐시",
+      "legacy": "레거시"
+    },
+    "error_classes": {
+      "client": {
+        "invalid_api_key": "잘못된 API 키",
+        "invalid_request": "잘못된 요청",
+        "unsupported_parameter": "지원되지 않는 매개변수",
+        "context_length": "컨텍스트 길이",
+        "payload_too_large": "페이로드가 너무 큼",
+        "model_not_found": "모델을 찾을 수 없음",
+        "content_policy": "콘텐츠 정책",
+        "not_found": "찾을 수 없음",
+        "safeguard_rejected": "안전장치 거부",
+        "key_limit_reached": "키 한도 도달"
+      },
+      "cpa": {
+        "safeguard_failed": "안전장치 오류",
+        "credential_unavailable": "사용 가능한 자격 증명 없음",
+        "network": "네트워크",
+        "upstream_request_invalid": "잘못된 업스트림 요청",
+        "interrupted": "중단됨",
+        "internal": "내부 오류"
+      },
+      "provider": {
+        "overloaded": "과부하",
+        "quota_exhausted": "할당량 소진",
+        "rate_limited": "속도 제한",
+        "auth_rejected": "인증 거부",
+        "unavailable": "사용할 수 없음",
+        "timeout": "시간 초과",
+        "connection": "연결",
+        "model_unavailable": "모델을 사용할 수 없음",
+        "other": "기타"
+      },
+      "cached": {
+        "quota_exhausted": "할당량 소진",
+        "overloaded": "과부하",
+        "rate_limited": "속도 제한",
+        "auth_rejected": "인증 거부",
+        "credential_unavailable": "사용 가능한 자격 증명 없음",
+        "other": "기타"
+      }
+    },
+    "error_explanations": {
+      "client": {
+        "invalid_api_key": "클라이언트가 유효한 CPA API 키를 보내지 않았습니다.",
+        "invalid_request": "요청 형식이 잘못되었거나 내용이 불완전합니다.",
+        "unsupported_parameter": "모델이 지원하지 않는 매개변수나 기능을 사용한 요청입니다.",
+        "context_length": "프롬프트가 모델의 컨텍스트 창보다 깁니다.",
+        "payload_too_large": "요청이 크기 제한을 초과했습니다.",
+        "model_not_found": "클라이언트가 CPA에서 제공하지 않는 모델을 요청했습니다.",
+        "content_policy": "안전 또는 콘텐츠 정책에 따라 내용이 거부되었습니다.",
+        "not_found": "클라이언트가 존재하지 않는 항목을 요청했습니다.",
+        "safeguard_rejected": "요청 형식이 지원되는 클라이언트와 맞지 않아 CPA의 안전장치가 차단했습니다. 제공자에게는 아무것도 전송되지 않았습니다.",
+        "key_limit_reached": "API 키가 CPA에 설정된 사용량 한도에 도달했습니다."
+      },
+      "cpa": {
+        "safeguard_failed": "CPA의 안전장치가 요청을 검사하지 못했습니다. 보통 참조 캡처가 없을 때 발생합니다. 제공자에게는 아무것도 전송되지 않았습니다.",
+        "credential_unavailable": "CPA에 요청을 처리할 수 있는 활성 자격 증명이 없습니다.",
+        "network": "네트워크 또는 프록시 문제로 CPA가 제공자에 연결하지 못했습니다.",
+        "upstream_request_invalid": "CPA가 제공자가 받아들일 수 없는 요청을 보냈습니다.",
+        "interrupted": "제공자가 응답하기 전에 요청이 취소되었습니다.",
+        "internal": "CPA 내부에서 오류가 발생했습니다."
+      },
+      "provider": {
+        "overloaded": "제공자의 용량이 부족했거나 응답이 도중에 끊겼습니다.",
+        "quota_exhausted": "제공자 계정의 할당량이나 잔액이 소진되었습니다.",
+        "rate_limited": "계정이 제공자가 허용하는 속도보다 빠르게 요청을 보냈습니다.",
+        "auth_rejected": "제공자가 자격 증명을 거부했습니다. 만료되었거나 취소되었거나 권한이 없을 수 있습니다.",
+        "unavailable": "제공자에서 서버 오류가 발생했습니다.",
+        "timeout": "제공자의 응답이 너무 오래 걸렸습니다.",
+        "connection": "제공자와의 연결이 끊어졌습니다.",
+        "model_unavailable": "제공자가 이 계정에 해당 모델을 제공하지 않습니다.",
+        "other": "CPA가 인식하지 못하는 이유로 제공자에서 실패했습니다."
+      },
+      "cached": {
+        "quota_exhausted": "최근 할당량이 소진되어 CPA가 제공자에 연결하지 않았습니다.",
+        "overloaded": "최근 제공자가 과부하 상태였기 때문에 CPA가 연결하지 않았습니다.",
+        "rate_limited": "최근 제공자가 요청 속도를 제한했기 때문에 CPA가 연결하지 않았습니다.",
+        "auth_rejected": "최근 제공자가 자격 증명을 거부했기 때문에 CPA가 연결하지 않았습니다.",
+        "credential_unavailable": "일치하는 모든 자격 증명이 아직 일시 중지 상태여서 CPA가 제공자에 연결하지 않았습니다.",
+        "other": "최근 실패가 있어 CPA가 제공자에 연결하지 않았습니다."
+      }
+    },
     "events_pagination": "시도 기록 페이지 매김",
     "next_page": "다음",
     "previous_page": "이전",
@@ -605,6 +726,7 @@
       "rpm": "RPM",
       "succeeded": "성공",
       "success_rate": "성공률",
+      "health_rate_help": "건강도는 성공한 요청과 CPA·제공자 실패를 기준으로 계산하며 클라이언트와 캐시 실패는 제외합니다.",
       "timeseries_status": "시계열 상태",
       "token_activity": "토큰 활동",
       "token_grid": "시간 버킷별 토큰 활동",

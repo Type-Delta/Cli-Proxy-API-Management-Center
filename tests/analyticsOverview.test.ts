@@ -621,6 +621,7 @@ describe('analytics overview model', () => {
     expect(requestHealthIntensity(96, 4)).toBe(0.96);
     expect(requestHealthIntensity(100, 0)).toBe(1);
     expect(requestHealthIntensity(70, 30)).toBe(0.7);
+    expect(requestHealthIntensity(0, 10, 0)).toBe(1);
     expect(requestHealthIntensity(96, 4)).toBeLessThan(requestHealthIntensity(100, 0));
     expect(requestHealthIntensity(97, 3)).toBeGreaterThan(requestHealthIntensity(96, 4));
   });

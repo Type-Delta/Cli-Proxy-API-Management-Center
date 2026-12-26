@@ -1,4 +1,11 @@
 import { eventOutcome } from './events/eventDiagnostics';
+import { ErrorClassBadge, ErrorClassIcon } from '../components/ErrorClassBadge';
+import {
+  errorClassCategory,
+  errorClassCategoryLabel,
+  errorClassInfo,
+  errorSubclassLabel,
+} from '../errorClass';
 import {
   useCallback,
   useEffect,
@@ -400,18 +407,31 @@ export function Events({ range, keyIds }: { range: AnalyticsRange; keyIds: strin
       label: formatAnalyticsEnum(t, 'source', value),
     })),
   ];
+  const errorValues = [
+    ...new Set(
+      (failureDimensions.data ?? [])
+        .map((row) => row.value)
+        .filter((value) => Boolean(value) && value !== 'success')
+    ),
+  ];
+  const errorCategories = [...new Set(errorValues.map(errorClassCategory).filter(Boolean))];
   const errorOptions = [
     allOption(t('analytics.all_error_classes', { defaultValue: 'All error classes' })),
-    ...[
-      ...new Set(
-        (failureDimensions.data ?? [])
-          .map((row) => row.value)
-          .filter((value) => Boolean(value) && value !== 'success')
-      ),
-    ].map((value) => ({
-      value,
-      label: formatAnalyticsEnum(t, 'error_class', value),
+    ...errorCategories.map((category) => ({
+      value: category,
+      icon: <ErrorClassIcon category={category} />,
+      label: errorClassCategoryLabel(category, t),
+      description: t('analytics.all_error_classes', { defaultValue: 'All error classes' }),
     })),
+    ...errorValues.map((value) => {
+      const info = errorClassInfo(value);
+      return {
+        value,
+        label: info ? errorSubclassLabel(value, t) : formatAnalyticsEnum(t, 'error_class', value),
+        description: info ? errorClassCategoryLabel(info.category, t) : undefined,
+        icon: info ? <ErrorClassIcon category={info.category} /> : undefined,
+      };
+    }),
   ];
 
   const columnOptions: EventColumnOption[] = [
@@ -421,6 +441,7 @@ export function Events({ range, keyIds }: { range: AnalyticsRange; keyIds: strin
     ['model', t('analytics.model')],
     ['service_tier', t('analytics.service_tier', { defaultValue: 'Service tier' })],
     ['result', t('analytics.result', { defaultValue: 'Result' })],
+    ['error_class', t('analytics.error_class', { defaultValue: 'Error class' })],
     ['request_type', t('analytics.request', { defaultValue: 'Request' })],
     ['latency', t('analytics.latency')],
     ['speed', t('analytics.speed', { defaultValue: 'Arrival rate' })],
@@ -559,6 +580,10 @@ export function Events({ range, keyIds }: { range: AnalyticsRange; keyIds: strin
             </small>
           </span>
         );
+      case 'executor_type':
+        return formatAnalyticsEnum(t, 'executor', event.executor_type);
+      case 'error_class':
+        return <ErrorClassBadge value={event.error_class} />;
       case 'result':
         return (
           <span
@@ -677,8 +702,6 @@ export function Events({ range, keyIds }: { range: AnalyticsRange; keyIds: strin
           : '—';
       case 'total_cost':
         return <span title={cost.title}>{cost.text}</span>;
-      case 'executor_type':
-        return formatAnalyticsEnum(t, 'executor', event.executor_type);
     }
   };
 
@@ -732,6 +755,7 @@ export function Events({ range, keyIds }: { range: AnalyticsRange; keyIds: strin
         onChange={onChange}
         options={options}
         ariaLabel={label}
+        dropdownMinWidth={options.some((option) => option.description) ? 260 : undefined}
         {...(search
           ? {
               searchable: true,
