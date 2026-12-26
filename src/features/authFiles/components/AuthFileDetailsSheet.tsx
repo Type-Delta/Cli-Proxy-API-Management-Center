@@ -399,11 +399,7 @@ export function AuthFileDetailsSheet(props: AuthFileDetailsSheetProps) {
                   {quotaReserveProviderType(editor.providerKey) && (
                     <QuotaReserveEditor
                       providerKey={editor.providerKey}
-                      credential={{
-                        name: editor.fileName,
-                        type: editor.providerKey,
-                        provider: editor.providerKey,
-                      }}
+                      credential={editor.file}
                       reserves={editor.quotaReserves}
                       bypassKeys={editor.quotaReserveBypassKeys}
                       disabled={disableControls || editor.saving}

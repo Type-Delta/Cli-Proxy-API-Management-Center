@@ -2646,3 +2646,13 @@ The chart aggregates only the window that the provider summary uses, so a reset 
 **Recorded validation:** On 2026-12-26, replaying seven days of recorded samples left no gap for four providers, where three had 17, 36 and 2.
 
 **Last updated:** 2026-12-26
+
+### DL102 — Quota bars in the credential settings sheet
+
+The sheet hands the listed credential to the quota-reserve editor. It used to pass only a name and type, so loading the bars failed with "missing auth_index" unless another page had already cached that credential's quota, as is always the case for a new credential.
+
+**Implementation evidence:** `src/features/authFiles/components/AuthFileDetailsSheet.tsx`, `src/features/authFiles/hooks/useAuthFilesPrefixProxyEditor.ts`.
+
+**Recorded validation:** On 2026-12-26, in headless Chrome, uploading a credential and loading its bars failed on the previous build and sent the credential's index on this one.
+
+**Last updated:** 2026-12-26

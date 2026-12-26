@@ -72,6 +72,8 @@ export type PrefixProxyEditorFieldValue =
 
 export type PrefixProxyEditorState = {
   policy?: CredentialPolicyDraft;
+  /** The listed credential the editor opened with; quota loads need its auth index. */
+  file: AuthFileItem;
   fileName: string;
   fileInfoText: string;
   loading: boolean;
@@ -613,6 +615,7 @@ export function useAuthFilesPrefixProxyEditor(
       revision === apiClient.getConnectionRevision() && requestId === editorRequestRef.current;
 
     setPrefixProxyEditor({
+      file,
       fileName: name,
       fileInfoText: JSON.stringify(file, null, 2),
       loading: true,

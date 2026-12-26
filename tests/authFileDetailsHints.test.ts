@@ -23,6 +23,7 @@ const copy = en.auth_files;
 const noop = () => {};
 
 const editor = (providerKey: string): PrefixProxyEditorState => ({
+  file: { name: `${providerKey}.json`, type: providerKey, authIndex: 'idx' },
   fileName: `${providerKey}.json`,
   fileInfoText: '{}',
   loading: false,
