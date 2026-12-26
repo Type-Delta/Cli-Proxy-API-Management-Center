@@ -16,6 +16,8 @@ import {
 import { visitTotal } from '@/features/liveHandle/visitTotal';
 import { credentialBrand, modelLogo } from '@/features/liveHandle/liveBrands';
 import { followLiveFeed } from '@/features/liveHandle/useLiveSnapshot';
+import { QUOTA_PROVIDER_TYPES, getAuthFileIcon } from '@/features/authFiles/constants';
+import { TYPE_COLORS } from '@/utils/quota';
 
 const T0 = Date.parse('2026-11-18T12:00:00.000Z');
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -258,6 +260,31 @@ describe('live handle model', () => {
     expect(gateway.logo?.darkSrc).toBeTruthy();
     expect(gateway.tint).toBeNull();
     expect(credentialBrand('some-new-executor')).toEqual({ logo: null, tint: null });
+  });
+  test('every quota provider keeps its branded icon through the compat executor name', () => {
+    for (const provider of QUOTA_PROVIDER_TYPES) {
+      const light = getAuthFileIcon(provider, 'light');
+      const dark = getAuthFileIcon(provider, 'dark');
+      const names =
+        provider === 'plugin'
+          ? [provider]
+          : [provider, `openai-compatible-${provider.replaceAll('-', ' ')}`];
+      for (const name of names) {
+        const brand = credentialBrand(name);
+        expect(brand.logo?.src).toBe(light ?? undefined);
+        expect(brand.logo?.darkSrc ?? brand.logo?.src).toBe(dark ?? undefined);
+        const colors = TYPE_COLORS[provider];
+        expect(brand.tint).toEqual(
+          colors ? { light: colors.light.text, dark: (colors.dark ?? colors.light).text } : null
+        );
+      }
+    }
+  });
+  test('OpenCode Go uses its provider logo instead of the generic compatibility mark', () => {
+    const opencode = credentialBrand('openai-compatible-opencode go');
+    expect(opencode).toEqual(credentialBrand('opencode-go'));
+    expect(opencode.logo?.src).toBe(getAuthFileIcon('opencode-go', 'light'));
+    expect(opencode.logo?.src).not.toBe(credentialBrand('openai-compatible-gateway').logo?.src);
   });
 });
 

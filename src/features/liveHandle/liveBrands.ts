@@ -1,5 +1,5 @@
 import { resolveModelLogo } from '@/features/analytics/views/leaderboard/mascots';
-import { AUTH_FILE_ICONS } from '@/features/authFiles/constants';
+import { AUTH_FILE_ICONS, getAuthFileIcon } from '@/features/authFiles/constants';
 import { PROVIDER_LOGOS } from '@/features/providers/brandLogos';
 import { normalizeOAuthProviderKey } from '@/utils/providerKeys';
 import { TYPE_COLORS } from '@/utils/quota';
@@ -24,6 +24,32 @@ const EXECUTOR_ALIASES: Record<string, string> = {
   opencode: 'opencode-go',
 };
 
+const compactProviderKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+const ICON_PROVIDER_KEYS = Object.keys(AUTH_FILE_ICONS).filter(
+  (key) => key !== 'empty' && key !== 'unknown'
+);
+const ICON_PROVIDER_BY_COMPACT = new Map(
+  ICON_PROVIDER_KEYS.map((key) => [compactProviderKey(key), key])
+);
+
+/** Resolve an OpenAI-compatible executor suffix to the provider key the Quota page uses. */
+function resolveBrandProvider(provider: string): { key: string; compatible: boolean } {
+  const normalized = normalizeOAuthProviderKey(provider);
+  if (normalized.startsWith('openai-compatible-')) {
+    const suffix = normalized.slice('openai-compatible-'.length);
+    const candidate = ICON_PROVIDER_BY_COMPACT.get(compactProviderKey(suffix));
+    return { key: candidate ?? normalized, compatible: !candidate };
+  }
+  if (normalized === 'openai' || normalized === 'openai-compatibility') {
+    return { key: normalized, compatible: true };
+  }
+  const alias = EXECUTOR_ALIASES[normalized] ?? normalized;
+  return {
+    key: ICON_PROVIDER_BY_COMPACT.get(compactProviderKey(alias)) ?? alias,
+    compatible: false,
+  };
+}
+
 /**
  * Lab logo for a model node. Aliases such as `luna` name no family, so the upstream model the
  * credential actually ran is tried next.
@@ -36,20 +62,16 @@ export const modelLogo = (requested: string, upstream = ''): NodeLogo | null =>
  * the auth-file icons and provider type colours so a credential looks the same across pages.
  */
 export function credentialBrand(provider: string): CredentialBrand {
-  const normalized = normalizeOAuthProviderKey(provider);
-  if (normalized.startsWith('openai-compatible') || normalized === 'openai') {
+  const { key, compatible } = resolveBrandProvider(provider);
+  if (compatible) {
     const { src, darkSrc } = PROVIDER_LOGOS.openaiCompatibility;
     return { logo: { src, darkSrc }, tint: null };
   }
-  const key = EXECUTOR_ALIASES[normalized] ?? normalized;
-  const icon = AUTH_FILE_ICONS[key];
+  const light = getAuthFileIcon(key, 'light');
+  const dark = getAuthFileIcon(key, 'dark');
   const colors = TYPE_COLORS[key];
   return {
-    logo: !icon
-      ? null
-      : typeof icon === 'string'
-        ? { src: icon }
-        : { src: icon.light, darkSrc: icon.dark },
+    logo: !light ? null : { src: light, ...(dark && dark !== light ? { darkSrc: dark } : {}) },
     tint: colors ? { light: colors.light.text, dark: (colors.dark ?? colors.light).text } : null,
   };
 }

@@ -2656,3 +2656,13 @@ The sheet hands the listed credential to the quota-reserve editor. It used to pa
 **Recorded validation:** On 2026-12-26, in headless Chrome, uploading a credential and loading its bars failed on the previous build and sent the credential's index on this one.
 
 **Last updated:** 2026-12-26
+
+### DL105 — Live Handle credential logos match the Quota page
+
+Credential nodes resolve OpenAI-compatible executor names such as `openai-compatible-opencode go` to the provider type the Quota page uses, and take the logo and tint from there. Only unknown compatible providers keep the generic mark.
+
+**Implementation evidence:** `src/features/liveHandle/liveBrands.ts`; tests: `tests/liveHandle.test.ts`.
+
+**Recorded validation:** On 2026-12-26, tests cover every quota provider under both names, and the OpenCode Go node was checked in headless Chrome at desktop and phone width in light and dark themes.
+
+**Last updated:** 2026-12-26
