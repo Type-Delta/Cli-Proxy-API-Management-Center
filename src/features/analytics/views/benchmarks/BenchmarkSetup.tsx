@@ -287,19 +287,17 @@ function StatusCard({
         await act('cancel', () => benchmarksApi.cancel(id));
       },
     });
-  const running = active?.targets.filter(({ state }) => state === 'running') ?? [];
+  const running = active?.targets.filter((entry) => entry.running > 0) ?? [];
   const activity = active ? activeStateLine(active, t, locale) : '';
-  const runningIds = new Set(running.map(({ target }) => target.id));
-  const remaining = active
-    ? active.targets.filter(({ done, total, target }) => done < total && !runningIds.has(target.id))
-        .length
-    : 0;
+  const remaining =
+    active?.targets.filter(({ done, total, state }) => done < total && state !== 'running')
+      .length ?? 0;
 
   let headline: string;
   if (active && running.length === 1) {
     const current = running[0];
     headline = t(paused ? 'analytics.benchmarks.now_paused' : 'analytics.benchmarks.now_running', {
-      current: Math.min(current.done + 1, current.total),
+      current: Math.min(current.done + current.settling + 1, current.total),
       total: current.total,
       model: targetName(current.target),
     });
@@ -311,12 +309,18 @@ function StatusCard({
         tasks: active.parallel.running,
       }
     );
+  } else if (active && paused) {
+    headline = t('analytics.benchmarks.now_schedule_paused');
   } else if (active?.wait?.reason === 'quota') {
     headline = t('analytics.benchmarks.now_waiting_quota');
   } else if (active?.wait?.reason === 'host') {
     headline = t('analytics.benchmarks.now_waiting_host');
-  } else if (active) headline = t('analytics.benchmarks.now_finishing');
-  else if (paused) headline = t('analytics.benchmarks.now_schedule_paused');
+  } else if (active) {
+    const pending = active.targets.some((entry) => entry.done + entry.settling < entry.total);
+    headline = t(
+      pending ? 'analytics.benchmarks.now_starting' : 'analytics.benchmarks.now_finishing'
+    );
+  } else if (paused) headline = t('analytics.benchmarks.now_schedule_paused');
   else if (status.next_run_at)
     headline = t('analytics.benchmarks.now_next', {
       time: formatDateTime(status.next_run_at, locale, status.settings.time_zone),
