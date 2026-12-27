@@ -2005,7 +2005,7 @@
       "resource_source": "Source",
       "resource_used_of_total": "{{used}} GB of {{total}} GB",
       "resource_total": "{{name}} total: {{value}} GB",
-      "resource_cpu_limit": "{{n}}% CPU limit",
+      "resource_cpu_threshold": "{{n}}% CPU threshold",
       "resource_offline_chart_hint": "No data since {{time}}. Gaps in the chart mean the runner was offline.",
       "resource_running_tasks": "Running tasks",
       "resource_no_tasks": "No task is using resources in the latest sample.",

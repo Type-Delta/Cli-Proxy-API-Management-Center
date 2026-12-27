@@ -2005,7 +2005,7 @@
       "resource_source": "Kaynak",
       "resource_used_of_total": "{{total}} GB içinden {{used}} GB kullanıldı",
       "resource_total": "{{name}} toplamı: {{value}} GB",
-      "resource_cpu_limit": "%{{n}} CPU sınırı",
+      "resource_cpu_threshold": "%{{n}} CPU eşiği",
       "resource_offline_chart_hint": "{{time}} sonrasında veri yok. Grafikteki boşluklar çalıştırıcının çevrimdışı olduğunu gösterir.",
       "resource_running_tasks": "Çalışan görevler",
       "resource_no_tasks": "Son örnekte kaynak kullanan görev yok.",

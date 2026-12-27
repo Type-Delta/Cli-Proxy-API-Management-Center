@@ -846,7 +846,7 @@ export function runnerResourceChartOptions(
             label: {
               color: palette?.textTertiary,
               position: 'insideEndTop',
-              formatter: t('analytics.benchmarks.resource_cpu_limit', { n: 60 }),
+              formatter: t('analytics.benchmarks.resource_cpu_threshold', { n: 60 }),
             },
             data: [{ yAxis: 60 }],
           },

@@ -2005,7 +2005,7 @@
       "resource_source": "來源",
       "resource_used_of_total": "已用 {{used}} GB，共 {{total}} GB",
       "resource_total": "{{name}} 總計：{{value}} GB",
-      "resource_cpu_limit": "{{n}}% CPU 上限",
+      "resource_cpu_threshold": "{{n}}% CPU 閾值",
       "resource_offline_chart_hint": "{{time}} 後沒有資料。圖表斷口表示執行器離線。",
       "resource_running_tasks": "執行中的任務",
       "resource_no_tasks": "最新取樣中沒有任務占用資源。",

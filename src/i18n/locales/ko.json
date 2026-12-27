@@ -2005,7 +2005,7 @@
       "resource_source": "출처",
       "resource_used_of_total": "{{total}}GB 중 {{used}}GB 사용",
       "resource_total": "{{name}} 전체: {{value}}GB",
-      "resource_cpu_limit": "CPU 한도 {{n}}%",
+      "resource_cpu_threshold": "CPU 임계값 {{n}}%",
       "resource_offline_chart_hint": "{{time}} 이후 데이터가 없습니다. 차트의 빈 구간은 러너가 오프라인이었음을 뜻합니다.",
       "resource_running_tasks": "실행 중인 작업",
       "resource_no_tasks": "최신 샘플에서 리소스를 쓰는 작업이 없습니다.",

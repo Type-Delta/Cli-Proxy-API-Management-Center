@@ -2005,7 +2005,7 @@
       "resource_source": "Nguồn",
       "resource_used_of_total": "Đã dùng {{used}} GB trên {{total}} GB",
       "resource_total": "Tổng của {{name}}: {{value}} GB",
-      "resource_cpu_limit": "Giới hạn CPU {{n}}%",
+      "resource_cpu_threshold": "Ngưỡng CPU {{n}}%",
       "resource_offline_chart_hint": "Không có dữ liệu sau {{time}}. Khoảng trống trong biểu đồ nghĩa là máy chạy đã ngoại tuyến.",
       "resource_running_tasks": "Tác vụ đang chạy",
       "resource_no_tasks": "Không có tác vụ nào dùng tài nguyên trong số đo mới nhất.",

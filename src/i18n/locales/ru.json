@@ -2005,7 +2005,7 @@
       "resource_source": "Источник",
       "resource_used_of_total": "Использовано {{used}} ГБ из {{total}} ГБ",
       "resource_total": "Всего у {{name}}: {{value}} ГБ",
-      "resource_cpu_limit": "Предел CPU {{n}}%",
+      "resource_cpu_threshold": "Порог CPU {{n}}%",
       "resource_offline_chart_hint": "После {{time}} данных нет. Разрыв на графике означает, что исполнитель был не в сети.",
       "resource_running_tasks": "Выполняющиеся задачи",
       "resource_no_tasks": "В последнем отчёте задачи не используют ресурсы.",
