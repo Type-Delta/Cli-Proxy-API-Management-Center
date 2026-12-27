@@ -1964,7 +1964,6 @@
       "hold_memory": "正在等記憶體：下一個任務需要 {{needed}} GB，目前可用 {{available}} GB。",
       "hold_cpu": "正在等 CPU 使用率降到 60% 以下，目前為 {{value}}%。",
       "hold_measuring": "正在等待新的資源測量結果。",
-      "hold_serial": "此模型一次只執行一個任務。",
       "hold_draining": "正在等待同一模型以其他供應商選擇執行的任務結束。",
       "hold_limit": "所有任務位置都在使用中。",
       "no_task_running": "目前沒有任務在執行。",

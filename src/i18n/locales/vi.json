@@ -1964,7 +1964,6 @@
       "hold_memory": "Đang chờ bộ nhớ: tác vụ tiếp theo cần {{needed}} GB, còn trống {{available}} GB.",
       "hold_cpu": "Đang chờ mức dùng CPU xuống dưới 60%. Hiện tại là {{value}}%.",
       "hold_measuring": "Đang chờ số đo tài nguyên mới.",
-      "hold_serial": "Mô hình này chạy một tác vụ mỗi lần.",
       "hold_draining": "Đang chờ tác vụ của cùng mô hình chạy với lựa chọn nhà cung cấp khác kết thúc.",
       "hold_limit": "Tất cả vị trí tác vụ đang được dùng.",
       "no_task_running": "Hiện không có tác vụ nào đang chạy.",

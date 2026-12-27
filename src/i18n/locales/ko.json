@@ -1964,7 +1964,6 @@
       "hold_memory": "메모리 대기 중: 다음 작업에는 {{needed}}GB가 필요하고 {{available}}GB가 남아 있습니다.",
       "hold_cpu": "CPU 사용량이 60% 아래로 내려가기를 기다립니다. 현재 {{value}}%입니다.",
       "hold_measuring": "새 리소스 측정값을 기다립니다.",
-      "hold_serial": "이 모델은 한 번에 작업 하나만 실행합니다.",
       "hold_draining": "같은 모델을 다른 공급자 선택으로 실행 중인 작업이 끝나기를 기다립니다.",
       "hold_limit": "모든 작업 자리가 사용 중입니다.",
       "no_task_running": "현재 실행 중인 작업이 없습니다.",

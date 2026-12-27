@@ -32,7 +32,6 @@ const HOLDS = new Set<BenchmarkHold>([
   'measuring',
   'memory',
   'cpu',
-  'serial',
   'quota',
   'draining',
 ]);

@@ -1964,7 +1964,6 @@
       "hold_memory": "Waiting for memory: the next task needs {{needed}} GB, {{available}} GB is free.",
       "hold_cpu": "Waiting for CPU use to fall below 60%. It is at {{value}}%.",
       "hold_measuring": "Waiting for fresh resource measurements.",
-      "hold_serial": "This model runs one task at a time.",
       "hold_draining": "Waiting for another provider choice of the same model to finish.",
       "hold_limit": "All task slots are in use.",
       "no_task_running": "No task is running right now.",

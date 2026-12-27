@@ -1964,7 +1964,6 @@
       "hold_memory": "Bellek bekleniyor: sıradaki görev {{needed}} GB istiyor, {{available}} GB boş.",
       "hold_cpu": "CPU kullanımının %60 altına inmesi bekleniyor. Şu an %{{value}}.",
       "hold_measuring": "Yeni kaynak ölçümleri bekleniyor.",
-      "hold_serial": "Bu model aynı anda tek görev çalıştırır.",
       "hold_draining": "Aynı modelin farklı sağlayıcı seçimiyle çalışan görevinin bitmesi bekleniyor.",
       "hold_limit": "Tüm görev yerleri kullanımda.",
       "no_task_running": "Şu anda çalışan görev yok.",

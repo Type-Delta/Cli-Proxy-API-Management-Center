@@ -60,8 +60,7 @@ export type BenchmarkEstimate = {
   basis: 'current' | 'history' | 'other_models' | 'mixed';
 };
 
-export type BenchmarkHold =
-  '' | 'limit' | 'measuring' | 'memory' | 'cpu' | 'serial' | 'quota' | 'draining';
+export type BenchmarkHold = '' | 'limit' | 'measuring' | 'memory' | 'cpu' | 'quota' | 'draining';
 
 export type BenchmarkResourcePool = {
   /** All processors together, 0 to 100. */

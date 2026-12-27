@@ -223,15 +223,13 @@ function activeStateLine(
           })
         : hold === 'measuring'
           ? t('analytics.benchmarks.hold_measuring')
-          : hold === 'serial'
-            ? t('analytics.benchmarks.hold_serial')
-            : hold === 'draining'
-              ? t('analytics.benchmarks.hold_draining')
-              : hold === 'limit'
-                ? t('analytics.benchmarks.hold_limit')
-                : hold === 'quota'
-                  ? t('analytics.benchmarks.hold_quota')
-                  : '';
+          : hold === 'draining'
+            ? t('analytics.benchmarks.hold_draining')
+            : hold === 'limit'
+              ? t('analytics.benchmarks.hold_limit')
+              : hold === 'quota'
+                ? t('analytics.benchmarks.hold_quota')
+                : '';
   if (active.wait?.reason === 'quota') {
     return (
       (active.wait.retry_at
