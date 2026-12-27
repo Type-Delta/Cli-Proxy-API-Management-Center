@@ -130,7 +130,12 @@ export function BenchmarkSetup() {
               />
               <div className={styles.stack}>
                 <CredentialsCard settings={settings} onChange={setDraft} />
-                <RunnerCard status={status} editable={fullAccess} refresh={live.refresh} />
+                <RunnerCard
+                  status={status}
+                  editable={fullAccess}
+                  refresh={live.refresh}
+                  onRetryUpdate={() => act('runner-update', benchmarksApi.retryRunnerUpdate)}
+                />
               </div>
             </div>
           </fieldset>
@@ -805,16 +810,58 @@ function CredentialsCard({
   );
 }
 
+/** What happens to the runner's own version. Nothing when it is the one this CPA wants. */
+function RunnerUpdate({
+  runner,
+  running,
+}: {
+  runner: BenchmarkStatus['runner'];
+  running: boolean;
+}) {
+  const { t } = useTranslation();
+  const { update } = runner;
+  if (!update) {
+    const outdated =
+      runner.version &&
+      runner.wanted_version &&
+      runner.version !== runner.wanted_version &&
+      !runner.self_updates;
+    return outdated ? (
+      <p className={styles.runnerUpdate}>
+        {t('analytics.benchmarks.runner_update_manual', { version: runner.wanted_version })}
+      </p>
+    ) : null;
+  }
+  const failed = update.state === 'failed';
+  const text = t(
+    `analytics.benchmarks.runner_update_${
+      update.state === 'ready' && !running ? 'installing' : update.state
+    }`,
+    { version: update.version }
+  );
+  return (
+    <div className={styles.runnerUpdate} data-failed={failed} role="status">
+      <p>
+        {failed ? <strong>{text}</strong> : text}
+        {failed && update.error && <span>{update.error}</span>}
+      </p>
+    </div>
+  );
+}
+
 function RunnerCard({
   status,
   editable,
   refresh,
+  onRetryUpdate,
 }: {
   status: BenchmarkStatus;
   editable: boolean;
   refresh: () => Promise<void>;
+  onRetryUpdate: () => Promise<unknown>;
 }) {
   const { t, i18n } = useTranslation();
+  const [retrying, setRetrying] = useState(false);
   const notify = useNotificationStore((state) => state.showNotification);
   const confirm = useNotificationStore((state) => state.showConfirmation);
   const apiBase = useAuthStore((state) => state.apiBase);
@@ -859,39 +906,64 @@ function RunnerCard({
           <dt>{t('analytics.benchmarks.runner')}</dt>
           <dd>
             <i className={styles.dot} data-online={runner.online} aria-hidden="true" />
-            {runner.online
-              ? t('analytics.benchmarks.runner_online', { host: runner.host })
-              : runner.last_seen_at
-                ? t('analytics.benchmarks.runner_last_seen', {
-                    host: runner.host,
-                    time: formatDateTime(runner.last_seen_at, i18n.resolvedLanguage),
-                  })
-                : t('analytics.benchmarks.runner_never')}
+            {!runner.online && runner.update?.state === 'installing'
+              ? t('analytics.benchmarks.runner_restarting', { host: runner.host })
+              : runner.online
+                ? t('analytics.benchmarks.runner_online', { host: runner.host })
+                : runner.last_seen_at
+                  ? t('analytics.benchmarks.runner_last_seen', {
+                      host: runner.host,
+                      time: formatDateTime(runner.last_seen_at, i18n.resolvedLanguage),
+                    })
+                  : t('analytics.benchmarks.runner_never')}
           </dd>
         </div>
+        {runner.version && (
+          <div>
+            <dt>{t('analytics.benchmarks.runner_version')}</dt>
+            <dd>
+              <code>{runner.version}</code>
+            </dd>
+          </div>
+        )}
       </dl>
+      <RunnerUpdate runner={runner} running={Boolean(status.active)} />
       {editable && (
-        <Button
-          variant="secondary"
-          loading={creating}
-          onClick={() =>
-            runner.configured
-              ? confirm({
-                  title: t('analytics.benchmarks.replace_token'),
+        <div className={styles.actions}>
+          {runner.update?.state === 'failed' && (
+            <Button
+              variant="secondary"
+              loading={retrying}
+              onClick={() => {
+                setRetrying(true);
+                void onRetryUpdate().finally(() => setRetrying(false));
+              }}
+            >
+              {t('analytics.benchmarks.try_again')}
+            </Button>
+          )}
+          {runner.configured ? (
+            <Button
+              variant="danger"
+              loading={creating}
+              onClick={() =>
+                confirm({
+                  title: t('analytics.benchmarks.rotate_token'),
                   message: t(runnerTokenWarningKey(Boolean(status.active))),
-                  confirmText: t('analytics.benchmarks.replace_token'),
+                  confirmText: t('analytics.benchmarks.rotate_token'),
                   variant: 'danger',
                   onConfirm: create,
                 })
-              : void create()
-          }
-        >
-          {t(
-            runner.configured
-              ? 'analytics.benchmarks.replace_token'
-              : 'analytics.benchmarks.connect_runner'
+              }
+            >
+              {t('analytics.benchmarks.rotate_token')}
+            </Button>
+          ) : (
+            <Button variant="secondary" loading={creating} onClick={() => void create()}>
+              {t('analytics.benchmarks.connect_runner')}
+            </Button>
           )}
-        </Button>
+        </div>
       )}
       <Modal
         open={Boolean(token)}

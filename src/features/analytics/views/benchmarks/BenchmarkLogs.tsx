@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { Link } from 'react-router-dom';
+import { IconAlertTriangle } from '@/components/ui/icons';
 import { Pagination } from '@/components/ui/Pagination';
 import { Select } from '@/components/ui/Select';
 import { Sheet } from '@/components/ui/Sheet';
@@ -44,6 +45,7 @@ const RESULT_FILTERS = [
   'running',
   'stopped',
   'retried',
+  'flagged',
 ] as const;
 const RESULT_TONE: Record<BenchmarkLogEntry['result'], PillTone> = {
   pass: 'success',
@@ -274,7 +276,7 @@ const Total = ({ label, value }: { label: string; value: string }) => (
   </div>
 );
 
-/** The result, with the reason and a postponed mark on a second line so the column stays narrow. */
+/** The result, with the reason and other marks on a second line so the column stays narrow. */
 function ResultPill({ entry }: { entry: BenchmarkLogEntry }) {
   const { t } = useTranslation();
   const reason =
@@ -282,6 +284,7 @@ function ResultPill({ entry }: { entry: BenchmarkLogEntry }) {
     t(`analytics.benchmarks.reason_${entry.reason}`, {
       defaultValue: entry.reason.replace(/_/g, ' '),
     });
+  const flagged = Boolean(entry.findings?.length);
   return (
     <span className={styles.resultStatus}>
       <StatusPill
@@ -296,6 +299,12 @@ function ResultPill({ entry }: { entry: BenchmarkLogEntry }) {
           {[reason, entry.postponed && t('analytics.benchmarks.postponed')]
             .filter(Boolean)
             .join(' · ')}
+        </span>
+      )}
+      {flagged && (
+        <span className={styles.flagged} title={t('analytics.benchmarks.flagged_hint')}>
+          <IconAlertTriangle size={12} aria-hidden />
+          {t('analytics.benchmarks.result_flagged')}
         </span>
       )}
     </span>
@@ -413,6 +422,34 @@ function LogSheet({
             />
           </dl>
         </Section>
+        {shown.case && shown.ended_at && (
+          <Section title={t('analytics.benchmarks.answer_check')}>
+            {shown.findings?.length ? (
+              <>
+                <p className={styles.note}>{t('analytics.benchmarks.flagged_hint')}</p>
+                <ul className={styles.findings}>
+                  {shown.findings.map((finding) => (
+                    <li key={finding.kind}>
+                      <strong>
+                        {t(`analytics.benchmarks.finding_${finding.kind}`)}
+                        {finding.count > 1 && ` × ${formatNumber(finding.count, locale)}`}
+                      </strong>
+                      <code>{finding.example}</code>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p className={styles.note}>
+                {t(
+                  shown.findings
+                    ? 'analytics.benchmarks.answer_check_clean'
+                    : 'analytics.benchmarks.answer_check_missing'
+                )}
+              </p>
+            )}
+          </Section>
+        )}
         <Section title={t('analytics.benchmarks.model_and_cli')}>
           <dl className={detailStyles.factGrid}>
             <Fact label={t('analytics.benchmarks.requested_model')} value={target.model} mono />

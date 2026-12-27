@@ -97,6 +97,10 @@ function EventSentence({
       return <>{t('analytics.benchmarks.event_runner_online')}</>;
     case 'runner_offline':
       return <>{t('analytics.benchmarks.event_runner_offline')}</>;
+    case 'runner_updated':
+      return <>{t('analytics.benchmarks.event_runner_updated', { version: event.detail ?? '' })}</>;
+    case 'runner_update_failed':
+      return <>{t('analytics.benchmarks.event_runner_update_failed')}</>;
   }
 }
 
@@ -124,9 +128,13 @@ export function BenchmarkActivity({
         <ol className={styles.activity}>
           {sorted.map((event) => {
             const tone =
-              event.kind === 'runner_offline' || event.kind === 'model_skipped'
+              event.kind === 'runner_offline' ||
+              event.kind === 'runner_update_failed' ||
+              event.kind === 'model_skipped'
                 ? 'warning'
-                : event.kind === 'runner_online' || event.kind === 'model_resumed'
+                : event.kind === 'runner_online' ||
+                    event.kind === 'runner_updated' ||
+                    event.kind === 'model_resumed'
                   ? 'success'
                   : 'neutral';
             return (

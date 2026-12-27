@@ -100,7 +100,9 @@ export type BenchmarkEventKind =
   | 'waiting_quota'
   | 'waiting_host'
   | 'runner_online'
-  | 'runner_offline';
+  | 'runner_offline'
+  | 'runner_updated'
+  | 'runner_update_failed';
 
 export type BenchmarkEvent = {
   id: number;
@@ -136,6 +138,13 @@ export type BenchmarkTelemetry = {
   id: string;
   samples: BenchmarkResourceSample[];
   events: BenchmarkEvent[];
+};
+
+export type BenchmarkRunnerUpdate = {
+  version: string;
+  /** `ready` waits until no run is active. `failed` waits for a retry or another version. */
+  state: 'downloading' | 'ready' | 'installing' | 'failed';
+  error?: string;
 };
 
 export type BenchmarkStatus = {
@@ -177,6 +186,11 @@ export type BenchmarkStatus = {
     version: string;
     suite_revision: string;
     task_count: number;
+    /** The runner version this CPA was built with. Empty when unknown. */
+    wanted_version: string;
+    /** False for runners that have to be replaced by hand. */
+    self_updates: boolean;
+    update: BenchmarkRunnerUpdate | null;
   };
   key: { id: string; label: string; present: boolean; active: boolean };
 };
@@ -284,6 +298,21 @@ export type BenchmarkUsage = {
   credential_ids?: string[];
 };
 
+export const BENCHMARK_FINDING_KINDS = [
+  'fix_commit',
+  'github',
+  'web_tool',
+  'download',
+  'package',
+] as const;
+
+/** A way the model may have looked for the published fix. It never changes the score. */
+export type BenchmarkFinding = {
+  kind: (typeof BENCHMARK_FINDING_KINDS)[number];
+  count: number;
+  example: string;
+};
+
 export type BenchmarkLogEntry = {
   id: string;
   set_id: string;
@@ -309,6 +338,8 @@ export type BenchmarkLogEntry = {
   ended_at: string | null;
   agent_ms: number;
   usage: BenchmarkUsage | null;
+  /** Null when the transcript was not checked. */
+  findings: BenchmarkFinding[] | null;
 };
 
 export type BenchmarkLogPage = {

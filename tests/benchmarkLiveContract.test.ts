@@ -101,8 +101,19 @@ describe('benchmark API compatibility normalization', () => {
           agent_ms: 300000,
           usage: null,
         },
+        {
+          id: 'set:1:1',
+          target: { id: 'gpt-6.2-sol@high', model: 'gpt-6.2-sol', effort: 'high' },
+          result: 'pass',
+          scan: {
+            findings: [
+              { kind: 'github', count: 2, example: 'curl https://github.com/a/b' },
+              { kind: 'later_kind', count: 1, example: '' },
+            ],
+          },
+        },
       ],
-      total: 1,
+      total: 2,
       totals: {},
     } as never);
     restore.push(() => read.mockRestore());
@@ -113,7 +124,11 @@ describe('benchmark API compatibility normalization', () => {
       resources: null,
       has_telemetry: false,
       detail: undefined,
+      findings: null,
     });
+    expect(page.entries[1].findings).toEqual([
+      { kind: 'github', count: 2, example: 'curl https://github.com/a/b' },
+    ]);
     expect(page.totals).toEqual({
       cost_usd: 0,
       tokens: 0,

@@ -729,6 +729,34 @@
   }
 }
 
+.runnerUpdate {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: $radius-md;
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+
+  &[data-failed='true'] {
+    border-color: var(--warning-border);
+    background: var(--warning-bg);
+    color: var(--warning-text);
+  }
+
+  p {
+    display: grid;
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  span::first-letter {
+    text-transform: uppercase;
+  }
+}
+
 .dot {
   flex: none;
   width: 8px;
@@ -970,6 +998,38 @@
   padding-left: 2px;
   color: var(--text-secondary);
   font-size: 11px;
+}
+
+.flagged {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 2px;
+  color: var(--warning-text);
+  font-size: 11px;
+}
+
+.findings {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+
+  li {
+    display: grid;
+    gap: 4px;
+  }
+
+  code {
+    padding: 8px 10px;
+    border-radius: $radius-md;
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
 }
 
 .runnerDetail {

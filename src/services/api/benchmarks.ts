@@ -2,6 +2,7 @@ import type {
   BenchmarkEvent,
   BenchmarkEstimate,
   BenchmarkHold,
+  BenchmarkFinding,
   BenchmarkLogEntry,
   BenchmarkLogPage,
   BenchmarkLogQuery,
@@ -9,6 +10,7 @@ import type {
   BenchmarkResourcePool,
   BenchmarkResourceSample,
   BenchmarkResultsResponse,
+  BenchmarkRunnerUpdate,
   BenchmarkSettings,
   BenchmarkStatus,
   BenchmarkStreamMessage,
@@ -17,6 +19,7 @@ import type {
   BenchmarkTaskResources,
   BenchmarkTelemetry,
 } from '@/types';
+import { BENCHMARK_FINDING_KINDS } from '@/types/benchmarks';
 import { isRecord } from '@/utils/helpers';
 import { apiClient } from './client';
 import { readEventStream } from './eventStream';
@@ -46,6 +49,8 @@ const EVENT_KINDS = new Set<BenchmarkEvent['kind']>([
   'waiting_host',
   'runner_online',
   'runner_offline',
+  'runner_updated',
+  'runner_update_failed',
 ]);
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
@@ -201,6 +206,9 @@ const normalizeStatus = (value: unknown): BenchmarkStatus => {
       version: text(runner.version),
       suite_revision: text(runner.suite_revision),
       task_count: integer(runner.task_count),
+      wanted_version: text(runner.wanted_version),
+      self_updates: bool(runner.self_updates),
+      update: normalizeRunnerUpdate(runner.update),
     },
     key: {
       id: text(key.id),
@@ -280,6 +288,25 @@ const normalizeTaskResources = (value: unknown): BenchmarkTaskResources | null =
   };
 };
 
+const normalizeRunnerUpdate = (value: unknown): BenchmarkRunnerUpdate | null => {
+  if (!isRecord(value)) return null;
+  const { state } = value;
+  return state === 'downloading' ||
+    state === 'ready' ||
+    state === 'installing' ||
+    state === 'failed'
+    ? { version: text(value.version), state, error: optionalText(value.error) }
+    : null;
+};
+
+const normalizeFindings = (scan: unknown): BenchmarkFinding[] | null => {
+  if (!isRecord(scan) || !Array.isArray(scan.findings)) return null;
+  return scan.findings.flatMap((value) => {
+    const kind = isRecord(value) && BENCHMARK_FINDING_KINDS.find((known) => known === value.kind);
+    return kind ? [{ kind, count: integer(value.count), example: text(value.example) }] : [];
+  });
+};
+
 const normalizeLogEntry = (value: unknown): BenchmarkLogEntry | null => {
   if (!isRecord(value)) return null;
   const target = normalizeTarget(value.target);
@@ -314,6 +341,7 @@ const normalizeLogEntry = (value: unknown): BenchmarkLogEntry | null => {
     ended_at: nullableText(value.ended_at),
     agent_ms: nonNegative(value.agent_ms),
     usage: isRecord(value.usage) ? (value.usage as BenchmarkLogEntry['usage']) : null,
+    findings: normalizeFindings(value.scan),
   };
 };
 
@@ -447,6 +475,8 @@ export const benchmarksApi = {
   /** Naming the run keeps a late confirmation from stopping the next one. */
   cancel: async (setId: string) =>
     normalizeStatus(await apiClient.post<unknown>(`${BASE}/cancel`, { set_id: setId })),
+  retryRunnerUpdate: async () =>
+    normalizeStatus(await apiClient.post<unknown>(`${BASE}/runner-update`, {})),
   /** The token is returned once; CPA keeps only its hash. */
   createRunnerToken: async () =>
     (await apiClient.post<unknown>(`${BASE}/runner-token`, {})) as { token: string },
