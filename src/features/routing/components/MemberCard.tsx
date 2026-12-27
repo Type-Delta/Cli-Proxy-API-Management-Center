@@ -1,7 +1,8 @@
 import { ProviderArtwork } from '@/components/common/ProviderArtwork';
-import { useEffect, useId, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
+import type { DragEvent, KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { IconEllipsis, IconGripVertical, IconLock } from '@/components/ui/icons';
+import { ActionMenu } from '@/components/ui/ActionMenu';
+import { IconGripVertical, IconLock } from '@/components/ui/icons';
 import { PROVIDER_LOGOS } from '@/features/providers/brandLogos';
 import type { ProviderBrand } from '@/features/providers/types';
 import { getAuthFileIcon } from '@/features/authFiles/constants';
@@ -60,49 +61,8 @@ export function MemberCard({
   onEditWeights,
 }: MemberCardProps) {
   const { t } = useTranslation();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuId = useId();
-  const rootRef = useRef<HTMLDivElement>(null);
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
   const icon = memberIcon(member, theme);
   const state = route?.state;
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    menuRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
-    const close = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setMenuOpen(false);
-    };
-    document.addEventListener('pointerdown', close);
-    return () => document.removeEventListener('pointerdown', close);
-  }, [menuOpen]);
-
-  const closeMenu = (restoreFocus: boolean) => {
-    setMenuOpen(false);
-    if (restoreFocus) menuButtonRef.current?.focus();
-  };
-
-  const runMenuAction = (action: () => void) => {
-    closeMenu(true);
-    action();
-  };
-
-  const handleMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Escape') {
-      event.stopPropagation();
-      closeMenu(true);
-      return;
-    }
-    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-    event.preventDefault();
-    const items = Array.from(
-      menuRef.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? []
-    );
-    const index = items.indexOf(document.activeElement as HTMLButtonElement);
-    const next = event.key === 'ArrowDown' ? index + 1 : index - 1;
-    items[(next + items.length) % items.length]?.focus();
-  };
 
   const handleHandleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key === 'ArrowUp' && canMoveUp) {
@@ -173,7 +133,6 @@ export function MemberCard({
 
   return (
     <div
-      ref={rootRef}
       className={className}
       draggable={!member.locked}
       onDragStart={handleDragStart}
@@ -229,57 +188,31 @@ export function MemberCard({
       ) : null}
       {chip ? <span className={styles.chip}>{chip}</span> : null}
 
-      <span className={styles.menuWrap}>
-        <button
-          ref={menuButtonRef}
-          type="button"
-          className={styles.menuButton}
-          aria-label={t('routing.member_actions', { name: member.name })}
-          aria-haspopup="menu"
-          aria-expanded={menuOpen}
-          aria-controls={menuOpen ? menuId : undefined}
-          onClick={() => setMenuOpen((open) => !open)}
-        >
-          <IconEllipsis size={16} />
-        </button>
-        {menuOpen ? (
-          <div
-            ref={menuRef}
-            id={menuId}
-            role="menu"
-            className={styles.menu}
-            onKeyDown={handleMenuKeyDown}
-          >
-            {member.locked ? <p className={styles.menuNote}>{t('routing.locked')}</p> : null}
-            <button
-              type="button"
-              role="menuitem"
-              disabled={member.locked || !canMoveUp}
-              onClick={() => runMenuAction(() => onStep(member.key, 'up'))}
-            >
-              {t('routing.move_up')}
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              disabled={member.locked || !canMoveDown}
-              onClick={() => runMenuAction(() => onStep(member.key, 'down'))}
-            >
-              {t('routing.move_down')}
-            </button>
-            {member.weights.length > 0 ? (
-              <button
-                type="button"
-                role="menuitem"
-                disabled={member.locked}
-                onClick={() => runMenuAction(() => onEditWeights(member.key))}
-              >
-                {t('routing.edit_weight')}
-              </button>
-            ) : null}
-          </div>
-        ) : null}
-      </span>
+      <ActionMenu
+        label={t('routing.member_actions', { name: member.name })}
+        note={member.locked ? t('routing.locked') : undefined}
+        items={[
+          {
+            label: t('routing.move_up'),
+            disabled: member.locked || !canMoveUp,
+            onSelect: () => onStep(member.key, 'up'),
+          },
+          {
+            label: t('routing.move_down'),
+            disabled: member.locked || !canMoveDown,
+            onSelect: () => onStep(member.key, 'down'),
+          },
+          ...(member.weights.length > 0
+            ? [
+                {
+                  label: t('routing.edit_weight'),
+                  disabled: member.locked,
+                  onSelect: () => onEditWeights(member.key),
+                },
+              ]
+            : []),
+        ]}
+      />
     </div>
   );
 }

@@ -1833,6 +1833,7 @@
       "pause": "Duraklat",
       "resume": "Sürdür",
       "cancel": "Çalıştırmayı durdur",
+      "run_actions": "Çalıştırma işlemleri",
       "cancel_title": "Bu çalıştırma durdurulsun mu?",
       "cancel_message": "Süren görevler durdurulur. Biten görevler sonuçlarda kalır, ancak bu çalıştırma düşüş tespitinde kullanılmaz.",
       "schedule": "Zamanlama ve örneklem",

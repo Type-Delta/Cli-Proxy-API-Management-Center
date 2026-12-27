@@ -1833,6 +1833,7 @@
       "pause": "暂停",
       "resume": "继续",
       "cancel": "停止运行",
+      "run_actions": "运行操作",
       "cancel_title": "停止此次运行？",
       "cancel_message": "进行中的任务会停止。已完成的任务会保留在结果中，但此次运行不用于检测下降。",
       "schedule": "计划与样本量",

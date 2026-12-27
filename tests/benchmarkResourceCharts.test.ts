@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 import type { TFunction } from 'i18next';
 import type { BenchmarkResourceSample } from '@/types';
-import { runnerResourceChartOptions } from '@/features/analytics/views/benchmarks/benchmarkCharts';
+import {
+  edgeToEdge,
+  runnerResourceChartOptions,
+} from '@/features/analytics/views/benchmarks/benchmarkCharts';
 
 const t = ((key: string) => key) as TFunction;
 const pool = (index: number) => ({
@@ -35,6 +38,14 @@ const hostCpu = (count: number, gapAt?: number) => {
     (series) => series.id === 'host-cpu'
   )!;
 };
+
+test('phone charts put axis labels inside and keep their format', () => {
+  const { cpu } = runnerResourceChartOptions(samples(3), { t, locale: 'en', palette: null });
+  expect(edgeToEdge(cpu, null)).toMatchObject({
+    grid: { left: 1, right: 1, containLabel: true },
+    yAxis: { max: 100, axisLabel: { inside: true, formatter: '{value}%' } },
+  });
+});
 
 describe('runner resource charts', () => {
   test('draws all 360 regular samples without manufacturing gaps', () => {

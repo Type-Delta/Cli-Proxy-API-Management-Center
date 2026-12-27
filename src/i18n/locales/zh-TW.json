@@ -1833,6 +1833,7 @@
       "pause": "暫停",
       "resume": "繼續",
       "cancel": "停止執行",
+      "run_actions": "執行操作",
       "cancel_title": "停止此次執行？",
       "cancel_message": "進行中的任務會停止。已完成的任務會保留在結果中，但此次執行不用於偵測下降。",
       "schedule": "排程與樣本數",

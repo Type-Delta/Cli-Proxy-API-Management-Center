@@ -212,13 +212,6 @@
   font-weight: 650;
 }
 
-.swatch {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-}
-
 .modelScore {
   align-items: baseline;
 
@@ -528,6 +521,10 @@
     color: var(--text-secondary);
     font-weight: 500;
     white-space: nowrap;
+  }
+
+  thead th:first-child {
+    text-align: left;
   }
 
   // Only as wide as its text, so the runs share the rest of the card.
@@ -1148,15 +1145,6 @@
       color: var(--text-primary);
       font-weight: 600;
     }
-
-    @include mobile {
-      grid-template-columns: minmax(0, 1fr) auto auto;
-      gap: 6px 10px;
-
-      code {
-        grid-column: 1 / -1;
-      }
-    }
   }
 }
 
@@ -1243,4 +1231,178 @@
   color: var(--viz-tooltip-text);
   font-size: 12px;
   line-height: 1.45;
+}
+
+// Phones. Cards have no frame here (see Analytics.module.scss), so content gets the full width.
+@include mobile {
+  .page,
+  .stack,
+  .columns {
+    gap: 16px;
+  }
+
+  // Two buttons per row. The status takes the place of the task count.
+  .models {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .model {
+    padding: 12px;
+  }
+
+  .modelScore {
+    align-items: flex-end;
+    justify-content: space-between;
+
+    > .badge {
+      min-width: 0;
+      // Digits end above their line box, so this lines the pill up with them.
+      margin-bottom: 4px;
+      padding: 1px 7px;
+      overflow: hidden;
+      font-size: 11px;
+      text-overflow: ellipsis;
+    }
+
+    @media (max-width: 359px) {
+      gap: 2px;
+
+      > b {
+        font-size: 20px;
+      }
+    }
+  }
+
+  .modelMeta {
+    gap: 4px;
+    font-size: 11px;
+
+    > span {
+      gap: 4px;
+    }
+
+    [data-mark='usual'] {
+      width: 8px;
+    }
+  }
+
+  .chartControls {
+    width: 100%;
+
+    > [role='group'] {
+      display: flex;
+      width: 100%;
+
+      > button {
+        flex: 1 1 auto;
+      }
+    }
+  }
+
+  .status {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    gap: 8px;
+
+    // With no run there is room for buttons under the text.
+    &:has(> .actions) {
+      flex-direction: column;
+      gap: 14px;
+    }
+  }
+
+  .statusText {
+    flex: 1 1 0;
+  }
+
+  .progress {
+    gap: 6px;
+
+    .barName {
+      flex-wrap: wrap;
+      gap: 2px 8px;
+    }
+
+    .segmentsHit {
+      padding: 6px 0;
+    }
+
+    .rowResult {
+      flex-flow: row-reverse wrap;
+      align-items: baseline;
+      gap: 0 8px;
+    }
+
+    li {
+      gap: 0 10px;
+    }
+  }
+
+  .resourceCurrent {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .runningTasks li {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 4px 12px;
+
+    > :first-child {
+      grid-column: 1 / -1;
+    }
+  }
+
+  // Model and its buttons, then provider and effort, then the CLI and the schedule switch.
+  .targetRows li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+
+    > .field {
+      min-width: 0;
+    }
+
+    > [data-wide] {
+      grid-row: 1;
+      grid-column: 1 / -1;
+      padding-right: 80px;
+
+      // The select already shows the model with its logo.
+      > span:first-child {
+        display: none;
+      }
+    }
+
+    > .rowActions {
+      grid-row: 1;
+      grid-column: 2;
+      justify-self: end;
+      gap: 0;
+    }
+
+    > [data-inline] {
+      flex-direction: row;
+      align-items: center;
+      gap: 10px;
+    }
+
+    > .rowError {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .formGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 10px;
+
+    > [data-wide] {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .totals {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    gap: 12px 16px;
+  }
 }

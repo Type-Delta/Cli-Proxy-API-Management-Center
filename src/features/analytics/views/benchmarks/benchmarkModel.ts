@@ -61,19 +61,24 @@ export const entryTargetIds = ({ model, providers, efforts }: BenchmarkModelEntr
   );
 
 /** Finished sets grouped per target, oldest first, inside the selected range. */
+/**
+ * Scores of every target over time. Runs of another version of the tasks are left out, as in
+ * CPA's own drop detection, because their scores are not comparable.
+ */
 export function buildTargetSeries(
   data: BenchmarkResultsResponse,
   range: ResultRange,
   now: number
 ): TargetSeries[] {
   const start = range === 'all' ? -Infinity : now - Number(range) * 86_400_000;
+  const revision = data.sets[data.sets.length - 1]?.suite_revision;
   const models = [...new Set(data.targets.map(({ target }) => modelKey(target)))];
   return data.targets.map(({ target, assessment, public_label: label }) => ({
     target,
     colorIndex: models.indexOf(modelKey(target)),
     assessment,
     points: data.sets.flatMap((set) => {
-      if (Date.parse(set.started_at) < start) return [];
+      if (set.suite_revision !== revision || Date.parse(set.started_at) < start) return [];
       const result = set.targets.find((entry) => entry.target.id === target.id);
       // A running set contributes a target only once all of its planned attempts are done.
       // Plotting 3 of 3 early would read as a perfect score before the run is complete.
@@ -265,7 +270,8 @@ export type ModelSummary = {
   usual: number | null;
   /** Where the current score would land nine times in ten if nothing had changed. */
   usualRange: [number, number] | null;
-  changePercent: number | null;
+  /** Points above or below, from the rounded scores people see. */
+  change: number | null;
   official: { rate: number; efforts: string[] } | null;
   /** Most serious status of any effort, and the efforts that have it. */
   status: BenchmarkAssessment['status'];
@@ -363,7 +369,7 @@ export function summarizeModels(series: TargetSeries[], sets: BenchmarkSet[] = [
       usual,
       usualRange:
         usual === null ? null : [Math.max(0, usual - margin), Math.min(100, usual + margin)],
-      changePercent: usual && now !== null ? (now / usual - 1) * 100 : null,
+      change: usual !== null && now !== null ? Math.round(now) - Math.round(usual) : null,
       official:
         official.length > 0
           ? {
@@ -386,7 +392,8 @@ export type ScoreChange = {
   /** Null until some effort has two runs. */
   first: ScoreMoment | null;
   latest: ScoreMoment;
-  changePercent: number | null;
+  /** Points above or below, from the rounded scores people see. */
+  change: number | null;
 };
 /** Average rate over a model's efforts, with the first and last run dates it covers. */
 type ScoreMoment = { rate: number; dates: [string, string] };
@@ -420,7 +427,7 @@ export function scoreChanges(series: TargetSeries[]): ScoreChange[] {
         colorIndex: efforts[0].colorIndex,
         first,
         latest,
-        changePercent: first && first.rate > 0 ? (latest.rate / first.rate - 1) * 100 : null,
+        change: first ? Math.round(latest.rate) - Math.round(first.rate) : null,
       },
     ];
   });

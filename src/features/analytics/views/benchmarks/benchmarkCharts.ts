@@ -41,7 +41,7 @@ export function formatMetric(metric: TargetMetric, value: number | null, locale?
 }
 
 export const formatRate = (value: number | null) =>
-  value === null ? '—' : `${Math.round(value)}%`;
+  value === null ? '—' : String(Math.round(value));
 
 const dateLabel = (value: string | number, locale?: string) =>
   new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(value));
@@ -51,6 +51,8 @@ type ChartContext = {
   locale?: string;
   palette: AnalyticsPalette | null;
   publicSource?: string;
+  /** Phone width: points carry their effort inside, so labels need no room beside them. */
+  compact?: boolean;
 };
 
 export type OfficialTargetScore = {
@@ -110,10 +112,48 @@ const dateAxis = (locale?: string) => ({
   splitLine: { show: false },
 });
 
-/** Percent axis up to 100 that leaves out the empty range below the lowest score. */
+/** Phone width: the plot fills the card, with the vertical axis labels on its grid lines. */
+export function edgeToEdge(
+  option: EChartsCoreOption,
+  palette: AnalyticsPalette | null
+): EChartsCoreOption {
+  const { grid, xAxis, yAxis } = option as Record<
+    'grid' | 'xAxis' | 'yAxis',
+    Record<string, unknown>
+  >;
+  return {
+    ...option,
+    grid: { ...grid, left: 1, right: 1, top: 22 },
+    xAxis: {
+      ...xAxis,
+      // The first and last label stay inside the card.
+      axisLabel: {
+        ...(xAxis.axisLabel as object | undefined),
+        alignMinLabel: 'left',
+        alignMaxLabel: 'right',
+      },
+    },
+    yAxis: {
+      ...yAxis,
+      axisLine: { show: false },
+      axisTick: { show: false },
+      axisLabel: {
+        ...(yAxis.axisLabel as object | undefined),
+        inside: true,
+        margin: 0,
+        padding: [0, 0, 3, 0],
+        verticalAlign: 'bottom',
+        textBorderColor: palette?.card,
+        textBorderWidth: 3,
+      },
+    },
+  };
+}
+
+/** Score axis up to 100 that leaves out the empty range below the lowest score. */
 const scoreAxis = (scores: number[]) => {
   const { min, interval } = scoreAxisRange(scores);
-  return { type: 'value', min, max: 100, interval, axisLabel: { formatter: '{value}%' } };
+  return { type: 'value', min, max: 100, interval };
 };
 
 type PointParam = { data?: { tooltip?: string } };
@@ -404,6 +444,10 @@ export function scoreHistoryOption(
   };
 }
 
+/** `medium` as M and `xhigh` as XH, short enough for the inside of a dot. */
+const effortInitials = (effort: string) =>
+  (/^x./.test(effort) ? effort.slice(0, 2) : effort.slice(0, 1)).toUpperCase();
+
 /** Score against cost, time or tokens. Efforts of one model are joined by a line. */
 export function tradeoffOption(
   series: TargetSeries[],
@@ -413,7 +457,7 @@ export function tradeoffOption(
   showPublic: boolean,
   context: ChartContext
 ): EChartsCoreOption {
-  const { t, locale, palette, publicSource } = context;
+  const { t, locale, palette, publicSource, compact } = context;
   const points = series.flatMap((entry) => {
     const summary = summarizeSeries(entry.points);
     const x = summary.metrics[metric];
@@ -503,11 +547,11 @@ export function tradeoffOption(
       ...[...byModel.values()].map((group, index) => ({
         type: 'line',
         symbol: 'circle',
-        symbolSize: 12,
+        symbolSize: compact ? 20 : 12,
         lineStyle: { color: seriesColor(palette, group[0].entry.colorIndex), width: 2 },
         // A layer per model, and labels on alternate sides, keep close models apart.
         z: 3 + index,
-        labelLayout: { hideOverlap: true, moveOverlap: 'shiftY' },
+        ...(compact ? {} : { labelLayout: { hideOverlap: true, moveOverlap: 'shiftY' } }),
         data: [...group]
           .sort((a, b) => a.x - b.x)
           .map(({ entry, summary, x, y }) => {
@@ -515,15 +559,24 @@ export function tradeoffOption(
             return {
               value: [x, y],
               itemStyle: { color },
-              label: {
-                show: true,
-                position: index % 2 === 0 ? 'right' : 'left',
-                color: palette?.textPrimary,
-                textBorderColor: palette?.card,
-                textBorderWidth: 3,
-                fontSize: 12,
-                formatter: `${modelDisplayName(entry.target.model)} ${entry.target.effort}`,
-              },
+              label: compact
+                ? {
+                    show: true,
+                    position: 'inside',
+                    color: palette?.card,
+                    fontSize: 10,
+                    fontWeight: 700,
+                    formatter: effortInitials(entry.target.effort),
+                  }
+                : {
+                    show: true,
+                    position: index % 2 === 0 ? 'right' : 'left',
+                    color: palette?.textPrimary,
+                    textBorderColor: palette?.card,
+                    textBorderWidth: 3,
+                    fontSize: 12,
+                    formatter: `${modelDisplayName(entry.target.model)} ${entry.target.effort}`,
+                  },
               tooltip: tooltipPanel(targetName(entry.target), [
                 { name: t('analytics.benchmarks.score'), text: formatRate(y), color },
                 {

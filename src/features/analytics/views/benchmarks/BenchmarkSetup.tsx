@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { IconPause, IconPlay, IconPlus, IconTrash2, IconX } from '@/components/ui/icons';
@@ -11,6 +12,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Select } from '@/components/ui/Select';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { benchmarksApi } from '@/services/api';
 import { getRoutingCredentials } from '@/services/api/routing';
 import { useAuthStore, useNotificationStore } from '@/stores';
@@ -272,7 +274,19 @@ function StatusCard({
   const { t, i18n } = useTranslation();
   const confirm = useNotificationStore((state) => state.showConfirmation);
   const locale = i18n.resolvedLanguage;
+  const isMobile = useMediaQuery('(max-width: 768px)');
   const { active, paused, runner } = status;
+  const togglePause = () => void act('pause', paused ? benchmarksApi.resume : benchmarksApi.pause);
+  const confirmCancel = (id: string) =>
+    confirm({
+      title: t('analytics.benchmarks.cancel_title'),
+      message: t('analytics.benchmarks.cancel_message'),
+      confirmText: t('analytics.benchmarks.cancel'),
+      variant: 'danger',
+      onConfirm: async () => {
+        await act('cancel', () => benchmarksApi.cancel(id));
+      },
+    });
   const running = active?.targets.filter(({ running: tasks }) => tasks > 0) ?? [];
   const activity = active ? activeStateLine(active, t, locale) : '';
   const runningIds = new Set(running.map(({ target }) => target.id));
@@ -358,49 +372,64 @@ function StatusCard({
               .join(' · ')}
           </p>
         </div>
-        {editable && (
-          <div className={styles.actions}>
-            {active ? (
+        {editable &&
+          // On a phone, a run is not stopped or paused by a stray tap.
+          (isMobile && active ? (
+            <ActionMenu
+              large
+              label={t('analytics.benchmarks.run_actions')}
+              items={[
+                {
+                  label: t(paused ? 'analytics.benchmarks.resume' : 'analytics.benchmarks.pause'),
+                  icon: paused ? <IconPlay size={16} /> : <IconPause size={16} />,
+                  disabled: busy !== '',
+                  onSelect: togglePause,
+                },
+                {
+                  label: t('analytics.benchmarks.cancel'),
+                  icon: <IconX size={16} />,
+                  danger: true,
+                  disabled: busy !== '',
+                  onSelect: () => confirmCancel(active.id),
+                },
+              ]}
+            />
+          ) : (
+            <div className={styles.actions}>
+              {active ? (
+                <Button
+                  variant="danger"
+                  icon={<IconX size={16} />}
+                  loading={busy === 'cancel'}
+                  onClick={() => confirmCancel(active.id)}
+                >
+                  {t('analytics.benchmarks.cancel')}
+                </Button>
+              ) : (
+                <Button
+                  icon={<IconPlay size={16} />}
+                  loading={busy === 'run'}
+                  disabled={
+                    edited ||
+                    paused ||
+                    status.settings.models.length === 0 ||
+                    runner.task_count === 0
+                  }
+                  onClick={() => void act('run', () => benchmarksApi.run())}
+                >
+                  {t('analytics.benchmarks.run_all')}
+                </Button>
+              )}
               <Button
-                variant="danger"
-                icon={<IconX size={16} />}
-                loading={busy === 'cancel'}
-                onClick={() =>
-                  confirm({
-                    title: t('analytics.benchmarks.cancel_title'),
-                    message: t('analytics.benchmarks.cancel_message'),
-                    confirmText: t('analytics.benchmarks.cancel'),
-                    variant: 'danger',
-                    onConfirm: async () => {
-                      await act('cancel', () => benchmarksApi.cancel(active.id));
-                    },
-                  })
-                }
+                variant="secondary"
+                icon={paused ? <IconPlay size={16} /> : <IconPause size={16} />}
+                loading={busy === 'pause'}
+                onClick={togglePause}
               >
-                {t('analytics.benchmarks.cancel')}
+                {t(paused ? 'analytics.benchmarks.resume' : 'analytics.benchmarks.pause')}
               </Button>
-            ) : (
-              <Button
-                icon={<IconPlay size={16} />}
-                loading={busy === 'run'}
-                disabled={
-                  edited || paused || status.settings.models.length === 0 || runner.task_count === 0
-                }
-                onClick={() => void act('run', () => benchmarksApi.run())}
-              >
-                {t('analytics.benchmarks.run_all')}
-              </Button>
-            )}
-            <Button
-              variant="secondary"
-              icon={paused ? <IconPlay size={16} /> : <IconPause size={16} />}
-              loading={busy === 'pause'}
-              onClick={() => void act('pause', paused ? benchmarksApi.resume : benchmarksApi.pause)}
-            >
-              {t(paused ? 'analytics.benchmarks.resume' : 'analytics.benchmarks.pause')}
-            </Button>
-          </div>
-        )}
+            </div>
+          ))}
       </div>
       {active && (
         <ul className={styles.progress}>
@@ -612,11 +641,11 @@ function ModelsCard({
                     options={efforts.map((effort) => ({ value: effort, label: effort }))}
                   />
                 </label>
-                <div className={styles.field}>
+                <div className={styles.field} data-inline>
                   <span>{t('analytics.benchmarks.cli')}</span>
                   <span className={styles.fieldText}>{HARNESS_NAMES[entry.harness]}</span>
                 </div>
-                <div className={styles.field}>
+                <div className={styles.field} data-inline>
                   <span>{t('analytics.benchmarks.scheduled')}</span>
                   <span className={styles.fieldText}>
                     <ToggleSwitch

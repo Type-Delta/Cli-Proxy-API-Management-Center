@@ -1833,6 +1833,7 @@
       "pause": "Pause",
       "resume": "Resume",
       "cancel": "Stop run",
+      "run_actions": "Run actions",
       "cancel_title": "Stop this run?",
       "cancel_message": "Tasks in progress are stopped. Finished tasks stay in the results, but this run is not used to detect drops.",
       "schedule": "Schedule and sample size",

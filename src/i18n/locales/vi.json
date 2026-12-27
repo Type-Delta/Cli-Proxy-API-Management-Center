@@ -1833,6 +1833,7 @@
       "pause": "Tạm dừng",
       "resume": "Tiếp tục",
       "cancel": "Dừng lần chạy",
+      "run_actions": "Thao tác với lượt chạy",
       "cancel_title": "Dừng lần chạy này?",
       "cancel_message": "Các tác vụ đang chạy sẽ dừng. Tác vụ đã xong vẫn nằm trong kết quả, nhưng lần chạy này không dùng để phát hiện sụt giảm.",
       "schedule": "Lịch và cỡ mẫu",

@@ -249,7 +249,7 @@ describe('model cards', () => {
     ]);
     expect(steady.current).toEqual({ passed: 13, graded: 20 });
     expect(steady.usual).toBeCloseTo(65);
-    expect(steady.changePercent).toBeCloseTo(0);
+    expect(steady.change).toBe(0);
     const [low, high] = steady.usualRange!;
     expect(low).toBeCloseTo(47.67, 1);
     expect(high).toBeCloseTo(82.33, 1);
@@ -320,8 +320,8 @@ test('compares the first and latest run in range, over the efforts that ran more
   };
   const [change] = scoreChanges([series, added]);
   expect([change.first?.rate, change.latest.rate]).toEqual([50, 100]);
-  expect(change.changePercent).toBeCloseTo(100);
-  expect(scoreChanges([added])[0]).toMatchObject({ first: null, changePercent: null });
+  expect(change.change).toBe(50);
+  expect(scoreChanges([added])[0]).toMatchObject({ first: null, change: null });
 });
 
 test('score axes skip the range below every score', () => {
@@ -329,4 +329,13 @@ test('score axes skip the range below every score', () => {
   expect(scoreAxisRange([92, 29])).toEqual({ min: 20, interval: 20 });
   expect(scoreAxisRange([60, 0])).toEqual({ min: 0, interval: 20 });
   expect(scoreAxisRange([])).toEqual({ min: 0, interval: 20 });
+});
+
+test('leaves out runs of another version of the tasks', () => {
+  const [older, ...rest] = data.sets;
+  const changed = { ...data, sets: [{ ...older, suite_revision: 'older-suite' }, ...rest] };
+  const ids = (value: typeof data) =>
+    buildTargetSeries(value, 'all', NOW)[0].points.map(({ set }) => set.id);
+  expect(ids(data)).toContain(older.id);
+  expect(ids(changed)).toEqual(ids(data).filter((id) => id !== older.id));
 });

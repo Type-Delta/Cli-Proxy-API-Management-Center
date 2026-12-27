@@ -86,6 +86,13 @@ export function BenchmarkLogs() {
   const results = useAnalyticsLoad(() => benchmarksApi.results(), 'benchmark-logs-sets');
   const data = logs.data;
   const isMobile = useMediaQuery('(max-width: 768px)');
+  // Without the year, the model still fits beside the date and result.
+  const shortDate = new Intl.DateTimeFormat(locale, {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
   const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE));
   // Refreshes can shrink a filtered list, such as running tasks, below the open page.
   useEffect(() => {
@@ -212,7 +219,11 @@ export function BenchmarkLogs() {
                         setSelected(entry);
                       }}
                     >
-                      <TableCell>{formatDateTime(entry.started_at, locale)}</TableCell>
+                      <TableCell>
+                        {isMobile
+                          ? shortDate.format(new Date(entry.started_at))
+                          : formatDateTime(entry.started_at, locale)}
+                      </TableCell>
                       <TableCell>
                         <ResultPill entry={entry} />
                       </TableCell>

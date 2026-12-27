@@ -1,13 +1,14 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useThemeStore } from '@/stores';
 import type { BenchmarkResourceSample, BenchmarkStatus } from '@/types';
 import { AnalyticsCard } from '../../components/AnalyticsCard';
 import { AnalyticsChart } from '../../components/AnalyticsChart';
 import { formatTime } from '../../components/analyticsFormatting';
 import { currentAnalyticsPalette } from '../../components/chartTheme';
-import { formatMemoryGb, runnerResourceChartOptions } from './benchmarkCharts';
+import { edgeToEdge, formatMemoryGb, runnerResourceChartOptions } from './benchmarkCharts';
 import { describeCase, eventTarget, targetName } from './benchmarkModel';
 import styles from './Benchmarks.module.scss';
 
@@ -34,15 +35,18 @@ function ResourceCharts({
 }) {
   const { t, i18n } = useTranslation();
   const theme = useThemeStore((state) => `${state.theme}:${state.resolvedTheme}`);
-  const charts = useMemo(
-    () =>
-      runnerResourceChartOptions(samples, {
-        t,
-        locale: i18n.resolvedLanguage,
-        palette: theme ? currentAnalyticsPalette() : null,
-      }),
-    [i18n.resolvedLanguage, samples, t, theme]
-  );
+  const isMobile = useMediaQuery('(max-width: 768px)');
+  const charts = useMemo(() => {
+    const palette = theme ? currentAnalyticsPalette() : null;
+    const { cpu, memory } = runnerResourceChartOptions(samples, {
+      t,
+      locale: i18n.resolvedLanguage,
+      palette,
+    });
+    return isMobile
+      ? { cpu: edgeToEdge(cpu, palette), memory: edgeToEdge(memory, palette) }
+      : { cpu, memory };
+  }, [i18n.resolvedLanguage, isMobile, samples, t, theme]);
   if (samples.length === 0) return null;
   return (
     <div className={styles.resourceCharts}>

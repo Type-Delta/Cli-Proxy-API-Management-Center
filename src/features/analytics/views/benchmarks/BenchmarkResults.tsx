@@ -18,6 +18,7 @@ import { useAnalyticsLoad } from '../../useAnalyticsLoad';
 import { AssessmentBadge, ModelLogo } from './BenchmarkBits';
 import { useBenchmarkResultsRefresh } from './useBenchmarkResultsRefresh';
 import {
+  edgeToEdge,
   formatMetric,
   formatRate,
   metricHistoryOption,
@@ -47,14 +48,10 @@ import styles from './Benchmarks.module.scss';
 
 const METRICS: readonly TargetMetric[] = ['cost', 'time', 'output', 'tokens'];
 
-const formatChange = (percent: number | null, locale?: string) =>
-  percent === null
+const formatChange = (points: number | null, locale?: string) =>
+  points === null
     ? '—'
-    : new Intl.NumberFormat(locale, {
-        style: 'percent',
-        signDisplay: 'exceptZero',
-        maximumFractionDigits: 0,
-      }).format(percent / 100);
+    : new Intl.NumberFormat(locale, { signDisplay: 'exceptZero' }).format(points);
 
 const joinLabels = (selected: ReadonlyArray<{ label: string }>) =>
   selected.map(({ label }) => label).join(', ');
@@ -103,14 +100,18 @@ export function BenchmarkResults() {
       locale,
       palette: theme ? currentAnalyticsPalette() : null,
       publicSource: data?.public_source,
+      compact: isMobile,
     };
+    const fit = (option: ReturnType<typeof edgeToEdge>) =>
+      isMobile ? edgeToEdge(option, context.palette) : option;
     return {
       palette: context.palette,
-      history: scoreHistoryOption(visible, showPublic, context),
-      tradeoff: tradeoffOption(visible, tradeoff, logScale, pareto, showPublic, context),
-      trend: metricHistoryOption(visible, trend, context),
+      history: fit(scoreHistoryOption(visible, showPublic, context)),
+      tradeoff: fit(tradeoffOption(visible, tradeoff, logScale, pareto, showPublic, context)),
+      trend: fit(metricHistoryOption(visible, trend, context)),
     };
   }, [
+    isMobile,
     data?.public_source,
     visible,
     showPublic,
@@ -230,6 +231,7 @@ export function BenchmarkResults() {
                 summary={summary}
                 color={seriesColor(charts.palette, summary.colorIndex)}
                 selected={selected.has(summary.key)}
+                compact={isMobile}
                 onToggle={() => toggle(summary.key)}
               />
             ))}
@@ -336,15 +338,18 @@ function ModelCard({
   summary,
   color,
   selected,
+  compact,
   onToggle,
 }: {
   summary: ModelSummary;
   color: string;
   selected: boolean;
+  /** Phone width: the status takes the place of the task count. */
+  compact: boolean;
   onToggle: () => void;
 }) {
   const { t, i18n } = useTranslation();
-  const { target, current, usual, usualRange, changePercent, official } = summary;
+  const { target, current, usual, usualRange, change, official } = summary;
   const rate = passRate(current);
   return (
     <button
@@ -355,17 +360,20 @@ function ModelCard({
       onClick={onToggle}
     >
       <span className={styles.modelHead}>
-        <i className={styles.swatch} style={{ background: color }} aria-hidden="true" />
         <ModelLogo model={target.model} />
         <strong>{modelDisplayName(target.model)}</strong>
-        <AssessmentBadge summary={summary} />
+        {!compact && <AssessmentBadge summary={summary} />}
       </span>
       <span className={styles.modelScore}>
         <b>{formatRate(rate)}</b>
-        {current.graded > 0 && (
-          <span>
-            {current.passed}/{current.graded}
-          </span>
+        {compact ? (
+          <AssessmentBadge summary={summary} />
+        ) : (
+          current.graded > 0 && (
+            <span>
+              {current.passed}/{current.graded}
+            </span>
+          )
         )}
       </span>
       <span className={styles.modelScale} aria-hidden="true">
@@ -391,8 +399,8 @@ function ModelCard({
         >
           <i data-mark="usual" aria-hidden="true" />
           {t('analytics.benchmarks.usual')} <b>{formatRate(usual)}</b>
-          {changePercent !== null && (
-            <span>({formatChange(changePercent, i18n.resolvedLanguage)})</span>
+          {change !== null && !compact && (
+            <span>({formatChange(change, i18n.resolvedLanguage)})</span>
           )}
         </span>
         <span
@@ -465,7 +473,7 @@ function ScoreChanges({
     <AnalyticsCard title={t('analytics.benchmarks.score_change')}>
       <p className={styles.lead}>{t('analytics.benchmarks.score_change_hint')}</p>
       <ul className={styles.changes}>
-        {rows.map(({ key, target, colorIndex, first, latest, changePercent }) => (
+        {rows.map(({ key, target, colorIndex, first, latest, change }) => (
           <li key={key} style={{ '--model-color': colorOf(colorIndex) } as CSSProperties}>
             <span className={styles.barName}>
               <ModelLogo model={target.model} size={16} />
@@ -494,7 +502,7 @@ function ScoreChanges({
                   )
               )}
             </span>
-            <b>{formatChange(changePercent, i18n.resolvedLanguage)}</b>
+            <b>{formatChange(change, i18n.resolvedLanguage)}</b>
           </li>
         ))}
       </ul>
