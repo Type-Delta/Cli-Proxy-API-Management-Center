@@ -23,12 +23,15 @@ import {
   formatCost,
   formatDateTime,
   formatNumber,
+  formatPercent,
   formatSplitDuration,
 } from '../../components/analyticsFormatting';
 import { useAnalyticsLoad } from '../../useAnalyticsLoad';
 import detailStyles from '../events/EventDetail.module.scss';
 import { Fact, StatusPill, type PillTone } from '../events/EventDetailParts';
 import { ModelLogo } from './BenchmarkBits';
+import { TelemetryResourceCharts } from './BenchmarkResources';
+import { formatMemoryGb } from './benchmarkCharts';
 import { describeCase, modelDisplayName, targetName } from './benchmarkModel';
 import styles from './Benchmarks.module.scss';
 
@@ -271,14 +274,31 @@ const Total = ({ label, value }: { label: string; value: string }) => (
   </div>
 );
 
+/** The result, with the reason and a postponed mark on a second line so the column stays narrow. */
 function ResultPill({ entry }: { entry: BenchmarkLogEntry }) {
   const { t } = useTranslation();
+  const reason =
+    entry.reason &&
+    t(`analytics.benchmarks.reason_${entry.reason}`, {
+      defaultValue: entry.reason.replace(/_/g, ' '),
+    });
   return (
-    <StatusPill
-      tone={RESULT_TONE[entry.result]}
-      value={t(`analytics.benchmarks.result_${entry.result}`)}
-      caption={entry.reason ? t(`analytics.benchmarks.reason_${entry.reason}`) : undefined}
-    />
+    <span className={styles.resultStatus}>
+      <StatusPill
+        tone={RESULT_TONE[entry.result]}
+        value={t(`analytics.benchmarks.result_${entry.result}`)}
+      />
+      {(reason || entry.postponed) && (
+        <span
+          className={styles.resultReason}
+          title={entry.postponed ? t('analytics.benchmarks.postponed_hint') : undefined}
+        >
+          {[reason, entry.postponed && t('analytics.benchmarks.postponed')]
+            .filter(Boolean)
+            .join(' · ')}
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -312,7 +332,15 @@ function LogSheet({
       ),
     [providers.data]
   );
+  // The list never carries sample arrays. Opening one try is the point at which its full
+  // telemetry record is fetched.
+  const telemetry = useAnalyticsLoad(
+    () => benchmarksApi.telemetry(shown?.id ?? ''),
+    `benchmark-log-telemetry:${shown?.id ?? ''}`,
+    Boolean(entry?.has_telemetry)
+  );
   if (!shown) return null;
+  const loadedTelemetry = telemetry.data?.id === shown.id ? telemetry.data : null;
   const { usage, target } = shown;
   const { owner, repository } = describeCase(shown.case);
   const tokens = (value: number) => formatNumber(value, locale);
@@ -360,6 +388,11 @@ function LogSheet({
             <p className={styles.taskTitle}>{t('analytics.benchmarks.skipped_hint')}</p>
           )}
           {titles[shown.case] && <p className={styles.taskTitle}>{titles[shown.case]}</p>}
+          {shown.detail && (
+            <p className={styles.runnerDetail}>
+              <strong>{t('analytics.benchmarks.runner_detail')}</strong> {shown.detail}
+            </p>
+          )}
           <dl className={detailStyles.factGrid}>
             <Fact
               label={t('analytics.benchmarks.repository')}
@@ -444,6 +477,55 @@ function LogSheet({
               value={usage && tokens(usage.reasoning_tokens)}
             />
           </dl>
+        </Section>
+        <Section title={t('analytics.benchmarks.resources')}>
+          {shown.resources ? (
+            <dl className={detailStyles.factGrid}>
+              <Fact
+                label={t('analytics.benchmarks.average_cpu')}
+                value={formatPercent(shown.resources.avg_cpu_percent, locale)}
+              />
+              <Fact
+                label={t('analytics.benchmarks.peak_cpu')}
+                value={formatPercent(shown.resources.peak_cpu_percent, locale)}
+              />
+              <Fact
+                label={t('analytics.benchmarks.average_memory')}
+                value={t('analytics.benchmarks.memory_value', {
+                  value: formatMemoryGb(shown.resources.avg_memory_mb, locale),
+                })}
+              />
+              <Fact
+                label={t('analytics.benchmarks.peak_memory')}
+                value={t('analytics.benchmarks.memory_value', {
+                  value: formatMemoryGb(shown.resources.peak_memory_mb, locale),
+                })}
+              />
+              <Fact
+                label={t('analytics.benchmarks.resource_samples')}
+                value={formatNumber(shown.resources.samples, locale)}
+              />
+            </dl>
+          ) : (
+            <p className={styles.note}>{t('analytics.benchmarks.no_task_resources')}</p>
+          )}
+          {shown.has_telemetry ? (
+            telemetry.loading && !loadedTelemetry ? (
+              <p className={styles.note} role="status">
+                {t('analytics.benchmarks.loading_telemetry')}
+              </p>
+            ) : telemetry.error ? (
+              <p className={styles.note} role="alert">
+                {t('analytics.benchmarks.telemetry_failed')}
+              </p>
+            ) : loadedTelemetry && loadedTelemetry.samples.length > 0 ? (
+              <TelemetryResourceCharts samples={loadedTelemetry.samples} />
+            ) : (
+              <p className={styles.note}>{t('analytics.benchmarks.no_telemetry_samples')}</p>
+            )
+          ) : (
+            <p className={styles.note}>{t('analytics.benchmarks.no_telemetry')}</p>
+          )}
         </Section>
         {shown.session_id && (
           <Section title={t('analytics.benchmarks.session')}>

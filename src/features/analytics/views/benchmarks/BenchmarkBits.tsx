@@ -1,5 +1,7 @@
 import type { BenchmarkAssessment } from '@/types';
 import { useTranslation } from 'react-i18next';
+import { IconAlertTriangle } from '@/components/ui/icons';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { resolveModelLogo } from '../leaderboard/mascots';
 import { formatRate } from './benchmarkCharts';
 import { passRate, type ModelSummary } from './benchmarkModel';
@@ -34,7 +36,29 @@ const ASSESSMENT_CLASS: Record<BenchmarkAssessment['status'], string> = {
 /** Shows a model's most serious status; the tooltip lists the efforts that have it. */
 export function AssessmentBadge({ summary }: { summary: ModelSummary }) {
   const { t } = useTranslation();
-  const { status, statusEfforts, effortCount } = summary;
+  const { status, statusEfforts, effortCount, benching } = summary;
+  if (benching) {
+    return (
+      <Tooltip
+        pinOnClick
+        content={
+          <span className={styles.badgeTip}>
+            {t('analytics.benchmarks.status_benching_hint', {
+              efforts: benching.finishedEfforts,
+              effortTotal: benching.effortCount,
+              tasks: benching.finishedTasks,
+              taskTotal: benching.totalTasks,
+            })}
+          </span>
+        }
+      >
+        <span className={`${styles.badge} ${styles.badgeWarn}`} tabIndex={0}>
+          <IconAlertTriangle size={12} aria-hidden />
+          {t('analytics.benchmarks.status_benching')}
+        </span>
+      </Tooltip>
+    );
+  }
   const detail = statusEfforts
     .flatMap(({ target, assessment }) => {
       const { baseline, recent, sets_needed: needed } = assessment;

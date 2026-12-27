@@ -1,9 +1,11 @@
 import type {
   BenchmarkAssessment,
+  BenchmarkEvent,
   BenchmarkModelEntry,
   BenchmarkPublicScore,
   BenchmarkResultsResponse,
   BenchmarkSet,
+  BenchmarkStatus,
   BenchmarkTarget,
   BenchmarkTargetResult,
 } from '@/types';
@@ -71,9 +73,13 @@ export function buildTargetSeries(
     colorIndex: models.indexOf(modelKey(target)),
     assessment,
     points: data.sets.flatMap((set) => {
-      if (set.state === 'running' || Date.parse(set.started_at) < start) return [];
+      if (Date.parse(set.started_at) < start) return [];
       const result = set.targets.find((entry) => entry.target.id === target.id);
-      return result && result.graded > 0 ? [{ set, result }] : [];
+      // A running set contributes a target only once all of its planned attempts are done.
+      // Plotting 3 of 3 early would read as a perfect score before the run is complete.
+      const complete =
+        result && result.planned > 0 && result.graded + result.invalid >= result.planned;
+      return result && complete && result.graded > 0 ? [{ set, result }] : [];
     }),
     publicScores: label
       ? data.public_scores.filter(
@@ -219,7 +225,12 @@ export type CaseMatrix = {
   sets: BenchmarkSet[];
   rows: Array<{
     name: string;
-    cells: Array<{ passed: number; graded: number; invalid: number } | null>;
+    cells: Array<{
+      passed: number;
+      graded: number;
+      invalid: number;
+      invalid_reasons?: Record<string, number>;
+    } | null>;
   }>;
 };
 
@@ -234,7 +245,10 @@ export function buildCaseMatrix(points: TargetPoint[], limit = 12): CaseMatrix {
     sets: recent.map(({ set }) => set),
     rows: names.map((name) => ({
       name,
-      cells: recent.map(({ result }) => result.cases.find((entry) => entry.case === name) ?? null),
+      cells: recent.map(({ result }) => {
+        const cell = result.cases.find((entry) => entry.case === name);
+        return cell ? { ...cell, invalid_reasons: result.invalid_reasons } : null;
+      }),
     })),
   };
 }
@@ -245,7 +259,7 @@ export type ModelSummary = {
   key: string;
   target: BenchmarkTarget;
   colorIndex: number;
-  /** Pooled score of the last two runs, or of the latest run until a comparison is possible. */
+  /** Pooled score of the last two runs, or of the latest run until a comparison is possible. Partial while a first run is going. */
   current: { passed: number; graded: number };
   /** Pass rate the current attempts would have at each effort's earlier rate. */
   usual: number | null;
@@ -257,10 +271,17 @@ export type ModelSummary = {
   status: BenchmarkAssessment['status'];
   statusEfforts: TargetSeries[];
   effortCount: number;
+  /** Running-set progress for a model with at least one finished task and work left. */
+  benching: {
+    finishedEfforts: number;
+    effortCount: number;
+    finishedTasks: number;
+    totalTasks: number;
+  } | null;
 };
 
 /** One summary per model over all its efforts, in their original order. */
-export function summarizeModels(series: TargetSeries[]): ModelSummary[] {
+export function summarizeModels(series: TargetSeries[], sets: BenchmarkSet[] = []): ModelSummary[] {
   return [...new Set(series.map(({ target }) => modelKey(target)))].map((key) => {
     const efforts = series.filter(({ target }) => modelKey(target) === key);
     const current = { passed: 0, graded: 0 };
@@ -298,6 +319,42 @@ export function summarizeModels(series: TargetSeries[]): ModelSummary[] {
     const status =
       STATUS_ORDER.find((level) => efforts.some(({ assessment }) => assessment.status === level)) ??
       'collecting';
+    const runningSet = [...sets]
+      .reverse()
+      .find(
+        (set) =>
+          set.state === 'running' && set.targets.some(({ target }) => modelKey(target) === key)
+      );
+    let finishedEfforts = 0;
+    let finishedTasks = 0;
+    let totalTasks = 0;
+    if (runningSet) {
+      for (const { target } of efforts) {
+        const result = runningSet.targets.find((entry) => entry.target.id === target.id);
+        const planned = result?.planned ?? runningSet.task_count * runningSet.repeats;
+        const finished = result ? result.graded + result.invalid : 0;
+        if (result && planned > 0 && finished >= planned) finishedEfforts += 1;
+        finishedTasks += finished;
+        totalTasks += planned;
+      }
+      // With no finished effort yet, the card shows the score so far beside its Benching badge.
+      if (current.graded === 0) {
+        for (const { target } of efforts) {
+          const result = runningSet.targets.find((entry) => entry.target.id === target.id);
+          current.passed += result?.passed ?? 0;
+          current.graded += result?.graded ?? 0;
+        }
+      }
+    }
+    const benching =
+      runningSet && finishedTasks > 0 && finishedEfforts < efforts.length
+        ? {
+            finishedEfforts,
+            effortCount: efforts.length,
+            finishedTasks,
+            totalTasks,
+          }
+        : null;
     return {
       key,
       target: efforts[0].target,
@@ -317,6 +374,7 @@ export function summarizeModels(series: TargetSeries[]): ModelSummary[] {
       status,
       statusEfforts: efforts.filter(({ assessment }) => assessment.status === status),
       effortCount: efforts.length,
+      benching,
     };
   });
 }
@@ -390,3 +448,28 @@ export function estimateRunCost(
   }
   return unknown === targetIds.length ? null : { cost, unknown };
 }
+
+/** The runner-token confirmation warns when replacing it would restart live work. */
+export const runnerTokenWarningKey = (active: boolean) =>
+  active
+    ? 'analytics.benchmarks.replace_token_message_running'
+    : 'analytics.benchmarks.replace_token_message';
+
+/**
+ * Resolves old activity when its run is no longer active. Target IDs end in `model@effort`;
+ * provider prefixes may contain slashes, so only the final segment is the model.
+ */
+export const eventTarget = (event: Pick<BenchmarkEvent, 'target_id'>, status: BenchmarkStatus) => {
+  const known = status.active?.targets.find(({ target }) => target.id === event.target_id);
+  if (known) return known.target;
+  const raw = event.target_id?.split('/').pop() ?? '';
+  const at = raw.lastIndexOf('@');
+  if (at < 1) return null;
+  return {
+    id: event.target_id ?? '',
+    model: raw.slice(0, at),
+    effort: raw.slice(at + 1),
+    providers: [],
+    harness: status.settings.models[0]?.harness ?? ('codex' as const),
+  };
+};

@@ -108,7 +108,9 @@ export function createAnalyticsLoadGate() {
 export function useAnalyticsLoad<T>(
   load: () => Promise<T>,
   key: string,
-  enabled = true
+  enabled = true,
+  /** False keeps manual refresh but leaves the load out of the automatic cycle. */
+  autoRefresh = true
 ): AnalyticsLoadResult<T> {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState('');
@@ -214,8 +216,8 @@ export function useAnalyticsLoad<T>(
 
   useEffect(() => {
     if (!coordinator || !kind || !isCurrentLayer) return;
-    return coordinator.register(kind, registrationTokenRef.current, refreshOrThrow);
-  }, [coordinator, isCurrentLayer, kind, refreshOrThrow]);
+    return coordinator.register(kind, registrationTokenRef.current, refreshOrThrow, autoRefresh);
+  }, [autoRefresh, coordinator, isCurrentLayer, kind, refreshOrThrow]);
 
   useEffect(() => {
     if (!enabled || !isCurrentLayer || coordinator || kind) return;

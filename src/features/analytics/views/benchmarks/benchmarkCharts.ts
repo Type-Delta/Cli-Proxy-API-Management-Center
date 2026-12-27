@@ -1,11 +1,16 @@
 import type { EChartsCoreOption } from 'echarts/core';
 import type { TFunction } from 'i18next';
+import type { BenchmarkResourceSample } from '@/types';
 import {
   formatCompactTokens,
   formatCost,
   formatSplitDuration,
 } from '../../components/analyticsFormatting';
-import type { AnalyticsPalette } from '../../components/chartTheme';
+import {
+  axisTooltipFormatter,
+  snapAxisPointer,
+  type AnalyticsPalette,
+} from '../../components/chartTheme';
 import { tooltipPanel, type TooltipRow } from '../analysis/analysisModel';
 import {
   buildModelRanges,
@@ -45,7 +50,43 @@ type ChartContext = {
   t: TFunction;
   locale?: string;
   palette: AnalyticsPalette | null;
+  publicSource?: string;
 };
+
+export type OfficialTargetScore = {
+  entry: TargetSeries;
+  rate: number;
+  runtimeMs: number | null;
+  passed: number;
+  graded: number;
+};
+
+/** Official values use the latest monthly rate, matching the model card. */
+export function officialTargetScores(series: TargetSeries[]): OfficialTargetScore[] {
+  return series.flatMap((entry) => {
+    const monthly = [...entry.publicScores].reverse().find((score) => score.monthly)?.monthly;
+    if (!monthly) return [];
+    const runtimes = entry.publicScores.flatMap((score) =>
+      typeof score.avg_runtime_seconds === 'number' &&
+      Number.isFinite(score.avg_runtime_seconds) &&
+      score.avg_runtime_seconds > 0
+        ? [score.avg_runtime_seconds]
+        : []
+    );
+    return [
+      {
+        entry,
+        rate: monthly.pass_rate * 100,
+        runtimeMs:
+          runtimes.length > 0
+            ? (runtimes.reduce((sum, value) => sum + value, 0) / runtimes.length) * 1000
+            : null,
+        passed: monthly.passed,
+        graded: monthly.graded,
+      },
+    ];
+  });
+}
 
 type AxisExtent = { min: number; max: number };
 const axisPadding = (min: number, max: number) => Math.max((max - min) * 0.08, 43_200_000);
@@ -369,8 +410,10 @@ export function tradeoffOption(
   metric: TargetMetric,
   logScale: boolean,
   showPareto: boolean,
-  { t, locale, palette }: ChartContext
+  showPublic: boolean,
+  context: ChartContext
 ): EChartsCoreOption {
+  const { t, locale, palette, publicSource } = context;
   const points = series.flatMap((entry) => {
     const summary = summarizeSeries(entry.points);
     const x = summary.metrics[metric];
@@ -378,13 +421,62 @@ export function tradeoffOption(
     if (x === null || (logScale && x <= 0) || summary.rate === null) return [];
     return [{ entry, summary, x, y: summary.rate }];
   });
+  const official = showPublic ? officialTargetScores(series) : [];
+  const officialTime = official.filter(
+    (item): item is OfficialTargetScore & { runtimeMs: number } => item.runtimeMs !== null
+  );
   const byModel = new Map<string, typeof points>();
   for (const point of points) {
     const key = modelKey(point.entry.target);
     byModel.set(key, [...(byModel.get(key) ?? []), point]);
   }
+  const officialTooltip = (item: OfficialTargetScore) => {
+    const color = seriesColor(palette, item.entry.colorIndex);
+    return tooltipPanel(
+      t('analytics.benchmarks.official_point_label', {
+        model: modelDisplayName(item.entry.target.model),
+        effort: item.entry.target.effort,
+      }),
+      [
+        { name: t('analytics.benchmarks.official'), text: formatRate(item.rate), color },
+        {
+          name: t('analytics.benchmarks.source', { source: publicSource || 'MarginLab' }),
+          text: '',
+          detail: true,
+        },
+        {
+          name: t('analytics.benchmarks.passed'),
+          text: `${item.passed} / ${item.graded}`,
+          detail: true,
+        },
+        ...(metric === 'time' && item.runtimeMs !== null
+          ? [
+              {
+                name: t('analytics.benchmarks.official_runtime'),
+                text: formatMetric('time', item.runtimeMs, locale),
+              },
+            ]
+          : []),
+      ]
+    );
+  };
+  const xValues = [
+    ...points.map(({ x }) => x),
+    ...(metric === 'time' ? officialTime.map(({ runtimeMs }) => runtimeMs) : []),
+  ];
+  const xExtent =
+    xValues.length > 0
+      ? logScale
+        ? {
+            min: Math.min(...xValues) / 2.2,
+            max: Math.max(...xValues) * 2.6,
+          }
+        : { min: 0, max: Math.max(...xValues) * 1.5 }
+      : logScale
+        ? { min: 1, max: 10 }
+        : { min: 0, max: 1 };
   return {
-    grid: { left: 8, right: 32, top: 24, bottom: 28, containLabel: true },
+    grid: { left: 8, right: 100, top: 24, bottom: 28, containLabel: true },
     tooltip: pointTooltip,
     xAxis: {
       type: logScale ? 'log' : 'value',
@@ -392,19 +484,21 @@ export function tradeoffOption(
       nameLocation: 'middle',
       nameGap: 32,
       splitLine: { show: false },
+      splitNumber: 4,
       axisLabel: {
         hideOverlap: true,
+        showMinLabel: false,
+        showMaxLabel: false,
         formatter: (value: number) => formatMetric(metric, value, locale),
       },
-      // Room for the labels beside the outer points.
-      ...(logScale && points.length > 0
+      ...(logScale
         ? {
-            min: Math.min(...points.map(({ x }) => x)) / 2.2,
-            max: Math.max(...points.map(({ x }) => x)) * 2.6,
+            min: xExtent.min,
+            max: xExtent.max,
           }
-        : { min: 0, max: ({ max }: AxisExtent) => max * 1.5 }),
+        : { min: 0, max: xExtent.max }),
     },
-    yAxis: scoreAxis(points.map(({ y }) => y)),
+    yAxis: scoreAxis([...points.map(({ y }) => y), ...official.map(({ rate }) => rate)]),
     series: [
       ...[...byModel.values()].map((group, index) => ({
         type: 'line',
@@ -445,6 +539,58 @@ export function tradeoffOption(
             };
           }),
       })),
+      ...(metric === 'time'
+        ? officialTime.map((item) => ({
+            id: `${item.entry.target.id}:official-time`,
+            name: `${targetName(item.entry.target)} (${t('analytics.benchmarks.official')})`,
+            type: 'scatter',
+            symbolSize: 14,
+            z: 6,
+            data: [
+              {
+                value: [item.runtimeMs, item.rate],
+                itemStyle: {
+                  color: seriesColor(palette, item.entry.colorIndex),
+                  opacity: 0.34,
+                  borderColor: seriesColor(palette, item.entry.colorIndex),
+                  borderWidth: 1,
+                },
+                tooltip: officialTooltip(item),
+              },
+            ],
+          }))
+        : official.flatMap((item) => {
+            const color = seriesColor(palette, item.entry.colorIndex);
+            return [
+              {
+                id: `${item.entry.target.id}:official-line`,
+                name: `${targetName(item.entry.target)} (${t('analytics.benchmarks.official')})`,
+                type: 'line',
+                data: [],
+                z: 2,
+                tooltip: { trigger: 'item', formatter: () => officialTooltip(item) },
+                markLine: {
+                  silent: false,
+                  symbol: 'none',
+                  lineStyle: { color, width: 1.5, type: 'dashed', opacity: 0.45 },
+                  label: {
+                    show: true,
+                    position: 'insideStartTop',
+                    color: palette?.textSecondary,
+                    fontSize: 10,
+                    formatter: t('analytics.benchmarks.official_point_label', {
+                      model: modelDisplayName(item.entry.target.model),
+                      effort: item.entry.target.effort,
+                    }),
+                  },
+                  // Explicit ends: ECharts cuts a plain `yAxis` line short on a log axis.
+                  data: [
+                    [{ coord: [xExtent.min, item.rate] }, { coord: [xExtent.max, item.rate] }],
+                  ],
+                },
+              },
+            ];
+          })),
       ...(showPareto
         ? [
             {
@@ -484,5 +630,238 @@ export function metricHistoryOption(
       context,
       t(`analytics.benchmarks.metric_${metric}`)
     ),
+  };
+}
+
+const RESOURCE_POINT_LIMIT = 720;
+const RESOURCE_GAP_MS = 15_000;
+
+const resourceGapMarker = (previous: number, current: number) =>
+  previous > 0 && current - previous > RESOURCE_GAP_MS ? (previous + current) / 2 : null;
+
+/** Keeps live charts smooth while retaining a null across an offline gap. */
+const resourceSamples = (samples: BenchmarkResourceSample[]) => {
+  if (samples.length <= RESOURCE_POINT_LIMIT) return samples;
+  const stride = Math.ceil(samples.length / RESOURCE_POINT_LIMIT);
+  return samples.filter((_, index) => index % stride === 0 || index === samples.length - 1);
+};
+
+export const formatMemoryGb = (value: number, locale?: string) =>
+  new Intl.NumberFormat(locale, {
+    maximumFractionDigits: 1,
+    minimumFractionDigits: value > 0 && value < 1 ? 1 : 0,
+  }).format(value / 1024);
+
+const resourceLine = (
+  points: Array<[number, number | null]>,
+  id: string,
+  name: string,
+  color: string,
+  unit: 'percent' | 'memory'
+) => ({
+  id,
+  name,
+  type: 'line',
+  data: points,
+  showSymbol: false,
+  connectNulls: false,
+  smooth: 0.16,
+  animation: false,
+  lineStyle: { color, width: 2 },
+  itemStyle: { color },
+  emphasis: { focus: 'series', lineStyle: { width: 2.5 } },
+  areaStyle: unit === 'memory' ? { color, opacity: 0.08, origin: 'start' } : undefined,
+});
+
+/** CPU and memory charts for the Setup card and a finished task's telemetry sheet. */
+export function runnerResourceChartOptions(
+  samples: BenchmarkResourceSample[],
+  { t, locale, palette }: ChartContext
+): { cpu: EChartsCoreOption; memory: EChartsCoreOption } {
+  const shown = resourceSamples([...samples].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)));
+  const hostColor = seriesColor(palette, 0);
+  const dockerColor = seriesColor(palette, 1);
+  const hostName = t('analytics.benchmarks.resource_host');
+  const dockerName = t('analytics.benchmarks.resource_docker');
+  const points = (pick: (sample: BenchmarkResourceSample) => number | null | undefined) => {
+    const result: Array<[number, number | null]> = [];
+    let previous = 0;
+    for (const sample of shown) {
+      const at = Date.parse(sample.at);
+      if (!Number.isFinite(at)) continue;
+      const gap = resourceGapMarker(previous, at);
+      if (gap !== null) result.push([gap, null]);
+      const value = pick(sample);
+      result.push([at, typeof value === 'number' && Number.isFinite(value) ? value : null]);
+      previous = at;
+    }
+    return result;
+  };
+  const latest = [...samples].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
+  const memoryTotals = samples.flatMap((sample) => [
+    sample.host.memory_total_mb,
+    sample.docker?.memory_total_mb ?? 0,
+  ]);
+  const memoryMax = Math.max(1, ...memoryTotals);
+  const percentFormat = (value: number) =>
+    new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(value) + '%';
+  const memoryFormat = (value: number) => `${formatMemoryGb(value, locale)} GB`;
+  const series = {
+    hostCpu: resourceLine(
+      points((sample) => sample.host.cpu_percent),
+      'host-cpu',
+      hostName,
+      hostColor,
+      'percent'
+    ),
+    dockerCpu: resourceLine(
+      points((sample) => sample.docker?.cpu_percent),
+      'docker-cpu',
+      dockerName,
+      dockerColor,
+      'percent'
+    ),
+    hostMemory: resourceLine(
+      points((sample) => sample.host.memory_total_mb - sample.host.memory_available_mb),
+      'host-memory',
+      hostName,
+      hostColor,
+      'memory'
+    ),
+    dockerMemory: resourceLine(
+      points((sample) =>
+        sample.docker
+          ? sample.docker.memory_total_mb - sample.docker.memory_available_mb
+          : undefined
+      ),
+      'docker-memory',
+      dockerName,
+      dockerColor,
+      'memory'
+    ),
+  };
+  const hasDocker = samples.some((sample) => Boolean(sample.docker));
+  const common = {
+    animation: false,
+    grid: { left: 8, right: 16, top: 18, bottom: 8, containLabel: true },
+    xAxis: {
+      type: 'time' as const,
+      // Labels show minutes, so closer ticks would repeat them.
+      minInterval: 60_000,
+      splitNumber: 4,
+      splitLine: { show: false },
+      axisLabel: {
+        hideOverlap: true,
+        showMinLabel: false,
+        showMaxLabel: false,
+        formatter: (value: number) =>
+          new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(value),
+      },
+    },
+  };
+  return {
+    cpu: {
+      ...common,
+      tooltip: {
+        trigger: 'axis',
+        appendToBody: true,
+        axisPointer: snapAxisPointer,
+        formatter: axisTooltipFormatter({
+          format: percentFormat,
+          header: (value) =>
+            new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(
+              Number(value)
+            ),
+        }),
+      },
+      yAxis: {
+        type: 'value',
+        min: 0,
+        max: 100,
+        interval: 20,
+        axisLabel: { formatter: '{value}%' },
+      },
+      series: [
+        {
+          ...series.hostCpu,
+          markLine: {
+            silent: true,
+            symbol: 'none',
+            lineStyle: { color: palette?.textTertiary, type: 'dashed', width: 1 },
+            label: {
+              color: palette?.textTertiary,
+              position: 'insideEndTop',
+              formatter: t('analytics.benchmarks.resource_cpu_limit', { n: 60 }),
+            },
+            data: [{ yAxis: 60 }],
+          },
+        },
+        ...(hasDocker ? [series.dockerCpu] : []),
+      ],
+    },
+    memory: {
+      ...common,
+      tooltip: {
+        trigger: 'axis',
+        appendToBody: true,
+        axisPointer: snapAxisPointer,
+        formatter: axisTooltipFormatter({
+          format: memoryFormat,
+          header: (value) =>
+            new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(
+              Number(value)
+            ),
+        }),
+      },
+      yAxis: {
+        type: 'value',
+        min: 0,
+        max: memoryMax,
+        interval: memoryMax / 4,
+        axisLabel: { formatter: (value: number) => `${formatMemoryGb(value, locale)} GB` },
+      },
+      series: [
+        {
+          ...series.hostMemory,
+          markLine: latest
+            ? {
+                silent: true,
+                symbol: 'none',
+                lineStyle: { color: hostColor, type: 'dotted', width: 1, opacity: 0.75 },
+                label: {
+                  color: palette?.textTertiary,
+                  position: 'insideEndTop',
+                  formatter: t('analytics.benchmarks.resource_total', {
+                    name: hostName,
+                    value: formatMemoryGb(latest.host.memory_total_mb, locale),
+                  }),
+                },
+                data: [{ yAxis: latest.host.memory_total_mb }],
+              }
+            : undefined,
+        },
+        ...(latest?.docker
+          ? [
+              {
+                ...series.dockerMemory,
+                markLine: {
+                  silent: true,
+                  symbol: 'none',
+                  lineStyle: { color: dockerColor, type: 'dotted', width: 1, opacity: 0.75 },
+                  label: {
+                    color: palette?.textTertiary,
+                    position: 'insideEndTop',
+                    formatter: t('analytics.benchmarks.resource_total', {
+                      name: dockerName,
+                      value: formatMemoryGb(latest.docker.memory_total_mb, locale),
+                    }),
+                  },
+                  data: [{ yAxis: latest.docker.memory_total_mb }],
+                },
+              },
+            ]
+          : []),
+      ],
+    },
   };
 }

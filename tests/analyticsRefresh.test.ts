@@ -42,7 +42,7 @@ describe('analytics global refresh wiring', () => {
 
   test('refreshes the active analytics page through the existing coordinator', () => {
     expect(loadSource).toContain(
-      'return coordinator.register(kind, registrationTokenRef.current, refreshOrThrow);'
+      'return coordinator.register(kind, registrationTokenRef.current, refreshOrThrow, autoRefresh);'
     );
     expect(filterContextSource).toContain('refreshKeysOrThrow: () => Promise<void>;');
     expect(shellSource).toContain('capabilities.refreshOrThrow()');

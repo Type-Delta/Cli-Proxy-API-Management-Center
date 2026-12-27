@@ -16,6 +16,7 @@ import { formatDateTime } from '../../components/analyticsFormatting';
 import { currentAnalyticsPalette } from '../../components/chartTheme';
 import { useAnalyticsLoad } from '../../useAnalyticsLoad';
 import { AssessmentBadge, ModelLogo } from './BenchmarkBits';
+import { useBenchmarkResultsRefresh } from './useBenchmarkResultsRefresh';
 import {
   formatMetric,
   formatRate,
@@ -61,7 +62,9 @@ const joinLabels = (selected: ReadonlyArray<{ label: string }>) =>
 export function BenchmarkResults() {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage;
-  const results = useAnalyticsLoad(() => benchmarksApi.results(), 'benchmark-results');
+  // Header refresh is manual; terminal stream events below decide when results are reread.
+  const results = useAnalyticsLoad(() => benchmarksApi.results(), 'benchmark-results', true, false);
+  useBenchmarkResultsRefresh(results.refresh);
   const [range, setRange] = useState<ResultRange>('90');
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [efforts, setEfforts] = useState<string[]>([]);
@@ -87,7 +90,7 @@ export function BenchmarkResults() {
         : series.filter(({ target }) => efforts.includes(target.effort)),
     [series, efforts]
   );
-  const summaries = useMemo(() => summarizeModels(listed), [listed]);
+  const summaries = useMemo(() => summarizeModels(listed, data?.sets ?? []), [data, listed]);
   const visible = useMemo(() => {
     const chosen = listed.filter(({ target }) => selected.has(modelKey(target)));
     return chosen.length > 0 ? chosen : listed;
@@ -95,14 +98,30 @@ export function BenchmarkResults() {
   const filtered = summaries.some(({ key }) => selected.has(key));
   const charts = useMemo(() => {
     // The palette comes from CSS, so it must be read again when the theme changes.
-    const context = { t, locale, palette: theme ? currentAnalyticsPalette() : null };
+    const context = {
+      t,
+      locale,
+      palette: theme ? currentAnalyticsPalette() : null,
+      publicSource: data?.public_source,
+    };
     return {
       palette: context.palette,
       history: scoreHistoryOption(visible, showPublic, context),
-      tradeoff: tradeoffOption(visible, tradeoff, logScale, pareto, context),
+      tradeoff: tradeoffOption(visible, tradeoff, logScale, pareto, showPublic, context),
       trend: metricHistoryOption(visible, trend, context),
     };
-  }, [visible, showPublic, tradeoff, logScale, pareto, trend, t, locale, theme]);
+  }, [
+    data?.public_source,
+    visible,
+    showPublic,
+    tradeoff,
+    logScale,
+    pareto,
+    trend,
+    t,
+    locale,
+    theme,
+  ]);
 
   const metricOptions = METRICS.map((metric) => ({
     value: metric,
@@ -267,6 +286,11 @@ export function BenchmarkResults() {
                   onChange={setPareto}
                   label={t('analytics.benchmarks.pareto')}
                 />
+                <SelectionCheckbox
+                  checked={showPublic}
+                  onChange={setShowPublic}
+                  label={t('analytics.benchmarks.show_official')}
+                />
               </div>
             }
           >
@@ -276,6 +300,7 @@ export function BenchmarkResults() {
               ariaLabel={t('analytics.benchmarks.tradeoff')}
               empty={hasMetric(tradeoff, logScale) ? undefined : empty}
             />
+            <p className={styles.note}>{t('analytics.benchmarks.official_comparison_note')}</p>
           </AnalyticsCard>
 
           <AnalyticsCard
@@ -553,6 +578,14 @@ function TaskMatrix({
                                   ...(cell.invalid > 0
                                     ? [
                                         `${t('analytics.benchmarks.result_invalid')}: ${cell.invalid}`,
+                                        ...Object.entries(cell.invalid_reasons ?? {})
+                                          .filter(([, count]) => count > 0)
+                                          .map(
+                                            ([reason, count]) =>
+                                              `${t(`analytics.benchmarks.reason_${reason}`, {
+                                                defaultValue: reason.replace(/_/g, ' '),
+                                              })}: ${count}`
+                                          ),
                                       ]
                                     : []),
                                 ].join('\n')

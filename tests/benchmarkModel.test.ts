@@ -9,6 +9,7 @@ import {
   modelDisplayName,
   paretoFrontier,
   passRate,
+  runnerTokenWarningKey,
   scoreAxisRange,
   scoreChanges,
   summarizeModels,
@@ -110,9 +111,19 @@ const data: BenchmarkResultsResponse = {
 describe('benchmark results model', () => {
   test('keeps finished, scored sets in range and only the matching public scores', () => {
     const [series] = buildTargetSeries(data, '30', NOW);
-    expect(series.points.map((point) => point.set.id)).toEqual(['one', 'two']);
+    expect(series.points.map((point) => point.set.id)).toEqual(['one', 'two', 'live']);
     expect(series.publicScores.map((score) => score.label)).toEqual(['GPT-6.2 Sol (high)']);
-    expect(buildTargetSeries(data, 'all', NOW)[0].points).toHaveLength(3);
+    expect(buildTargetSeries(data, 'all', NOW)[0].points).toHaveLength(4);
+  });
+
+  test('plots a running target only after every planned attempt is done', () => {
+    const partial = { ...result(1, 1, 1), planned: 2 };
+    const partialSet = {
+      ...set('partial', '2026-12-25T12:00:00Z', 'running', partial),
+      task_count: 2,
+    };
+    const [series] = buildTargetSeries({ ...data, sets: [partialSet] }, '30', NOW);
+    expect(series.points).toEqual([]);
   });
 
   test('weights each average by the attempts that have the measurement', () => {
@@ -127,8 +138,8 @@ describe('benchmark results model', () => {
 
   test('pools averages over runs', () => {
     const summary = summarizeSeries(buildTargetSeries(data, '30', NOW)[0].points);
-    expect(summary.rate).toBe(87.5);
-    expect(summary.metrics.cost).toBe(2.5);
+    expect(summary.rate).toBeCloseTo(800 / 9, 9);
+    expect(summary.metrics.cost).toBeCloseTo(25 / 9, 6);
     expect(summary.metrics.time).toBeNull();
   });
 
@@ -173,6 +184,7 @@ describe('benchmark results model', () => {
     expect(ranges[0].points.map(({ set: { id }, middle }) => [id, middle])).toEqual([
       ['one', 50],
       ['two', 75],
+      ['live', 100],
     ]);
     expect(ranges[0].points[1].marks.map(({ target: { effort } }) => effort)).toEqual([
       'high',
@@ -191,6 +203,11 @@ describe('benchmark results model', () => {
       { x: 1, y: 50 },
       { x: 3, y: 60 },
     ]);
+  });
+
+  test('chooses a stronger runner-token warning while a run is active', () => {
+    expect(runnerTokenWarningKey(false)).toBe('analytics.benchmarks.replace_token_message');
+    expect(runnerTokenWarningKey(true)).toBe('analytics.benchmarks.replace_token_message_running');
   });
 
   test('names models and tasks for display', () => {
@@ -236,6 +253,52 @@ describe('model cards', () => {
     const [low, high] = steady.usualRange!;
     expect(low).toBeCloseTo(47.67, 1);
     expect(high).toBeCloseTo(82.33, 1);
+  });
+
+  test('marks a partly finished model as benching only when filtered efforts have work left', () => {
+    const medium = effort('medium', 'normal', [5, 10], [5, 10]);
+    const high = effort('high', 'normal', [5, 10], [5, 10]);
+    const running = {
+      ...set('running', '2026-12-26T00:00:00Z', 'running', {
+        ...result(5, 5, 1),
+        target: high.target,
+        planned: 10,
+      }),
+      targets: [
+        {
+          ...result(10, 10, 1),
+          target: high.target,
+          planned: 10,
+        },
+        {
+          ...result(2, 2, 1),
+          target: medium.target,
+          planned: 10,
+        },
+      ],
+    } satisfies BenchmarkSet;
+    const [benching] = summarizeModels([medium, high], [running]);
+    expect(benching.benching).toEqual({
+      finishedEfforts: 1,
+      effortCount: 2,
+      finishedTasks: 12,
+      totalTasks: 20,
+    });
+
+    const complete = {
+      ...running,
+      targets: running.targets.map((entry) => ({
+        ...entry,
+        passed: entry.planned,
+        graded: entry.planned,
+      })),
+    };
+    expect(summarizeModels([medium, high], [complete])[0].benching).toBeNull();
+    expect(summarizeModels([high], [running])[0].benching).toBeNull();
+
+    // A first run has no earlier score, so the card shows the tasks finished so far.
+    const first = { ...medium, assessment: { ...medium.assessment, baseline: null, recent: null } };
+    expect(summarizeModels([first], [running])[0].current).toEqual({ passed: 2, graded: 2 });
   });
 
   test('reports the most serious status and which efforts have it', () => {

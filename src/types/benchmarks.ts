@@ -27,7 +27,10 @@ export type BenchmarkSettings = {
   time_zone: string;
   task_count: number;
   repeats: number;
+  /** Upper limit; CPA starts fewer when the runner's machine is short of memory or busy. */
   concurrency: number;
+  /** Free memory to keep on top of what the next task is expected to use. */
+  task_headroom_mb: number;
   excluded_credentials: string[];
   drop_percent: number;
   /** Zero means no limit. */
@@ -42,8 +45,97 @@ export type BenchmarkTargetProgress = {
   passed: number;
   failed: number;
   invalid: number;
-  /** The part of `invalid` given up because no credential was usable. */
+  /** The part of `invalid` given up before a try could start. */
   skipped: number;
+  state: 'pending' | 'running' | 'postponed' | 'done';
+  /** Known quota reset of a postponed target. */
+  retry_at: string | null;
+  /** Null when done or when nothing has finished anywhere yet. */
+  estimate: BenchmarkEstimate | null;
+};
+
+export type BenchmarkEstimate = {
+  remaining_seconds: number;
+  finish_at: string;
+  basis: 'current' | 'history' | 'other_models' | 'mixed';
+};
+
+export type BenchmarkHold =
+  '' | 'limit' | 'measuring' | 'memory' | 'cpu' | 'serial' | 'quota' | 'draining';
+
+export type BenchmarkResourcePool = {
+  /** All processors together, 0 to 100. */
+  cpu_percent: number;
+  cpus: number;
+  memory_total_mb: number;
+  memory_available_mb: number;
+};
+
+export type BenchmarkResourceSample = {
+  at: string;
+  host: BenchmarkResourcePool;
+  /** The virtual machine containers run in; absent when they run on the host itself. */
+  docker?: BenchmarkResourcePool;
+  tasks: Array<{
+    lease: string;
+    target_id: string;
+    case: string;
+    phase: 'starting' | 'working' | 'grading';
+    /** One full processor is 100. */
+    cpu_percent: number;
+    memory_mb: number;
+    peak_memory_mb: number;
+  }>;
+};
+
+export type BenchmarkEventKind =
+  | 'run_started'
+  | 'run_ended'
+  | 'task_started'
+  | 'task_finished'
+  | 'task_retried'
+  | 'model_postponed'
+  | 'model_resumed'
+  | 'model_skipped'
+  | 'waiting_quota'
+  | 'waiting_host'
+  | 'runner_online'
+  | 'runner_offline';
+
+export type BenchmarkEvent = {
+  id: number;
+  at: string;
+  kind: BenchmarkEventKind;
+  target_id?: string;
+  case?: string;
+  result?: string;
+  reason?: string;
+  detail?: string;
+  retry_at?: string;
+};
+
+/**
+ * One message of `/analytics/benchmarks/stream`. `reset` means the list replaces what the client
+ * has; otherwise it is appended.
+ */
+export type BenchmarkStreamMessage =
+  | { type: 'status'; status: BenchmarkStatus }
+  | { type: 'samples'; reset: boolean; samples: BenchmarkResourceSample[] }
+  | { type: 'events'; reset: boolean; events: BenchmarkEvent[] }
+  | { type: 'ping' };
+
+export type BenchmarkTaskResources = {
+  avg_cpu_percent: number;
+  peak_cpu_percent: number;
+  avg_memory_mb: number;
+  peak_memory_mb: number;
+  samples: number;
+};
+
+export type BenchmarkTelemetry = {
+  id: string;
+  samples: BenchmarkResourceSample[];
+  events: BenchmarkEvent[];
 };
 
 export type BenchmarkStatus = {
@@ -54,11 +146,28 @@ export type BenchmarkStatus = {
     id: string;
     trigger: string;
     started_at: string;
-    current_target: string;
     total: number;
     done: number;
     cost_usd: number;
     targets: BenchmarkTargetProgress[];
+    /** Set while nothing runs and CPA waits for quota or for the runner's machine. */
+    wait: {
+      reason: 'quota' | 'host';
+      since: string;
+      /** CPA skips the waiting tasks then. */
+      deadline: string;
+      retry_at: string | null;
+    } | null;
+    parallel: {
+      running: number;
+      limit: number;
+      /** Why no further task starts now. */
+      hold: BenchmarkHold;
+      needed_mb: number;
+      available_mb: number;
+      cpu_percent: number;
+    };
+    estimate: BenchmarkEstimate | null;
   } | null;
   runner: {
     configured: boolean;
@@ -132,6 +241,8 @@ export type BenchmarkPublicScore = {
   weekly: BenchmarkPublicRate | null;
   monthly: BenchmarkPublicRate | null;
   baseline_rate: number | null;
+  /** Average time per task on `date`; the feed has no cost or tokens. */
+  avg_runtime_seconds?: number;
   status_label?: string;
   url?: string;
 };
@@ -185,6 +296,13 @@ export type BenchmarkLogEntry = {
   result: 'pass' | 'fail' | 'invalid' | 'running' | 'stopped' | 'skipped';
   reason?: string;
   retried: boolean;
+  /** The try ended because quota ran out, so it did not use up one of the three tries. */
+  postponed: boolean;
+  /** The runner's own short error text. */
+  detail?: string;
+  resources: BenchmarkTaskResources | null;
+  /** `logs/telemetry?id=` has the full record. */
+  has_telemetry: boolean;
   cli_version: string;
   session_id: string;
   started_at: string;

@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { IconPause, IconPlay, IconPlus, IconTrash2, IconX } from '@/components/ui/icons';
@@ -19,19 +20,24 @@ import type {
   BenchmarkStatus,
   BenchmarkTargetProgress,
 } from '@/types';
+import type { BenchmarkConnection as LiveConnection } from './useBenchmarkLive';
 import { AnalyticsCard } from '../../components/AnalyticsCard';
 import { AsyncState } from '../../components/AnalyticsShared';
-import { formatCost, formatDateTime } from '../../components/analyticsFormatting';
+import { formatCost, formatDateTime, formatTime } from '../../components/analyticsFormatting';
 import { useAnalyticsLoad } from '../../useAnalyticsLoad';
 import { CopyButton } from '../events/EventDetailParts';
 import { ModelLogo } from './BenchmarkBits';
+import { BenchmarkActivity } from './BenchmarkActivity';
+import { RunnerResourcesCard } from './BenchmarkResources';
 import {
   EFFORT_ORDER,
   entryTargetIds,
   estimateRunCost,
   modelDisplayName,
+  runnerTokenWarningKey,
   targetName,
 } from './benchmarkModel';
+import { useBenchmarkLive } from './useBenchmarkLive';
 import styles from './Benchmarks.module.scss';
 
 const HARNESS_NAMES = {
@@ -55,20 +61,16 @@ export function BenchmarkSetup() {
   const { t } = useTranslation();
   const fullAccess = useAuthStore((state) => state.scope === 'full-access');
   const notify = useNotificationStore((state) => state.showNotification);
-  const load = useAnalyticsLoad(() => benchmarksApi.status(), 'benchmark-status');
+  const live = useBenchmarkLive();
   const results = useAnalyticsLoad(() => benchmarksApi.results(), 'benchmark-setup-results');
-  // Actions answer with the new status, which is newer than the last load until the next refresh.
-  const [override, setOverride] = useState<BenchmarkStatus | null>(null);
   const [draft, setDraft] = useState<BenchmarkSettings | null>(null);
   const [busy, setBusy] = useState('');
-  const status = override ?? load.data;
-
-  useEffect(() => setOverride(null), [load.data]);
+  const status = live.status;
 
   const act = async (name: string, action: () => Promise<BenchmarkStatus>, message?: string) => {
     setBusy(name);
     try {
-      setOverride(await action());
+      live.applyStatus(await action());
       if (message) notify(message, 'success');
       return true;
     } catch (caught) {
@@ -88,11 +90,9 @@ export function BenchmarkSetup() {
 
   return (
     <AsyncState
-      loading={load.loading && !status}
-      error={load.error}
-      errorStatus={load.errorStatus}
-      retryAt={load.retryAt}
-      onRetry={() => void load.refresh()}
+      loading={live.loading && !status}
+      error={live.error}
+      onRetry={() => void live.refresh()}
     >
       {status && settings && (
         <div className={styles.page}>
@@ -102,6 +102,13 @@ export function BenchmarkSetup() {
             edited={draft !== null}
             busy={busy}
             act={act}
+            connection={live.connection}
+            lastUpdatedAt={live.lastUpdatedAt}
+          />
+          <RunnerResourcesCard
+            status={status}
+            samples={live.samples}
+            titles={results.data?.case_titles ?? {}}
           />
           <fieldset className={styles.fieldset} disabled={!fullAccess || busy === 'save'}>
             <ModelsCard
@@ -123,10 +130,15 @@ export function BenchmarkSetup() {
               />
               <div className={styles.stack}>
                 <CredentialsCard settings={settings} onChange={setDraft} />
-                <RunnerCard status={status} editable={fullAccess} refresh={load.refresh} />
+                <RunnerCard status={status} editable={fullAccess} refresh={live.refresh} />
               </div>
             </div>
           </fieldset>
+          <BenchmarkActivity
+            events={live.events}
+            status={status}
+            titles={results.data?.case_titles ?? {}}
+          />
           {draft &&
             createPortal(
               <div className={styles.saveBar} role="status">
@@ -146,12 +158,104 @@ export function BenchmarkSetup() {
   );
 }
 
+const APPROX_UNITS = [
+  ['day', 86_400],
+  ['hour', 3_600],
+  ['minute', 60],
+] as const;
+
+function approximateDuration(seconds: number, locale?: string) {
+  const rounded = Math.max(1, seconds);
+  const [unit, divisor] =
+    rounded >= 2 * 86_400
+      ? APPROX_UNITS[0]
+      : rounded >= 2 * 3_600
+        ? APPROX_UNITS[1]
+        : APPROX_UNITS[2];
+  const value = rounded / divisor;
+  return new Intl.NumberFormat(locale, {
+    style: 'unit',
+    unit,
+    unitDisplay: 'narrow',
+    maximumFractionDigits: unit === 'minute' ? 0 : 1,
+  }).format(value);
+}
+
+const finishTime = (value: string, locale?: string) =>
+  new Intl.DateTimeFormat(locale, {
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(value));
+
+const estimateBasis = (
+  basis: NonNullable<NonNullable<BenchmarkStatus['active']>['estimate']>['basis']
+) => `analytics.benchmarks.eta_basis_${basis}`;
+
+/** One plain sentence for the current scheduling state. */
+function activeStateLine(
+  active: NonNullable<BenchmarkStatus['active']>,
+  t: TFunction,
+  locale?: string
+) {
+  const deadline = active.wait?.deadline
+    ? ` ${t('analytics.benchmarks.wait_deadline', {
+        time: formatTime(active.wait.deadline, locale),
+      })}`
+    : '';
+  const hold = active.parallel.hold;
+  const holdCopy =
+    hold === 'memory'
+      ? t('analytics.benchmarks.hold_memory', {
+          needed: (active.parallel.needed_mb / 1024).toFixed(1),
+          available: (active.parallel.available_mb / 1024).toFixed(1),
+        })
+      : hold === 'cpu'
+        ? t('analytics.benchmarks.hold_cpu', {
+            value: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(
+              active.parallel.cpu_percent
+            ),
+          })
+        : hold === 'measuring'
+          ? t('analytics.benchmarks.hold_measuring')
+          : hold === 'serial'
+            ? t('analytics.benchmarks.hold_serial')
+            : hold === 'draining'
+              ? t('analytics.benchmarks.hold_draining')
+              : hold === 'limit'
+                ? t('analytics.benchmarks.hold_limit')
+                : hold === 'quota'
+                  ? t('analytics.benchmarks.hold_quota')
+                  : '';
+  if (active.wait?.reason === 'quota') {
+    return (
+      (active.wait.retry_at
+        ? t('analytics.benchmarks.wait_quota_until', {
+            time: formatTime(active.wait.retry_at, locale),
+          })
+        : t('analytics.benchmarks.wait_quota')) + deadline
+    );
+  }
+  if (active.wait?.reason === 'host') {
+    return (holdCopy || t('analytics.benchmarks.wait_host')) + deadline;
+  }
+  const running = t('analytics.benchmarks.tasks_running', {
+    running: active.parallel.running,
+    limit: active.parallel.limit,
+  });
+  const held =
+    holdCopy || (active.parallel.running === 0 ? t('analytics.benchmarks.no_task_running') : '');
+  return held ? `${running} ${held}` : running;
+}
+
 function StatusCard({
   status,
   editable,
   edited,
   busy,
   act,
+  connection,
+  lastUpdatedAt,
 }: {
   status: BenchmarkStatus;
   editable: boolean;
@@ -159,25 +263,41 @@ function StatusCard({
   edited: boolean;
   busy: string;
   act: (name: string, action: () => Promise<BenchmarkStatus>) => Promise<boolean>;
+  connection: LiveConnection;
+  lastUpdatedAt: Date | null;
 }) {
   const { t, i18n } = useTranslation();
   const confirm = useNotificationStore((state) => state.showConfirmation);
   const locale = i18n.resolvedLanguage;
   const { active, paused, runner } = status;
-  const current = active?.targets.find(({ target }) => target.id === active.current_target);
+  const running = active?.targets.filter(({ running: tasks }) => tasks > 0) ?? [];
+  const activity = active ? activeStateLine(active, t, locale) : '';
+  const runningIds = new Set(running.map(({ target }) => target.id));
   const remaining = active
-    ? active.targets.filter(
-        ({ done, total, target }) => done < total && target.id !== active.current_target
-      ).length
+    ? active.targets.filter(({ done, total, target }) => done < total && !runningIds.has(target.id))
+        .length
     : 0;
 
   let headline: string;
-  if (active && current) {
+  if (active && running.length === 1) {
+    const current = running[0];
     headline = t(paused ? 'analytics.benchmarks.now_paused' : 'analytics.benchmarks.now_running', {
       current: Math.min(current.done + 1, current.total),
       total: current.total,
       model: targetName(current.target),
     });
+  } else if (active && running.length > 1) {
+    headline = t(
+      paused ? 'analytics.benchmarks.now_paused_many' : 'analytics.benchmarks.now_running_many',
+      {
+        targets: running.length,
+        tasks: active.parallel.running,
+      }
+    );
+  } else if (active?.wait?.reason === 'quota') {
+    headline = t('analytics.benchmarks.now_waiting_quota');
+  } else if (active?.wait?.reason === 'host') {
+    headline = t('analytics.benchmarks.now_waiting_host');
   } else if (active) headline = t('analytics.benchmarks.now_finishing');
   else if (paused) headline = t('analytics.benchmarks.now_schedule_paused');
   else if (status.next_run_at)
@@ -190,7 +310,31 @@ function StatusCard({
     <AnalyticsCard>
       <div className={styles.status}>
         <div className={styles.statusText}>
+          <div className={styles.statusKicker}>
+            <span className={styles.liveIndicator} data-state={connection} role="status">
+              <i aria-hidden="true" />
+              {t(`analytics.benchmarks.live_${connection}`)}
+            </span>
+            {connection === 'live' && lastUpdatedAt && (
+              <span className={styles.liveTime}>
+                {t('analytics.benchmarks.live_updated', {
+                  time: formatTime(lastUpdatedAt, locale),
+                })}
+              </span>
+            )}
+          </div>
           <h2>{headline}</h2>
+          {active?.estimate && (
+            <Tooltip content={t(estimateBasis(active.estimate.basis))}>
+              <span className={styles.eta} tabIndex={0}>
+                {t('analytics.benchmarks.eta_sentence', {
+                  duration: approximateDuration(active.estimate.remaining_seconds, locale),
+                  time: finishTime(active.estimate.finish_at, locale),
+                })}
+              </span>
+            </Tooltip>
+          )}
+          {activity && <p className={styles.activityLine}>{activity}</p>}
           <p className={styles.note}>
             {[
               active && remaining > 0
@@ -264,17 +408,38 @@ function StatusCard({
                 {modelDisplayName(entry.target.model)}
                 <span className={styles.effort}>{entry.target.effort}</span>
                 {entry.running > 0 && (
-                  <span title={t('analytics.benchmarks.state_running')}>
+                  <span
+                    className={styles.runningTarget}
+                    title={t('analytics.benchmarks.state_running')}
+                  >
                     <LoadingSpinner size={13} />
+                    {t('analytics.benchmarks.running_count', { n: entry.running })}
                   </span>
                 )}
               </span>
               <ProgressBar entry={entry} />
-              <b>
-                {entry.skipped === entry.total
-                  ? t('analytics.benchmarks.result_skipped')
-                  : `${entry.done}/${entry.total}`}
-              </b>
+              <div className={styles.rowResult}>
+                <b>
+                  {entry.total > 0 && entry.skipped === entry.total
+                    ? t('analytics.benchmarks.result_skipped')
+                    : `${entry.done}/${entry.total}`}
+                </b>
+                {entry.state === 'postponed' ? (
+                  <small data-state="postponed">
+                    {entry.retry_at
+                      ? t('analytics.benchmarks.postponed_until', {
+                          time: formatTime(entry.retry_at, locale),
+                        })
+                      : t('analytics.benchmarks.postponed')}
+                  </small>
+                ) : entry.estimate && entry.done < entry.total ? (
+                  <small>
+                    {t('analytics.benchmarks.remaining_time', {
+                      duration: approximateDuration(entry.estimate.remaining_seconds, locale),
+                    })}
+                  </small>
+                ) : null}
+              </div>
             </li>
           ))}
         </ul>
@@ -308,7 +473,7 @@ function ProgressBar({ entry }: { entry: BenchmarkTargetProgress }) {
               <b>{count}</b>
             </span>
           ))}
-          {entry.skipped > 0 && <em>{t('analytics.benchmarks.reason_no_credential')}</em>}
+          {entry.skipped > 0 && <em>{t('analytics.benchmarks.result_skipped')}</em>}
         </span>
       }
     >
@@ -560,6 +725,23 @@ function ScheduleCard({
         {number('task_count', 1, 50, t('analytics.benchmarks.task_count_hint'))}
         {number('repeats', 1, 10, t('analytics.benchmarks.repeats_hint'))}
         {number('concurrency', 1, 8, t('analytics.benchmarks.concurrency_hint'))}
+        <Input
+          type="number"
+          inputMode="decimal"
+          step={0.5}
+          min={0}
+          max={16}
+          label={t('analytics.benchmarks.task_headroom')}
+          hint={t('analytics.benchmarks.task_headroom_hint')}
+          value={Number.isFinite(settings.task_headroom_mb) ? settings.task_headroom_mb / 1024 : ''}
+          onChange={(event) => {
+            const gb = Math.min(16, Math.max(0, Math.round(event.target.valueAsNumber * 2) / 2));
+            onChange({
+              ...settings,
+              task_headroom_mb: Number.isFinite(gb) ? Math.round(gb * 1024) : 0,
+            });
+          }}
+        />
         {number('drop_percent', 5, 90, t('analytics.benchmarks.drop_percent_hint'))}
         {number('max_cost_usd', 0, 100_000, t('analytics.benchmarks.max_cost_usd_hint'))}
       </div>
@@ -696,7 +878,7 @@ function RunnerCard({
             runner.configured
               ? confirm({
                   title: t('analytics.benchmarks.replace_token'),
-                  message: t('analytics.benchmarks.replace_token_message'),
+                  message: t(runnerTokenWarningKey(Boolean(status.active))),
                   confirmText: t('analytics.benchmarks.replace_token'),
                   variant: 'danger',
                   onConfirm: create,

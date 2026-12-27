@@ -120,6 +120,11 @@
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
+
+  svg {
+    margin-right: 4px;
+    vertical-align: -2px;
+  }
 }
 
 .badgeNeutral {
@@ -306,7 +311,7 @@
 .changes li,
 .progress li {
   display: grid;
-  grid-template-columns: minmax(150px, 220px) minmax(0, 1fr) minmax(64px, auto);
+  grid-template-columns: minmax(150px, 268px) minmax(0, 1fr) minmax(64px, auto);
   align-items: center;
   gap: 14px;
   font-size: 13px;
@@ -842,5 +847,340 @@
   margin: 0;
   font-size: 14px;
   font-weight: 600;
+  line-height: 1.45;
+}
+
+.statusKicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.liveIndicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+
+  i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--text-tertiary);
+  }
+
+  &[data-state='live'] {
+    color: var(--success-badge-text);
+
+    i {
+      background: var(--viz-success);
+    }
+  }
+
+  &[data-state='reconnecting'] {
+    color: var(--warning-text);
+
+    i {
+      background: var(--viz-neutral);
+      animation: livePulse 1.2s ease-in-out infinite;
+    }
+  }
+
+  &[data-state='unsupported'] {
+    color: var(--text-secondary);
+  }
+}
+
+@keyframes livePulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liveIndicator[data-state='reconnecting'] i {
+    animation: none;
+  }
+}
+
+.liveTime {
+  color: var(--text-tertiary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.eta {
+  align-self: flex-start;
+  border-bottom: 1px dotted var(--border-primary);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  cursor: help;
+
+  &:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+  }
+}
+
+.activityLine {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.rowResult {
+  display: flex;
+  min-width: 82px;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+
+  > b {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  small {
+    color: var(--text-secondary);
+    font-size: 11px;
+    line-height: 1.35;
+    text-align: right;
+  }
+
+  small[data-state='postponed'] {
+    color: var(--warning-text);
+    font-weight: 600;
+  }
+}
+
+.resultStatus {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.resultReason {
+  padding-left: 2px;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.runnerDetail {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: $radius-md;
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+
+  strong {
+    color: var(--text-primary);
+  }
+}
+
+.resourceWindow {
+  color: var(--text-tertiary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.resourceCurrent {
+  display: grid;
+  margin: 0 0 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 10px;
+
+  > div {
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: $radius-md;
+    background: var(--bg-secondary);
+  }
+
+  dt {
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  dd {
+    display: flex;
+    margin: 4px 0 0;
+    flex-wrap: wrap;
+    gap: 3px 14px;
+    color: var(--text-primary);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.resourceCharts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: $spacing-lg;
+
+  > div {
+    min-width: 0;
+  }
+
+  h4,
+  .runningTasks h4 {
+    margin: 0 0 6px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  @media (max-width: 900px) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+
+.runningTasks {
+  margin-top: 16px;
+
+  h4 {
+    margin: 0 0 6px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  ul {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    flex-direction: column;
+    gap: 6px;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr) 90px 80px 110px;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 10px;
+    border: 1px solid var(--border-color);
+    border-radius: $radius-md;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+
+    > :first-child {
+      @include text-ellipsis;
+    }
+
+    strong {
+      margin-right: 6px;
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    @include mobile {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      gap: 6px 10px;
+
+      code {
+        grid-column: 1 / -1;
+      }
+    }
+  }
+}
+
+.activity {
+  display: flex;
+  max-height: 340px;
+  margin: 0;
+  padding: 0;
+  flex-direction: column;
+  gap: 0;
+  overflow-y: auto;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: 8px 56px minmax(0, 1fr);
+    align-items: start;
+    gap: 10px;
+    padding: 9px 4px;
+    border-bottom: 1px solid var(--border-color);
+    font-size: 13px;
+    line-height: 1.45;
+
+    &:last-child {
+      border-bottom: 0;
+    }
+
+    > i {
+      width: 7px;
+      height: 7px;
+      margin-top: 5px;
+      border-radius: 50%;
+      background: var(--text-tertiary);
+    }
+
+    &[data-tone='success'] > i {
+      background: var(--viz-success);
+    }
+
+    &[data-tone='warning'] > i {
+      background: var(--viz-neutral);
+    }
+  }
+
+  time {
+    color: var(--text-tertiary);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  span {
+    min-width: 0;
+  }
+
+  small {
+    display: block;
+    margin-top: 2px;
+    color: var(--text-tertiary);
+    font-size: 11px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  @include mobile {
+    li {
+      grid-template-columns: 8px 48px minmax(0, 1fr);
+      gap: 8px;
+    }
+  }
+}
+
+.runningTarget {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.badgeTip {
+  display: block;
+  max-width: 240px;
+  color: var(--viz-tooltip-text);
+  font-size: 12px;
   line-height: 1.45;
 }

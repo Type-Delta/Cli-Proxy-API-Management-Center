@@ -118,7 +118,12 @@ export async function runAnalyticsAutoRefreshForTests() {
 }
 
 export type AnalyticsRefreshCoordinator = {
-  register: (kind: AnalyticsPageKind, token: symbol, refresh: () => Promise<void>) => () => void;
+  register: (
+    kind: AnalyticsPageKind,
+    token: symbol,
+    refresh: () => Promise<void>,
+    autoRefresh?: boolean
+  ) => () => void;
   markUpdated: (kind: AnalyticsPageKind, updatedAt: Date) => void;
 };
 

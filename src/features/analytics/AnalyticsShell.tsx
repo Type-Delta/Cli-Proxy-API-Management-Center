@@ -55,7 +55,12 @@ export function AnalyticsShell({ pathname, children }: { pathname: string; child
   const [hasPortalPayload, setHasPortalPayload] = useState(false);
   const [updatedByKind, setUpdatedByKind] = useState<Partial<Record<AnalyticsPageKind, Date>>>({});
   const portalPayloadsRef = useRef(new Set<symbol>());
-  const refreshersRef = useRef(new Map<AnalyticsPageKind, Map<symbol, () => Promise<void>>>());
+  const refreshersRef = useRef(
+    new Map<
+      AnalyticsPageKind,
+      Map<symbol, { refresh: () => Promise<void>; autoRefresh: boolean }>
+    >()
+  );
   const refreshingRef = useRef(false);
   const [manualRefreshing, setManualRefreshing] = useState(false);
   const setContentHostRef = useCallback((node: HTMLDivElement | null) => setContentHost(node), []);
@@ -68,13 +73,14 @@ export function AnalyticsShell({ pathname, children }: { pathname: string; child
     setHasPortalPayload(portalPayloadsRef.current.size > 0);
   }, []);
   const registerRefresh = useCallback<AnalyticsRefreshCoordinator['register']>(
-    (pageKind, token, refresh) => {
+    (pageKind, token, refresh, autoRefresh = true) => {
       const current = refreshersRef.current.get(pageKind) ?? new Map();
-      current.set(token, refresh);
+      const registration = { refresh, autoRefresh };
+      current.set(token, registration);
       refreshersRef.current.set(pageKind, current);
       return () => {
         const registered = refreshersRef.current.get(pageKind);
-        if (registered?.get(token) !== refresh) return;
+        if (registered?.get(token) !== registration) return;
         registered.delete(token);
         if (registered.size === 0) refreshersRef.current.delete(pageKind);
       };
@@ -97,11 +103,13 @@ export function AnalyticsShell({ pathname, children }: { pathname: string; child
       refreshingRef.current = true;
       setManualRefreshing(manual);
       try {
-        const refreshers = [...(refreshersRef.current.get(kind)?.values() ?? [])];
+        const registrations = [...(refreshersRef.current.get(kind)?.values() ?? [])].filter(
+          (registration) => manual || registration.autoRefresh
+        );
         const results = await Promise.allSettled([
           capabilities.refreshOrThrow(),
           filters.refreshKeysOrThrow(),
-          ...refreshers.map((refresh) => refresh()),
+          ...registrations.map(({ refresh }) => refresh()),
         ]);
         const failure = analyticsRefreshFailure(results);
         if (failure) throw failure;

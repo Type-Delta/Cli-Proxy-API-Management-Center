@@ -1,5 +1,8 @@
 import { apiClient } from './client';
 import { isRecord } from '@/utils/helpers';
+import { readEventStream } from './eventStream';
+
+export { createEventParser } from './eventStream';
 
 /** Request states derived by CPA; `idle` is an open request between upstream attempts. */
 export type LiveRequestState =
@@ -201,26 +204,6 @@ export const normalizeLiveEvent = (data: unknown, fallbackNow = Date.now()): Liv
   };
 };
 
-/** Splits server-sent events out of a text stream; returns each event's joined `data:` lines. */
-export function createEventParser(onData: (data: string) => void) {
-  let buffer = '';
-  return (chunk: string) => {
-    buffer += chunk.replace(/\r\n?/g, '\n');
-    let end = buffer.indexOf('\n\n');
-    while (end !== -1) {
-      const data = buffer
-        .slice(0, end)
-        .split('\n')
-        .filter((line) => line.startsWith('data:'))
-        .map((line) => line.slice(line.startsWith('data: ') ? 6 : 5))
-        .join('\n');
-      buffer = buffer.slice(end + 2);
-      if (data) onData(data);
-      end = buffer.indexOf('\n\n');
-    }
-  };
-}
-
 export const liveRequestsApi = {
   /**
    * Follows CPA's live stream until it ends or `signal` aborts. Rejects like other API calls when
@@ -234,17 +217,8 @@ export const liveRequestsApi = {
       timeout: 0,
       signal,
     });
-    const reader = (response.data as ReadableStream<Uint8Array>).getReader();
-    const decoder = new TextDecoder();
-    const parse = createEventParser((data) => onEvent(normalizeLiveEvent(JSON.parse(data))));
-    try {
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) return;
-        parse(decoder.decode(value, { stream: true }));
-      }
-    } finally {
-      reader.releaseLock();
-    }
+    await readEventStream(response.data as ReadableStream<Uint8Array>, (data) => {
+      onEvent(normalizeLiveEvent(JSON.parse(data)));
+    });
   },
 };
