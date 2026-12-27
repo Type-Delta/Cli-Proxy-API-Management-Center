@@ -44,7 +44,7 @@ export function ActionMenu({
     buttonRef.current?.focus();
   };
 
-  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+  const handleKeyDown = (event: KeyboardEvent<HTMLSpanElement>) => {
     if (event.key === 'Escape') {
       event.stopPropagation();
       closeAndFocus();
@@ -61,7 +61,12 @@ export function ActionMenu({
   };
 
   return (
-    <span ref={rootRef} className={styles.root} data-large={large || undefined}>
+    <span
+      ref={rootRef}
+      className={styles.root}
+      data-large={large || undefined}
+      onKeyDown={open ? handleKeyDown : undefined}
+    >
       <button
         ref={buttonRef}
         type="button"
@@ -75,13 +80,7 @@ export function ActionMenu({
         <IconEllipsis size={large ? 20 : 16} />
       </button>
       {open && (
-        <div
-          ref={menuRef}
-          id={menuId}
-          role="menu"
-          className={styles.menu}
-          onKeyDown={handleKeyDown}
-        >
+        <div ref={menuRef} id={menuId} role="menu" className={styles.menu}>
           {note && <p>{note}</p>}
           {items.map((item) => (
             <button

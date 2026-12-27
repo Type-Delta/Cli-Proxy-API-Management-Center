@@ -126,9 +126,11 @@ export function edgeToEdge(
     grid: { ...grid, left: 1, right: 1, top: 22 },
     xAxis: {
       ...xAxis,
-      // The first and last label stay inside the card.
+      ...(xAxis.type === 'time' ? { splitNumber: 2 } : {}),
+      // On a time axis, labels at both ends replace ones that the card would cut off.
       axisLabel: {
         ...(xAxis.axisLabel as object | undefined),
+        ...(xAxis.type === 'time' ? { showMinLabel: true, showMaxLabel: true } : {}),
         alignMinLabel: 'left',
         alignMaxLabel: 'right',
       },
