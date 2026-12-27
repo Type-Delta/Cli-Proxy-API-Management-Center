@@ -42,6 +42,8 @@ export type BenchmarkTargetProgress = {
   total: number;
   done: number;
   running: number;
+  /** Ended tasks whose usage records CPA still waits for. */
+  settling: number;
   passed: number;
   failed: number;
   invalid: number;
@@ -174,6 +176,10 @@ export type BenchmarkStatus = {
       needed_mb: number;
       available_mb: number;
       cpu_percent: number;
+      /** What the running tasks may still grow by; `available_mb` leaves it out. */
+      reserved_mb: number;
+      /** Start of the time whose average CPU use decides about the next task. */
+      cpu_since: string | null;
     };
     estimate: BenchmarkEstimate | null;
   } | null;

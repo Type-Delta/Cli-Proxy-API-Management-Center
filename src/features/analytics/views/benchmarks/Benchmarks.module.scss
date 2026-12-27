@@ -441,7 +441,8 @@
 
   // The quota bars' candy stripes, moving while a task runs. One stripe pair is 6px
   // across, so 6px * sqrt(2) along the bar repeats without a visible jump.
-  [data-kind='running'] {
+  [data-kind='running'],
+  [data-kind='settling'] {
     position: relative;
     overflow: hidden;
 

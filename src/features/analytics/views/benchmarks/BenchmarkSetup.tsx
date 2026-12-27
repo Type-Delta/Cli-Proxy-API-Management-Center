@@ -287,7 +287,7 @@ function StatusCard({
         await act('cancel', () => benchmarksApi.cancel(id));
       },
     });
-  const running = active?.targets.filter(({ running: tasks }) => tasks > 0) ?? [];
+  const running = active?.targets.filter(({ state }) => state === 'running') ?? [];
   const activity = active ? activeStateLine(active, t, locale) : '';
   const runningIds = new Set(running.map(({ target }) => target.id));
   const remaining = active
@@ -439,13 +439,24 @@ function StatusCard({
                 <ModelLogo model={entry.target.model} size={16} />
                 {modelDisplayName(entry.target.model)}
                 <span className={styles.effort}>{entry.target.effort}</span>
-                {entry.running > 0 && (
+                {entry.running + entry.settling > 0 && (
                   <span
                     className={styles.runningTarget}
-                    title={t('analytics.benchmarks.state_running')}
+                    title={t(
+                      entry.running > 0
+                        ? 'analytics.benchmarks.state_running'
+                        : 'analytics.benchmarks.settling_hint'
+                    )}
                   >
                     <LoadingSpinner size={13} />
-                    {t('analytics.benchmarks.running_count', { n: entry.running })}
+                    {[
+                      entry.running > 0 &&
+                        t('analytics.benchmarks.running_count', { n: entry.running }),
+                      entry.settling > 0 &&
+                        t('analytics.benchmarks.settling_count', { n: entry.settling }),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </span>
                 )}
               </span>
@@ -488,7 +499,12 @@ function ProgressBar({ entry }: { entry: BenchmarkTargetProgress }) {
     { kind: 'fail', label: 'result_fail', count: entry.failed },
     { kind: 'invalid', label: 'result_invalid', count: entry.invalid },
     { kind: 'running', label: 'result_running', count: entry.running },
-    { kind: 'waiting', label: 'waiting', count: entry.total - entry.done - entry.running },
+    { kind: 'settling', label: 'result_settling', count: entry.settling },
+    {
+      kind: 'waiting',
+      label: 'waiting',
+      count: entry.total - entry.done - entry.running - entry.settling,
+    },
   ].map((part) => ({ ...part, label: t(`analytics.benchmarks.${part.label}`) }));
   return (
     <Tooltip

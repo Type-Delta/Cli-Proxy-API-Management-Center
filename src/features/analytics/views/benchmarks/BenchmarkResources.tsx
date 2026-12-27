@@ -8,7 +8,12 @@ import { AnalyticsCard } from '../../components/AnalyticsCard';
 import { AnalyticsChart } from '../../components/AnalyticsChart';
 import { formatTime } from '../../components/analyticsFormatting';
 import { currentAnalyticsPalette } from '../../components/chartTheme';
-import { edgeToEdge, formatMemoryGb, runnerResourceChartOptions } from './benchmarkCharts';
+import {
+  edgeToEdge,
+  formatMemoryGb,
+  runnerResourceChartOptions,
+  type NextTaskCheck,
+} from './benchmarkCharts';
 import { describeCase, eventTarget, targetName } from './benchmarkModel';
 import styles from './Benchmarks.module.scss';
 
@@ -28,9 +33,11 @@ const latestSample = (samples: BenchmarkResourceSample[]) =>
 
 function ResourceCharts({
   samples,
+  check,
   height = 220,
 }: {
   samples: BenchmarkResourceSample[];
+  check?: NextTaskCheck;
   height?: number;
 }) {
   const { t, i18n } = useTranslation();
@@ -38,15 +45,15 @@ function ResourceCharts({
   const isMobile = useMediaQuery('(max-width: 768px)');
   const charts = useMemo(() => {
     const palette = theme ? currentAnalyticsPalette() : null;
-    const { cpu, memory } = runnerResourceChartOptions(samples, {
-      t,
-      locale: i18n.resolvedLanguage,
-      palette,
-    });
+    const { cpu, memory } = runnerResourceChartOptions(
+      samples,
+      { t, locale: i18n.resolvedLanguage, palette },
+      check
+    );
     return isMobile
       ? { cpu: edgeToEdge(cpu, palette), memory: edgeToEdge(memory, palette) }
       : { cpu, memory };
-  }, [i18n.resolvedLanguage, isMobile, samples, t, theme]);
+  }, [check, i18n.resolvedLanguage, isMobile, samples, t, theme]);
   if (samples.length === 0) return null;
   return (
     <div className={styles.resourceCharts}>
@@ -142,6 +149,10 @@ export function RunnerResourcesCard({
   const locale = i18n.resolvedLanguage;
   const { runner, active } = status;
   const latest = latestSample(samples);
+  const check = runner.online && active?.parallel.cpu_since ? active.parallel : undefined;
+  // CPA hands out a task some seconds before the runner can measure its container.
+  const starting =
+    runner.online && active && latest ? active.parallel.running - latest.tasks.length : 0;
   const empty = !runner.configured
     ? {
         title: t('analytics.benchmarks.resource_no_runner'),
@@ -210,11 +221,26 @@ export function RunnerResourcesCard({
               })}
             </p>
           )}
-          <ResourceCharts samples={samples} />
+          <ResourceCharts samples={samples} check={check} />
+          {check && check.needed_mb > 0 && (
+            <p className={styles.note}>
+              {t('analytics.benchmarks.resource_next_task', {
+                n: 60,
+                needed: formatMemoryGb(check.needed_mb, locale),
+              })}
+            </p>
+          )}
           <section className={styles.runningTasks}>
             <h4>{t('analytics.benchmarks.resource_running_tasks')}</h4>
+            {starting > 0 && (
+              <p className={styles.note}>
+                {t('analytics.benchmarks.resource_starting', { n: starting })}
+              </p>
+            )}
             {latest.tasks.length === 0 ? (
-              <p className={styles.note}>{t('analytics.benchmarks.resource_no_tasks')}</p>
+              starting <= 0 && (
+                <p className={styles.note}>{t('analytics.benchmarks.resource_no_tasks')}</p>
+              )
             ) : (
               <ul>
                 {latest.tasks.map((task) => {

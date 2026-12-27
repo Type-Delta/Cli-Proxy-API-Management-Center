@@ -103,6 +103,7 @@ const normalizeProgress = (value: unknown): BenchmarkTargetProgress | null => {
     total: integer(value.total),
     done: integer(value.done),
     running: integer(value.running),
+    settling: integer(value.settling),
     passed: integer(value.passed),
     failed: integer(value.failed),
     invalid: integer(value.invalid),
@@ -182,6 +183,8 @@ const normalizeActive = (
       needed_mb: nonNegative(parallel.needed_mb),
       available_mb: nonNegative(parallel.available_mb),
       cpu_percent: nonNegative(parallel.cpu_percent),
+      reserved_mb: nonNegative(parallel.reserved_mb),
+      cpu_since: nullableText(parallel.cpu_since),
     },
     estimate: normalizeEstimate(value.estimate),
   };

@@ -261,7 +261,8 @@ export function axisTooltipFormatter({
       .filter((entry): entry is { param: AxisTooltipParam; value: number } => entry.value !== null);
     if (rows.length === 0) return '';
     const axisValue = String(rows[0].param.axisValueLabel ?? rows[0].param.axisValue ?? '');
-    const title = header ? header(axisValue) : axisValue;
+    // A time axis labels its value with text that no longer parses as a date.
+    const title = header ? header(String(rows[0].param.axisValue ?? axisValue)) : axisValue;
     const body = rows
       .map((entry) =>
         row(entry.param.marker ?? '', entry.param.seriesName ?? '', format(entry.value))

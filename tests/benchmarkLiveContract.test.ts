@@ -41,6 +41,7 @@ const rawStatus = {
         total: 50,
         done: 3,
         running: 1,
+        settling: 0,
         passed: 2,
         failed: 0,
         invalid: 1,
@@ -76,6 +77,8 @@ describe('benchmark API compatibility normalization', () => {
       needed_mb: 0,
       available_mb: 0,
       cpu_percent: 0,
+      reserved_mb: 0,
+      cpu_since: null,
     });
     expect(status.active?.targets[0].retry_at).toBeNull();
     expect(status.active?.targets[0].estimate).toBeNull();

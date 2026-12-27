@@ -1,6 +1,6 @@
 import type { EChartsCoreOption } from 'echarts/core';
 import type { TFunction } from 'i18next';
-import type { BenchmarkResourceSample } from '@/types';
+import type { BenchmarkResourceSample, BenchmarkStatus } from '@/types';
 import {
   formatCompactTokens,
   formatCost,
@@ -728,10 +728,19 @@ const resourceLine = (
   areaStyle: unit === 'memory' ? { color, opacity: 0.08, origin: 'start' } : undefined,
 });
 
-/** CPU and memory charts for the Setup card and a finished task's telemetry sheet. */
+export type NextTaskCheck = Pick<
+  NonNullable<BenchmarkStatus['active']>['parallel'],
+  'needed_mb' | 'reserved_mb' | 'cpu_since'
+>;
+
+/**
+ * CPU and memory charts for the Setup card and a finished task's telemetry sheet. During a run,
+ * `check` shades the room use has to stay within before CPA starts another task.
+ */
 export function runnerResourceChartOptions(
   samples: BenchmarkResourceSample[],
-  { t, locale, palette }: ChartContext
+  { t, locale, palette }: ChartContext,
+  check?: NextTaskCheck
 ): { cpu: EChartsCoreOption; memory: EChartsCoreOption } {
   const shown = resourceSamples([...samples].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)));
   const hostColor = seriesColor(palette, 0);
@@ -795,6 +804,24 @@ export function runnerResourceChartOptions(
       'memory'
     ),
   };
+  const room = (color: string | undefined, limit: number) => {
+    const start = Date.parse(check?.cpu_since ?? '');
+    const end = Date.parse(latest?.at ?? '');
+    const first = Date.parse(shown[0]?.at ?? '');
+    if (!(start < end) || limit <= 0) return undefined;
+    return {
+      silent: true,
+      itemStyle: { color, opacity: 0.14, borderColor: color, borderWidth: 1, borderType: 'dashed' },
+      data: [
+        [
+          { xAxis: Math.max(start, first), yAxis: 0 },
+          { xAxis: end, yAxis: limit },
+        ],
+      ],
+    };
+  };
+  const memoryRoom = (color: string, total: number) =>
+    room(color, check?.needed_mb ? total - check.needed_mb - check.reserved_mb : 0);
   const hasDocker = samples.some((sample) => Boolean(sample.docker));
   const common = {
     animation: false,
@@ -839,6 +866,7 @@ export function runnerResourceChartOptions(
       series: [
         {
           ...series.hostCpu,
+          markArea: room(palette?.textTertiary, 60),
           markLine: {
             silent: true,
             symbol: 'none',
@@ -878,6 +906,7 @@ export function runnerResourceChartOptions(
       series: [
         {
           ...series.hostMemory,
+          markArea: latest && memoryRoom(hostColor, latest.host.memory_total_mb),
           markLine: latest
             ? {
                 silent: true,
@@ -899,6 +928,7 @@ export function runnerResourceChartOptions(
           ? [
               {
                 ...series.dockerMemory,
+                markArea: memoryRoom(dockerColor, latest.docker.memory_total_mb),
                 markLine: {
                   silent: true,
                   symbol: 'none',

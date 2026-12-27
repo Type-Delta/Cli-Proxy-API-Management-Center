@@ -60,3 +60,41 @@ describe('runner resource charts', () => {
     expect(series.data?.some(([, value]) => value === null)).toBe(true);
   });
 });
+
+describe('resource chart tooltips and next task room', () => {
+  const at = (index: number) => Date.parse(samples(index + 1)[index].at);
+  const check = { needed_mb: 4_000, reserved_mb: 1_000, cpu_since: new Date(at(5)).toISOString() };
+  type Chart = {
+    tooltip: { formatter: (params: unknown) => string };
+    series: Array<{ markArea?: { data: unknown } }>;
+  };
+  const charts = (withCheck?: typeof check) =>
+    runnerResourceChartOptions(
+      samples(20),
+      { t, locale: 'en', palette: null },
+      withCheck
+    ) as unknown as { cpu: Chart; memory: Chart };
+
+  test('a tooltip shows the time although the axis label is already text', () => {
+    const point = {
+      axisValue: at(3),
+      axisValueLabel: '20:50',
+      value: [at(3), 43],
+      seriesName: 'A',
+    };
+    expect(charts().cpu.tooltip.formatter([point])).toContain('43%');
+  });
+
+  test('shades the averaged time below the threshold and the free room for memory', () => {
+    const { cpu, memory } = charts(check);
+    const area = (limit: number) => [
+      [
+        { xAxis: at(5), yAxis: 0 },
+        { xAxis: at(19), yAxis: limit },
+      ],
+    ];
+    expect(cpu.series[0].markArea?.data).toEqual(area(60));
+    expect(memory.series[0].markArea?.data).toEqual(area(32_768 - 5_000));
+    expect(charts().cpu.series[0].markArea).toBeUndefined();
+  });
+});
