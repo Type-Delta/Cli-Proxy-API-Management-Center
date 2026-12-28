@@ -379,21 +379,23 @@ export function summarizeModels(series: TargetSeries[], sets: BenchmarkSet[] = [
     let finishedEfforts = 0;
     let finishedTasks = 0;
     let totalTasks = 0;
-    if (runningSet) {
-      for (const { target } of efforts) {
-        const result = runningSet.targets.find((entry) => entry.target.id === target.id);
-        const planned = result?.planned ?? runningSet.task_count * runningSet.repeats;
-        const finished = result ? result.graded + result.invalid : 0;
-        if (result && planned > 0 && finished >= planned) finishedEfforts += 1;
+    // Efforts known only from older runs have nothing to finish in this one.
+    const running = efforts.flatMap(({ target }) => {
+      const result = runningSet?.targets.find((entry) => entry.target.id === target.id);
+      return result ? [result] : [];
+    });
+    if (running.length > 0) {
+      for (const { graded, invalid, planned } of running) {
+        const finished = graded + invalid;
+        if (planned > 0 && finished >= planned) finishedEfforts += 1;
         finishedTasks += finished;
         totalTasks += planned;
       }
       // With no finished effort yet, the card shows the score so far beside its Benching badge.
       if (current.graded === 0) {
-        for (const { target } of efforts) {
-          const result = runningSet.targets.find((entry) => entry.target.id === target.id);
-          current.passed += result?.passed ?? 0;
-          current.graded += result?.graded ?? 0;
+        for (const { passed, graded } of running) {
+          current.passed += passed;
+          current.graded += graded;
         }
       }
     }
@@ -413,10 +415,10 @@ export function summarizeModels(series: TargetSeries[], sets: BenchmarkSet[] = [
     const margin = (1.645 * Math.sqrt(variance)) / current.graded;
     const now = passRate(current);
     const benching =
-      runningSet && finishedTasks > 0 && finishedEfforts < efforts.length
+      finishedTasks > 0 && finishedEfforts < running.length
         ? {
             finishedEfforts,
-            effortCount: efforts.length,
+            effortCount: running.length,
             finishedTasks,
             totalTasks,
           }

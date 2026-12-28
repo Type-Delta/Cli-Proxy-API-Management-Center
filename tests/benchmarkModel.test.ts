@@ -285,6 +285,10 @@ describe('model cards', () => {
     };
     expect(summarizeModels([medium, high], [complete])[0].benching).toBeNull();
     expect(summarizeModels([high], [running])[0].benching).toBeNull();
+    // An effort from an older run has nothing to finish in this one.
+    const xhigh = effort('xhigh', 'normal', [5, 10], [5, 10]);
+    expect(summarizeModels([high, xhigh], [running])[0].benching).toBeNull();
+    expect(summarizeModels([medium, high, xhigh], [running])[0].benching?.effortCount).toBe(2);
 
     // A first run has no earlier score, so the card shows the tasks finished so far.
     const first = { ...medium, assessment: { ...medium.assessment, baseline: null, recent: null } };
