@@ -819,7 +819,7 @@ export function tokenUsageOption({
   return {
     // The legend is HTML above the chart so it can wrap on narrow cards without covering the
     // plot; the hidden ECharts legend only carries which series are switched on.
-    grid: { ...ANALYSIS_GRID, top: 12, containLabel: false },
+    grid: { ...ANALYSIS_GRID, top: 24, containLabel: false },
     legend: {
       show: false,
       selected: Object.fromEntries(
@@ -958,7 +958,7 @@ export function topModelsOption({
     header: bucketHeader(formatBucket),
   });
   return {
-    grid: { ...ANALYSIS_GRID, right: 18, top: 12, containLabel: false },
+    grid: { ...ANALYSIS_GRID, right: 18, top: 24, containLabel: false },
     tooltip: {
       trigger: 'axis',
       axisPointer: snapAxisPointer,

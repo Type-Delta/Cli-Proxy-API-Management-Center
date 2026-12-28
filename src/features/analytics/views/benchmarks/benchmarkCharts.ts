@@ -61,6 +61,28 @@ type ChartContext = {
 type AxisExtent = { min: number; max: number };
 const axisPadding = (min: number, max: number) => Math.max((max - min) * 0.08, 43_200_000);
 
+/** The time the date axis covers for these series; both are 0 without a run. */
+export function dateRange(series: TargetSeries[]) {
+  const starts = series.flatMap(({ points }) =>
+    points.map(({ set }) => Date.parse(set.started_at))
+  );
+  if (starts.length === 0) return { start: 0, end: 0 };
+  const min = Math.min(...starts);
+  const max = Math.max(...starts);
+  const padding = axisPadding(min, max);
+  return { start: Math.floor(min - padding), end: Math.ceil(max + padding) };
+}
+
+/** Above the plot: the setup names, then the handles of timeline events. */
+export const SETUP_NAME_ROOM = 16;
+export const EVENT_ROOM = 24;
+
+/** Makes room above the plot for the handles of timeline events. */
+export const withEventRoom = (option: EChartsCoreOption): EChartsCoreOption => ({
+  ...option,
+  grid: { ...(option.grid as object), top: SETUP_NAME_ROOM + EVENT_ROOM },
+});
+
 // A plain value axis spaces its labels evenly; the time axis also labels each month start, which
 // collides with a nearby week label.
 const dateAxis = (locale?: string) => ({

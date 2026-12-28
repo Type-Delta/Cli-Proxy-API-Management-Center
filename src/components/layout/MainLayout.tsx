@@ -42,6 +42,7 @@ import {
   IconSidebarRouting,
   IconSidebarSystem,
   IconFlaskConical,
+  IconMilestone,
   IconTrophy,
 } from '@/components/ui/icons';
 import { INLINE_LOGO_JPEG } from '@/assets/logoInline';
@@ -95,6 +96,7 @@ const sidebarIcons: Record<string, ReactNode> = {
   analytics: <ANALYTICS_WORKSPACE_ICON size={18} />,
   analyticsLeaderboard: <IconTrophy size={18} />,
   analyticsBenchmarks: <IconFlaskConical size={18} />,
+  analyticsTimeline: <IconMilestone size={18} />,
   analyticsManagement: <IconNotebookPen size={18} />,
   managementKeys: <IconKeyRound size={18} />,
 };
@@ -338,6 +340,7 @@ export function MainLayout() {
   const pluginRequestRef = useRef(0);
   const [supportsAnalytics, setSupportsAnalytics] = useState(false);
   const [supportsBenchmarks, setSupportsBenchmarks] = useState(false);
+  const [supportsTimeline, setSupportsTimeline] = useState(false);
   const [expandedPluginResourceIDs, setExpandedPluginResourceIDs] = useState<Set<string>>(
     () => new Set()
   );
@@ -355,7 +358,9 @@ export function MainLayout() {
   const arrivingFromLogin = useLoginTransitionStore((state) => state.phase === 'revealing');
   const isLogsPage = location.pathname.startsWith('/logs');
   const isPluginResourcePage = location.pathname.startsWith('/plugin-pages');
-  const isLiveHandlePage = location.pathname === '/live-handle';
+  // Pages that fill the whole content area with a canvas.
+  const isCanvasPage =
+    location.pathname === '/live-handle' || location.pathname === '/analytics/timeline';
   const showSidebarLabels = !sidebarCollapsed || sidebarOpen;
 
   // Keep floating header height available to sticky mobile elements and overlays.
@@ -549,6 +554,7 @@ export function MainLayout() {
     if (connectionStatus !== 'connected') {
       setSupportsAnalytics(false);
       setSupportsBenchmarks(false);
+      setSupportsTimeline(false);
       return;
     }
     let active = true;
@@ -558,11 +564,13 @@ export function MainLayout() {
         if (!active) return;
         setSupportsAnalytics(capabilities.analytics.supported);
         setSupportsBenchmarks(capabilities.analytics.benchmarks_v1 === true);
+        setSupportsTimeline(capabilities.analytics.timeline_v1 === true);
       })
       .catch(() => {
         if (!active) return;
         setSupportsAnalytics(false);
         setSupportsBenchmarks(false);
+        setSupportsTimeline(false);
       });
     return () => {
       active = false;
@@ -675,6 +683,18 @@ export function MainLayout() {
                       metaKey: 'nav_meta.analytics_benchmarks',
                       metaDefault: 'Scores of your models over time',
                       icon: sidebarIcons.analyticsBenchmarks,
+                    },
+                  ]
+                : []),
+              ...(supportsTimeline
+                ? [
+                    {
+                      path: '/analytics/timeline',
+                      labelKey: 'nav.analytics_timeline',
+                      labelDefault: 'Timeline',
+                      metaKey: 'nav_meta.analytics_timeline',
+                      metaDefault: 'What happened, and when',
+                      icon: sidebarIcons.analyticsTimeline,
                     },
                   ]
                 : []),
@@ -1092,7 +1112,7 @@ export function MainLayout() {
       <div
         className={`app-shell ${sidebarCollapsed ? 'sidebar-is-collapsed' : ''} ${
           isPluginResourcePage ? 'plugin-resource-shell' : ''
-        } ${isLiveHandlePage ? 'live-handle-shell' : ''} ${arrivingFromLogin ? 'app-shell--arriving' : ''}`}
+        } ${isCanvasPage ? 'canvas-shell' : ''} ${arrivingFromLogin ? 'app-shell--arriving' : ''}`}
       >
         <div className="top-gradient-blur" aria-hidden="true" />
 
@@ -1286,13 +1306,13 @@ export function MainLayout() {
           <div
             className={`content${isLogsPage ? ' content-logs' : ''}${
               isPluginResourcePage ? ' content-plugin-resource' : ''
-            }${isLiveHandlePage ? ' content-live-handle' : ''}`}
+            }${isCanvasPage ? ' content-canvas' : ''}`}
             ref={contentRef}
           >
             <main
               className={`main-content${isLogsPage ? ' main-content-logs' : ''}${
                 isPluginResourcePage ? ' main-content-plugin-resource' : ''
-              }${isLiveHandlePage ? ' main-content-live-handle' : ''}`}
+              }${isCanvasPage ? ' main-content-canvas' : ''}`}
             >
               <AnalyticsFilterProvider>
                 <AnalyticsShell pathname={location.pathname}>

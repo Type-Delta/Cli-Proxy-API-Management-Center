@@ -4,6 +4,7 @@ import { analyticsApi } from '@/services/api';
 import type { AnalyticsKey, AnalyticsRange as AnalyticsResolvedRange } from '@/types';
 import { AnalyticsFilterContext } from './AnalyticsFilterContext';
 import { readAnalyticsFilterSearch, writeAnalyticsFilterSearch } from './analyticsFilterStorage';
+import { analyticsPageKindFromPathname, isAnalyticsPathname } from './navigation';
 import {
   analyticsRangeKey,
   parseAnalyticsUrlState,
@@ -29,7 +30,10 @@ export function buildAnalyticsKeyCatalogRange(
 export function AnalyticsFilterProvider({ children }: { children: ReactNode }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const enabled = location.pathname === '/analytics' || location.pathname.startsWith('/analytics/');
+  // The timeline keeps filters of its own in the URL; reading them as these would lose both.
+  const enabled =
+    isAnalyticsPathname(location.pathname) &&
+    analyticsPageKindFromPathname(location.pathname) !== 'timeline';
   const rememberedSearch = useMemo(
     () => (enabled && !location.search ? readAnalyticsFilterSearch() : ''),
     [enabled, location.search]

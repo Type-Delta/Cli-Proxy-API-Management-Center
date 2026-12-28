@@ -1004,7 +1004,7 @@ describe('analysis ECharts options', () => {
 
     // A wrapping ECharts legend covered the plot on phones; the card renders it in flow instead.
     expect(option.legend.show).toBe(false);
-    expect(option.grid.top).toBe(12);
+    expect(option.grid.top).toBe(24); // Reserved for timeline handles.
     expect(option.legend.selected).toEqual({
       ...Object.fromEntries(TOKEN_CATEGORY_KEYS.map((key) => [key, key !== 'input'])),
       'Proxy requests': true,

@@ -15,17 +15,22 @@ import { AnalyticsFilterSheet } from '../../components/AnalyticsFilterSheet';
 import { AsyncState } from '../../components/AnalyticsShared';
 import { formatDateTime } from '../../components/analyticsFormatting';
 import { currentAnalyticsPalette } from '../../components/chartTheme';
+import { ChartEventsToggle } from '../../timeline/ChartEventsToggle';
+import { useChartEvents } from '../../timeline/useChartEvents';
 import { useAnalyticsLoad } from '../../useAnalyticsLoad';
 import { AssessmentBadge, ModelLogo } from './BenchmarkBits';
 import { useBenchmarkResultsRefresh } from './useBenchmarkResultsRefresh';
 import {
+  dateRange,
   edgeToEdge,
   formatMetric,
   formatRate,
   metricHistoryOption,
   scoreHistoryOption,
   seriesColor,
+  SETUP_NAME_ROOM,
   tradeoffOption,
+  withEventRoom,
 } from './benchmarkCharts';
 import {
   buildCaseMatrix,
@@ -52,6 +57,10 @@ import {
 import styles from './Benchmarks.module.scss';
 
 const METRICS: readonly TargetMetric[] = ['cost', 'time', 'output', 'tokens'];
+const BENCHMARK_EVENTS = ['benchmark.config_changed', 'benchmark.suite_changed'];
+const MODEL_EVENTS = ['market.model_launched', 'market.model_updated', 'market.model_retired'];
+
+const EVENT_AXIS = { axis: { type: 'time' }, labelClearance: SETUP_NAME_ROOM } as const;
 
 const formatChange = (points: number | null, locale?: string) =>
   points === null
@@ -98,6 +107,26 @@ export function BenchmarkResults() {
     return chosen.length > 0 ? chosen : listed;
   }, [listed, selected]);
   const filtered = summaries.some(({ key }) => selected.has(key));
+  // What may explain a step in the charts: a change to the benchmark or to a model shown.
+  const span = useMemo(() => dateRange(visible), [visible]);
+  const models = [...new Set(visible.map(({ target }) => target.model))];
+  const benchmarkEvents = { kinds: BENCHMARK_EVENTS };
+  const historyEvents = useChartEvents({
+    ...span,
+    filters: [benchmarkEvents, { kinds: MODEL_EVENTS, models }],
+  });
+  const trendEvents = useChartEvents({
+    ...span,
+    filters: [
+      benchmarkEvents,
+      {
+        kinds: trend === 'cost' ? [...MODEL_EVENTS, 'market.price_changed'] : MODEL_EVENTS,
+        models,
+      },
+    ],
+  });
+  const historyRoom = historyEvents.hasEvents;
+  const trendRoom = trendEvents.hasEvents;
   const charts = useMemo(() => {
     // The palette comes from CSS, so it must be read again when the theme changes.
     const context = {
@@ -108,13 +137,29 @@ export function BenchmarkResults() {
     };
     const fit = (option: ReturnType<typeof edgeToEdge>) =>
       isMobile ? edgeToEdge(option, context.palette) : option;
+    // Hiding the events keeps their room, so the plot does not jump.
+    const dated = (option: ReturnType<typeof edgeToEdge>, room: boolean) =>
+      room ? withEventRoom(fit(option)) : fit(option);
     return {
       palette: context.palette,
-      history: fit(scoreHistoryOption(visible, showPublic, context)),
+      history: dated(scoreHistoryOption(visible, showPublic, context), historyRoom),
       tradeoff: fit(tradeoffOption(visible, tradeoff, logScale, pareto, showPublic, context)),
-      trend: fit(metricHistoryOption(visible, trend, context)),
+      trend: dated(metricHistoryOption(visible, trend, context), trendRoom),
     };
-  }, [isMobile, visible, showPublic, tradeoff, logScale, pareto, trend, t, locale, theme]);
+  }, [
+    isMobile,
+    visible,
+    showPublic,
+    tradeoff,
+    logScale,
+    pareto,
+    trend,
+    historyRoom,
+    trendRoom,
+    t,
+    locale,
+    theme,
+  ]);
 
   const metricOptions = METRICS.map((metric) => ({
     value: metric,
@@ -239,15 +284,19 @@ export function BenchmarkResults() {
           <AnalyticsCard
             title={t('analytics.benchmarks.score_history')}
             extra={
-              <SelectionCheckbox
-                checked={showPublic}
-                onChange={setShowPublic}
-                label={t('analytics.benchmarks.show_official')}
-              />
+              <div className={styles.chartControls}>
+                <ChartEventsToggle {...historyEvents} />
+                <SelectionCheckbox
+                  checked={showPublic}
+                  onChange={setShowPublic}
+                  label={t('analytics.benchmarks.show_official')}
+                />
+              </div>
             }
           >
             <AnalyticsChart
               option={charts.history}
+              eventMarkers={{ ...EVENT_AXIS, events: historyEvents.events }}
               height={340}
               ariaLabel={t('analytics.benchmarks.score_history')}
               empty={hasPoints || (showPublic && sources.length > 0) ? undefined : empty}
@@ -312,6 +361,7 @@ export function BenchmarkResults() {
             title={t('analytics.benchmarks.trend')}
             extra={
               <div className={styles.chartControls}>
+                <ChartEventsToggle {...trendEvents} />
                 <SegmentedControl
                   ariaLabel={t('analytics.benchmarks.trend')}
                   value={trend}
@@ -323,6 +373,7 @@ export function BenchmarkResults() {
           >
             <AnalyticsChart
               option={charts.trend}
+              eventMarkers={{ ...EVENT_AXIS, events: trendEvents.events }}
               height={320}
               ariaLabel={t('analytics.benchmarks.trend')}
               empty={hasMetric(trend) ? undefined : empty}

@@ -1,7 +1,14 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { AnalysisModelByTime, AnalysisSeriesByCategory } from '@/types';
+import type {
+  AnalyticsRange,
+  AnalysisModel,
+  AnalysisModelByTime,
+  AnalysisSeriesByCategory,
+} from '@/types';
 import { AnalyticsChart } from '../../components/AnalyticsChart';
+import { ChartEventsToggle } from '../../timeline/ChartEventsToggle';
+import { CHART_CPA_DOWNTIME, useChartEvents } from '../../timeline/useChartEvents';
 import { AnalyticsSegmented } from '../../components/AnalyticsSegmented';
 import {
   formatCompactTokens,
@@ -28,8 +35,11 @@ import {
 import { useAnalysisPalette } from './useAnalysisPalette';
 import styles from './Analysis.module.scss';
 
+const CONSUMPTION_EVENTS = ['provider.outage', ...CHART_CPA_DOWNTIME, 'cpa.config_changed'];
+
 export function TokenUsageChart({
   section,
+  models,
   loading,
   error,
   errorStatus,
@@ -38,6 +48,7 @@ export function TokenUsageChart({
   locale,
 }: {
   section: AnalysisSeriesByCategory | null | undefined;
+  models?: AnalysisModel[] | null;
   loading: boolean;
   error: string;
   errorStatus?: number;
@@ -48,6 +59,17 @@ export function TokenUsageChart({
   const { t } = useTranslation();
   const palette = useAnalysisPalette();
   const points = useMemo(() => buildTokenSeries(section?.buckets ?? []), [section]);
+  const start = Date.parse(points[0]?.start ?? '');
+  const end = Date.parse(points[points.length - 1]?.end ?? '');
+  const modelNames = (models ?? []).map(({ model }) => model);
+  const timeline = useChartEvents({
+    start,
+    end,
+    filters: [
+      { kinds: CONSUMPTION_EVENTS },
+      ...(modelNames.length ? [{ kinds: ['market.model_launched'], models: modelNames }] : []),
+    ],
+  });
   const labels: Record<TokenCategoryKey, string> = {
     input: t('analytics.analysis.uncached_input', { defaultValue: 'Input' }),
     output: t('analytics.output_tokens', { defaultValue: 'Output' }),
@@ -115,6 +137,7 @@ export function TokenUsageChart({
             })
       }
       onRetry={onRetry}
+      extra={<ChartEventsToggle {...timeline} />}
     >
       <ul
         className={styles.chartLegend}
@@ -138,6 +161,10 @@ export function TokenUsageChart({
       <AnalyticsChart
         option={option}
         mergeUpdates
+        eventMarkers={{
+          axis: { type: 'category', categories: points.map((point) => point.start), end },
+          events: timeline.events,
+        }}
         height={ANALYSIS_CHART_HEIGHT}
         ariaLabel={t('analytics.analysis.token_chart_summary', {
           defaultValue:
@@ -164,6 +191,7 @@ export function TokenUsageChart({
 
 export function TopModelsChart({
   section,
+  range,
   loading,
   error,
   errorStatus,
@@ -172,6 +200,7 @@ export function TopModelsChart({
   locale,
 }: {
   section: AnalysisModelByTime | null | undefined;
+  range?: AnalyticsRange;
   loading: boolean;
   error: string;
   errorStatus?: number;
@@ -193,6 +222,26 @@ export function TopModelsChart({
     () => (section?.buckets ?? []).map((bucket) => bucket.start),
     [section?.buckets]
   );
+  const end = Date.parse(range?.end ?? '');
+  const shownModels = ranked.filter((model) => !model.other).map(({ model }) => model);
+  const timeline = useChartEvents({
+    start: Date.parse(buckets[0] ?? ''),
+    end,
+    filters: [
+      { kinds: CONSUMPTION_EVENTS },
+      ...(shownModels.length
+        ? [
+            {
+              kinds:
+                metric === 'cost'
+                  ? ['market.model_launched', 'market.price_changed']
+                  : ['market.model_launched'],
+              models: shownModels,
+            },
+          ]
+        : []),
+    ],
+  });
   const otherLabel = t('analytics.analysis.other_models', { defaultValue: 'Other models' });
   const samplesLabel = t('analytics.analysis.sample_count', { defaultValue: 'Samples' });
   const metricLabels: Record<TopModelMetric, string> = {
@@ -286,23 +335,30 @@ export function TopModelsChart({
       }
       onRetry={onRetry}
       extra={
-        <AnalyticsSegmented
-          value={metric}
-          options={TOP_MODEL_METRICS.map((value) => ({
-            value,
-            label: metricLabels[value],
-          }))}
-          onChange={(value) => {
-            setMetric(value);
-            setRankFocus(0);
-          }}
-          ariaLabel={t('analytics.analysis.top_models_metric', { defaultValue: 'Model metric' })}
-        />
+        <>
+          <ChartEventsToggle {...timeline} />
+          <AnalyticsSegmented
+            value={metric}
+            options={TOP_MODEL_METRICS.map((value) => ({
+              value,
+              label: metricLabels[value],
+            }))}
+            onChange={(value) => {
+              setMetric(value);
+              setRankFocus(0);
+            }}
+            ariaLabel={t('analytics.analysis.top_models_metric', { defaultValue: 'Model metric' })}
+          />
+        </>
       }
     >
       <div className={styles.topModelsLayout}>
         <AnalyticsChart
           option={option}
+          eventMarkers={{
+            axis: { type: 'category', categories: buckets, end },
+            events: timeline.events,
+          }}
           height={ANALYSIS_CHART_HEIGHT}
           ariaLabel={t('analytics.analysis.top_models_chart_summary', {
             defaultValue: '{{count}} models ranked by {{metric}} across {{buckets}} time buckets',

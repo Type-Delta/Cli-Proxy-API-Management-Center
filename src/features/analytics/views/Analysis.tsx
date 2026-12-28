@@ -143,6 +143,7 @@ export function Analysis({ range, keyIds }: { range: AnalyticsRange; keyIds: str
         </Eyebrow>
         <TokenUsageChart
           section={tokenUsage.data?.series_by_category}
+          models={tokenUsage.data?.model_by_time?.models}
           loading={tokenUsage.loading}
           error={tokenUsage.error}
           errorStatus={tokenUsage.errorStatus}
@@ -208,6 +209,7 @@ export function Analysis({ range, keyIds }: { range: AnalyticsRange; keyIds: str
         />
         <TopModelsChart
           section={topModels.data?.model_by_time}
+          range={topModels.data?.meta.range}
           loading={topModels.loading}
           error={topModels.error}
           errorStatus={topModels.errorStatus}

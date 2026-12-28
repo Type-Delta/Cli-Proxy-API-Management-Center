@@ -72,7 +72,7 @@ export function modelCostSeriesOption(
     (bucket) => new Map(bucket.tiers.map((tier) => [modelCostTierKey(tier), tier]))
   );
   return {
-    grid: { left: 56, right: 20, top: 16, bottom: 48 },
+    grid: { left: 56, right: 20, top: 24, bottom: 48 },
     legend: { type: 'scroll', bottom: 0, right: 0, icon: 'rect', itemWidth: 18, itemHeight: 3 },
     tooltip: {
       trigger: 'axis',

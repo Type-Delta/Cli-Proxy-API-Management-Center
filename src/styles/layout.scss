@@ -36,7 +36,7 @@
   }
 
   &.plugin-resource-shell,
-  &.live-handle-shell {
+  &.canvas-shell {
     .top-gradient-blur {
       display: none;
     }
@@ -889,7 +889,7 @@
   }
 
   &.content-plugin-resource,
-  &.content-live-handle {
+  &.content-canvas {
     overflow: hidden;
     scrollbar-gutter: auto;
   }
@@ -911,8 +911,9 @@
     overflow: hidden;
   }
 
-  // Live Handle's map fills the whole content area; its overlays keep clear of the header.
-  &.main-content-live-handle {
+  // Live Handle and the Timeline fill the whole content area; their overlays keep clear of the
+  // header.
+  &.main-content-canvas {
     flex: 1 1 auto;
     min-height: 0;
     padding: 0;
@@ -1091,7 +1092,7 @@
       overflow: hidden;
     }
 
-    &.content-live-handle {
+    &.content-canvas {
       height: 100dvh;
       min-height: 0;
       overflow: hidden;
@@ -1118,7 +1119,7 @@
       overflow: hidden;
     }
 
-    &.main-content-live-handle {
+    &.main-content-canvas {
       padding: var(--header-height) 0 0;
     }
 

@@ -140,6 +140,21 @@ export function formatDateTime(value: Date | string | number, locale?: string, t
     : DASH;
 }
 
+/** Both ends of a range, with a shared day written once. */
+export function formatDateTimeRange(
+  from: number,
+  to: number,
+  locale?: string,
+  timeZone?: string,
+  dateOnly = false
+) {
+  const format = new Intl.DateTimeFormat(locale, {
+    dateStyle: 'medium',
+    ...(dateOnly ? { timeZone: 'UTC' } : { timeStyle: 'short', timeZone }),
+  }) as Intl.DateTimeFormat & { formatRange: (from: number, to: number) => string };
+  return format.formatRange(from, to);
+}
+
 export function formatTime(value: Date | string | number, locale?: string, timeZone?: string) {
   const date = asDate(value);
   return date

@@ -1,0 +1,1417 @@
+@use '../../../../styles/mixins' as *;
+
+/* ============================================================
+ * Timeline: a full-bleed canvas with quiet overlays. The trunk is painted and the cards are
+ * placed by timelineEngine.ts, which also reads the two --stage-* insets below.
+ * ============================================================ */
+
+.stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+  // Up to this width the page starts below the header; above it the header floats over the page.
+  --below-header: 0px;
+
+  @media (min-width: 769px) {
+    --below-header: 76px;
+  }
+
+  background-color: var(--bg-secondary);
+  color: var(--text-primary);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.host {
+  --timeline-trunk: color-mix(in srgb, var(--text-tertiary) 58%, var(--bg-secondary));
+  --timeline-trunk-strong: color-mix(in srgb, var(--text-tertiary) 88%, var(--text-primary));
+  // Room for the overlays at the top and at the bottom.
+  --stage-top: 92px;
+  --stage-bottom: 124px;
+
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  cursor: grab;
+  outline: none;
+  user-select: none;
+  // The canvas pans and pinches itself; the page must not scroll or zoom under it.
+  touch-action: none;
+  -webkit-touch-callout: none;
+
+  &[data-dragging] {
+    cursor: grabbing;
+  }
+
+  &:focus-visible::after {
+    content: '';
+    position: absolute;
+    inset: 3px;
+    border: 2px solid var(--primary-color);
+    border-radius: 12px;
+    pointer-events: none;
+  }
+
+  .stage[data-empty='true'] & {
+    visibility: hidden;
+  }
+}
+
+.trunk {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.cards {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+
+.probe {
+  display: none;
+}
+
+/* ---------- Cards ---------- */
+
+.card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  height: 44px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--floating-surface);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.05),
+    0 4px 14px rgb(0 0 0 / 0.06);
+
+  &[data-critical='true'] {
+    border-color: color-mix(in srgb, var(--viz-failure) 60%, var(--border-color));
+  }
+
+  &[data-active='true'] {
+    border-color: var(--text-secondary);
+    box-shadow:
+      0 0 0 1px var(--text-secondary),
+      0 4px 14px rgb(0 0 0 / 0.1);
+  }
+
+  &[data-pointed='true'] {
+    border-color: var(--text-secondary);
+    background: var(--bg-tertiary);
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      border-color: var(--border-hover);
+    }
+
+    &[data-critical='true']:hover {
+      border-color: var(--viz-failure);
+    }
+  }
+}
+
+/* A second edge behind the card says there is more than one event in it. */
+.merged {
+  box-shadow:
+    4px 4px 0 -1px var(--floating-surface),
+    4px 4px 0 0 var(--border-color),
+    0 4px 14px rgb(0 0 0 / 0.06);
+
+  &[data-critical='true'] {
+    box-shadow:
+      inset 3px 0 0 var(--viz-failure),
+      4px 4px 0 -1px var(--floating-surface),
+      4px 4px 0 0 color-mix(in srgb, var(--viz-failure) 60%, var(--border-color)),
+      0 4px 14px rgb(0 0 0 / 0.06);
+  }
+
+  &[data-active='true'] {
+    box-shadow:
+      0 0 0 1px var(--text-secondary),
+      4px 4px 0 0 var(--floating-surface),
+      4px 4px 0 1px var(--text-secondary);
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.cardMain {
+  @include button-reset;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 10px 0 5px;
+  border-radius: 11px;
+  text-align: left;
+  // A drag that starts on a card still pans.
+  touch-action: none;
+
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+  }
+
+  .merged & {
+    padding: 0 0 0 12px;
+  }
+}
+
+.badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--event) 13%, transparent);
+  color: var(--event);
+}
+
+.cardText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.title {
+  @include text-ellipsis;
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 17px;
+}
+
+.note {
+  display: flex;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  line-height: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.kind {
+  @include text-ellipsis;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.time {
+  @include text-ellipsis;
+  flex: none;
+  max-width: 100%;
+  color: var(--text-tertiary);
+}
+
+.count {
+  flex: none;
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.classes {
+  display: flex;
+  gap: 9px;
+  height: 17px;
+  overflow: hidden;
+
+  &[data-crowded='true'] {
+    gap: 6px;
+  }
+}
+
+.classCount {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--event);
+  font-size: 11.5px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+
+  &[hidden] {
+    display: none;
+  }
+
+  svg {
+    width: 13px;
+    height: 13px;
+  }
+}
+
+.cardList {
+  @include button-reset;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  border-radius: 0 11px 11px 0;
+  color: var(--text-tertiary);
+
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: -3px;
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      color: var(--text-primary);
+    }
+  }
+}
+
+/* ---------- Overlays ---------- */
+
+.hud,
+.status {
+  position: absolute;
+  left: 50%;
+  margin: 0;
+  transform: translateX(-50%);
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.hud {
+  top: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.range {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+/* Wide screens draw this on the canvas, at the place itself. */
+.recordedNote {
+  display: none;
+}
+
+.status {
+  top: 66px;
+  color: var(--warning-text);
+}
+
+.controls,
+.stageActions {
+  position: absolute;
+  top: 16px;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+}
+
+.controls {
+  left: 16px;
+}
+
+.stageActions {
+  right: 16px;
+}
+
+.control {
+  @include button-reset;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: var(--text-secondary);
+  transition:
+    color var(--dur-hover) ease,
+    background-color var(--dur-hover) ease,
+    border-color var(--dur-hover) ease;
+
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  &[aria-expanded='true'] {
+    border-color: var(--border-color);
+    background: var(--floating-surface);
+    color: var(--text-primary);
+  }
+
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      border-color: var(--border-color);
+      background: var(--floating-surface);
+      color: var(--text-primary);
+    }
+  }
+}
+
+.jump {
+  position: relative;
+}
+
+.jumpForm {
+  position: absolute;
+  top: 42px;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  background: var(--floating-surface);
+  box-shadow: var(--floating-shadow);
+
+  :global(.form-group) {
+    margin: 0;
+  }
+}
+
+/* The dot says that filters are on, in the header where there is no room for a number. */
+.toolIcon {
+  position: relative;
+  display: inline-flex;
+
+  &[data-active]::after {
+    content: '';
+    position: absolute;
+    top: -3px;
+    right: -4px;
+    width: 8px;
+    height: 8px;
+    border: 1.5px solid var(--bg-primary);
+    border-radius: 50%;
+    background: var(--viz-cat-1);
+  }
+}
+
+.chips {
+  position: absolute;
+  right: 16px;
+  bottom: 82px;
+  left: 16px;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  pointer-events: none;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.chip {
+  @include button-reset;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px 0 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  background: var(--floating-surface);
+  color: var(--text-primary);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: auto;
+
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+  }
+
+  &[aria-pressed='false'] {
+    border-style: dashed;
+    background: transparent;
+    color: var(--text-tertiary);
+
+    svg {
+      opacity: 0.45;
+    }
+
+    .chipName {
+      text-decoration: line-through;
+    }
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      border-color: var(--border-hover);
+    }
+  }
+}
+
+.chipCount {
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.overview {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+  left: 16px;
+  height: 58px;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-tertiary);
+  cursor: pointer;
+  touch-action: none;
+
+  .stage[data-empty='true'] & {
+    visibility: hidden;
+  }
+}
+
+.overviewCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.brush {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border: 1.5px solid var(--text-tertiary);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text-tertiary) 14%, transparent);
+  cursor: grab;
+}
+
+.hint {
+  position: absolute;
+  top: 92px;
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--floating-surface);
+  box-shadow: var(--floating-shadow);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+
+  button {
+    @include button-reset;
+    height: 28px;
+    margin-right: -9px;
+    padding: 0 9px;
+    border-radius: 8px;
+    color: var(--text-primary);
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: var(--border-hover);
+    text-underline-offset: 3px;
+
+    &:hover {
+      background: var(--bg-tertiary);
+    }
+  }
+}
+
+.notice {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(100% - 32px, 520px);
+  transform: translate(-50%, -50%);
+}
+
+.loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  // A quick answer never shows it.
+  animation: appear 200ms ease 300ms backwards;
+}
+
+/* ---------- Search, results and details ---------- */
+
+.search {
+  position: absolute;
+  top: 84px;
+  // In line with the page header above it.
+  right: var(--shell-gutter);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(364px, 100cqw - 32px);
+  // Down to the class chips, with a clear margin.
+  max-height: calc(100cqh - 84px - 124px);
+  pointer-events: none;
+}
+
+.searchBar,
+.panel {
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  background: var(--floating-surface);
+  box-shadow: var(--floating-shadow);
+  pointer-events: auto;
+}
+
+.searchBar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: 46px;
+  padding: 0 5px 0 13px;
+  color: var(--text-tertiary);
+
+  &:focus-within {
+    border-color: var(--border-hover);
+  }
+
+  > svg {
+    flex: none;
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0 8px 0 10px;
+    border: none;
+    background: none;
+    box-shadow: none;
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 14px;
+    outline: none;
+
+    &::placeholder {
+      color: var(--text-tertiary);
+    }
+
+    // The field has a clear button of its own.
+    &::-webkit-search-cancel-button {
+      display: none;
+    }
+  }
+
+  .control {
+    flex: none;
+  }
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  animation: appear var(--dur-hover) var(--ease-out-strong);
+
+  &:empty {
+    display: none;
+  }
+}
+
+.panelHead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 5px 0 14px;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+}
+
+.total {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.headActions {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.back {
+  @include button-reset;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  margin-left: -8px;
+  padding: 0 10px 0 6px;
+  border-radius: 9px;
+  color: var(--text-secondary);
+  font-weight: 550;
+
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: -2px;
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+    }
+  }
+}
+
+.spanChip {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  height: 28px;
+  padding-left: 10px;
+  border-radius: 8px;
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  white-space: nowrap;
+
+  button {
+    @include button-reset;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    color: var(--text-tertiary);
+
+    &:hover {
+      color: var(--text-primary);
+    }
+  }
+}
+
+.panelScroll,
+.results {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.panelScroll {
+  padding: 4px 16px 18px;
+}
+
+.results {
+  // Long lists give way first, so that opened filters stay whole where they can.
+  flex-shrink: 1000;
+  min-height: 130px;
+  padding: 0 6px 6px;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.filters {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  flex: 0 1 auto;
+  min-height: 96px;
+  padding: 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  + .panelHead {
+    border-top: 1px solid var(--border-color);
+  }
+}
+
+.filterField {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+
+  > span {
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+  }
+}
+
+.toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.toggle {
+  @include button-reset;
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  color: var(--text-tertiary);
+  font-size: 12.5px;
+
+  &[aria-pressed='true'] {
+    border-color: var(--border-hover);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-weight: 550;
+  }
+
+  &[aria-pressed='false'] {
+    border-style: dashed;
+    text-decoration: line-through;
+  }
+}
+
+.listError,
+.none {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 12px 12px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.none {
+  margin: 0;
+  padding: 6px 14px 16px;
+}
+
+.rows {
+  position: relative;
+}
+
+.day,
+.rowPlace {
+  position: absolute;
+  right: 0;
+  left: 0;
+}
+
+.day {
+  height: 32px;
+  padding: 12px 8px 0;
+  color: var(--text-tertiary);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.rowPlace {
+  height: 50px;
+}
+
+.row {
+  @include button-reset;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  height: 100%;
+  padding: 0 8px;
+  border-radius: 10px;
+  text-align: left;
+
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: -2px;
+  }
+
+  &[data-selected] {
+    background: var(--bg-tertiary);
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background: var(--bg-tertiary);
+    }
+  }
+}
+
+.rowText {
+  flex: 1;
+  min-width: 0;
+}
+
+.rowTitle {
+  @include text-ellipsis;
+  display: block;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 18px;
+}
+
+.rowNote {
+  display: flex;
+  gap: 10px;
+  color: var(--text-tertiary);
+  font-size: 11.5px;
+  line-height: 16px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+
+  [data-severity='critical'] {
+    color: var(--viz-failure);
+    font-weight: 600;
+  }
+
+  [data-severity='warning'] {
+    color: var(--warning-text);
+  }
+}
+
+.coverage {
+  margin: 12px 8px 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+
+  h3 {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: 13px;
+  }
+
+  p {
+    margin: 4px 0 10px;
+  }
+
+  dl {
+    margin: 0;
+  }
+
+  dl > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 3px 0;
+  }
+
+  dt::first-letter {
+    text-transform: uppercase;
+  }
+
+  dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* ---------- Event detail ---------- */
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+
+  h2 {
+    margin: 4px 0 0;
+    font-size: 16px;
+    font-weight: 650;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  h3 {
+    margin: 0 0 8px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+}
+
+.detailText {
+  margin: 0;
+  max-width: 68ch;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.facts {
+  margin: 0;
+  font-size: 13px;
+
+  > div {
+    display: grid;
+    grid-template-columns: 116px 1fr;
+    gap: 12px;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  dt {
+    color: var(--text-secondary);
+  }
+
+  dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  small {
+    display: block;
+    margin-top: 2px;
+    color: var(--text-tertiary);
+    font-size: 12px;
+  }
+}
+
+.names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  code {
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: var(--bg-tertiary);
+    font-size: 12px;
+  }
+}
+
+.changes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+
+  li {
+    display: grid;
+    gap: 4px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--border-color);
+    overflow-wrap: anywhere;
+  }
+}
+
+.change {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-family: $font-mono;
+  font-size: 12px;
+
+  del,
+  ins {
+    padding: 2px 7px;
+    border-radius: 6px;
+    text-decoration: none;
+  }
+
+  del {
+    background: var(--failure-badge-bg);
+    color: var(--failure-badge-text);
+    text-decoration: line-through;
+  }
+
+  ins {
+    background: var(--success-badge-bg);
+    color: var(--success-badge-text);
+  }
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  font-size: 13.5px;
+
+  &:empty {
+    display: none;
+  }
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-primary);
+    text-decoration: underline;
+    text-decoration-color: var(--border-hover);
+    text-underline-offset: 3px;
+    overflow-wrap: anywhere;
+
+    &:hover {
+      text-decoration-color: currentcolor;
+    }
+  }
+}
+
+/* ---------- Form ---------- */
+
+.form textarea {
+  resize: vertical;
+  font: inherit;
+}
+
+.formPair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 16px;
+
+  @media (max-width: 560px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Sizes: last, so that they win over the rules above ---------- */
+
+/* Below this the date no longer fits between the controls and the page header. */
+@container (max-width: 1180px) {
+  .host {
+    --stage-top: 122px;
+  }
+
+  .hud {
+    top: 58px;
+    left: 24px;
+    align-items: flex-start;
+    transform: none;
+  }
+
+  .status {
+    top: 104px;
+    left: 24px;
+    transform: none;
+  }
+
+  .search {
+    width: 340px;
+  }
+
+  .hint {
+    top: 126px;
+    left: 24px;
+    transform: none;
+  }
+}
+
+/* Phones: a vertical trunk between the overlays, so nothing ever lies on a card. */
+@container (max-width: 639.98px) and ((min-height: 480.02px) or (max-width: 479.98px)) {
+  .host {
+    --stage-vertical: 1;
+    --stage-top: 0px;
+    --stage-bottom: 0px;
+    inset: calc(var(--below-header) + 164px) 0 116px;
+    border-block: 1px solid var(--border-color);
+  }
+
+  .controls {
+    top: calc(var(--below-header) + 58px);
+    right: 8px;
+    left: 8px;
+    justify-content: space-between;
+  }
+
+  .control {
+    width: 40px;
+    height: 40px;
+  }
+
+  .jumpForm {
+    right: -48px;
+    left: auto;
+  }
+
+  .hud {
+    top: calc(var(--below-header) + 100px);
+    left: 50%;
+    align-items: center;
+    transform: translateX(-50%);
+  }
+
+  .range {
+    font-size: 17px;
+  }
+
+  .recordedNote {
+    display: inline;
+    font-size: 11.5px;
+  }
+
+  .status {
+    top: calc(var(--below-header) + 145px);
+    left: 50%;
+    z-index: 1;
+    transform: translateX(-50%);
+    background: var(--bg-secondary);
+  }
+
+  .chips {
+    right: 0;
+    bottom: 70px;
+    left: 0;
+    justify-content: space-between;
+    padding: 0 12px;
+    overflow-x: auto;
+    pointer-events: auto;
+    scrollbar-width: none;
+  }
+
+  .chip {
+    height: 36px;
+  }
+
+  .chipName {
+    display: none;
+  }
+
+  .chip[aria-pressed='false'] .chipCount {
+    text-decoration: line-through;
+  }
+
+  // The field sits above the canvas and the results come up from the bottom, up to half the
+  // height that a keyboard leaves.
+  .search {
+    display: contents;
+  }
+
+  .searchBar {
+    position: absolute;
+    top: calc(var(--below-header) + 6px);
+    right: 12px;
+    left: 12px;
+    z-index: 3;
+    box-shadow: none;
+
+    // Below this size iOS zooms the page in on focus.
+    input {
+      font-size: 16px;
+    }
+  }
+
+  .panel {
+    position: absolute;
+    right: 0;
+    bottom: var(--keyboard, 0px);
+    left: 0;
+    z-index: 3;
+    max-height: calc((100cqh - var(--keyboard, 0px)) * 0.48);
+    border-width: 1px 0 0;
+    border-radius: 18px 18px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+
+    // The list button above brings it back, and the count is in the heading.
+    &[data-collapsed] {
+      display: none;
+    }
+  }
+
+  .hint {
+    top: calc(var(--below-header) + 176px);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .overview {
+    right: 12px;
+    bottom: 10px;
+    left: 12px;
+    height: 50px;
+  }
+}
+
+/* A phone while its keyboard is up: the room goes to the results and to the canvas. */
+@mixin typing {
+  .host {
+    top: calc(var(--below-header) + 104px);
+  }
+
+  .hud {
+    display: none;
+  }
+
+  .hint {
+    top: calc(var(--below-header) + 112px);
+  }
+}
+
+@container (max-width: 479.98px) and (max-height: 480px) {
+  @include typing;
+
+  .host {
+    bottom: 64px;
+  }
+
+  .chips {
+    display: none;
+  }
+}
+
+@container (max-width: 639.98px) and (min-height: 480.02px) {
+  .stage[data-keyboard] {
+    @include typing;
+  }
+}
+
+/* A phone on its side: one line of controls, and the overview alone at the bottom. */
+@container (max-height: 480px) and (min-width: 480px) {
+  .host {
+    --stage-top: 122px;
+    --stage-bottom: 62px;
+  }
+
+  .hud {
+    top: 54px;
+    left: 24px;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 10px;
+    transform: none;
+  }
+
+  .range {
+    font-size: 15px;
+  }
+
+  .chips {
+    display: none;
+  }
+
+  .search {
+    display: contents;
+  }
+
+  .searchBar {
+    position: absolute;
+    top: 78px;
+    left: 16px;
+    z-index: 3;
+    width: min(320px, 50cqw - 24px);
+    height: 36px;
+    box-shadow: none;
+  }
+
+  // Beside the canvas: from the bottom it would hide all of this low view.
+  .panel {
+    position: absolute;
+    top: 84px;
+    right: 12px;
+    z-index: 3;
+    width: min(320px, 50cqw - 12px);
+    max-height: calc(100cqh - 84px - 62px - var(--keyboard, 0px));
+  }
+
+  .hint {
+    top: 126px;
+    left: 24px;
+    transform: none;
+  }
+
+  .controls {
+    gap: 0;
+  }
+
+  .overview {
+    bottom: 8px;
+    height: 48px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading,
+  .panel {
+    animation: none;
+  }
+
+  .control:active:not(:disabled) {
+    transform: none;
+  }
+}

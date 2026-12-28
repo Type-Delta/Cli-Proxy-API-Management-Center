@@ -6,6 +6,17 @@
   min-height: var(--analytics-chart-height);
 }
 
+.markerFrame {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  margin: auto 0;
+
+  .canvas {
+    position: relative;
+  }
+}
+
 .canvas {
   width: 100%;
   height: var(--analytics-chart-height);
@@ -53,6 +64,12 @@
  * still styled from this module rather than from a global sheet.
  */
 .tooltip {
+  // A handle uses the shared tooltip. Suppress the axis tooltip's delayed fade while it is open.
+  :global(body:has([data-chart-event-tooltip])) & {
+    visibility: hidden !important;
+    transition: none !important;
+  }
+
   [data-tt='panel'] {
     display: flex;
     flex-direction: column;

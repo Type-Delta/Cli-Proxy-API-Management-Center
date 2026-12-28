@@ -1,3 +1,4 @@
+import { MARKER_LABEL_CLEARANCE } from '../../timeline/chartMarkers';
 import type { EChartsCoreOption } from 'echarts/core';
 import type { RequestHealthSeries } from '@/types';
 
@@ -292,7 +293,7 @@ export function requestHealthOption(input: {
   return {
     animationDuration: 300,
     // Full width: the rate labels sit inside the plot, on their grid lines.
-    grid: { left: 0, right: 0, top: 18, bottom: 24 },
+    grid: { left: 0, right: 0, top: 24 + MARKER_LABEL_CLEARANCE, bottom: 24 },
     xAxis: {
       type: 'time',
       splitNumber: input.compact ? 4 : undefined,

@@ -1,4 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import * as echarts from 'echarts/core';
 import {
   BarChart,
@@ -30,6 +38,16 @@ import {
   currentAnalyticsTheme,
   registerAnalyticsTheme,
 } from './chartTheme';
+import {
+  ChartEventAlternative,
+  ChartMarkerHandles,
+  ChartMarkerLines,
+} from '../timeline/ChartMarkerLayer';
+import {
+  resolveChartMarkers,
+  type ChartEventMarkers,
+  type ChartMarkerLayout,
+} from '../timeline/chartMarkers';
 import styles from './AnalyticsChart.module.scss';
 
 // Explicit registration only: the console ships as one inlined index.html, so `import * as
@@ -67,6 +85,7 @@ export type AnalyticsChartProps = {
   /** Visually-hidden text alternative — the numbers behind the picture. */
   description?: ReactNode;
   children?: ReactNode;
+  eventMarkers?: ChartEventMarkers;
   onEvents?: Record<string, (params: unknown) => void>;
   className?: string;
   /** Overlays a spinner over the last frame; the chart itself is not torn down. */
@@ -168,6 +187,7 @@ export function AnalyticsChart({
   ariaLabel,
   description,
   children,
+  eventMarkers,
   onEvents,
   className,
   loading = false,
@@ -189,6 +209,23 @@ export function AnalyticsChart({
   const themeRef = useRef<string | null>(null);
   const tooltipPortalRef = useRef<HTMLDivElement | null>(null);
   const skip = Boolean(empty);
+  const hasMarkerFrame = Boolean(eventMarkers);
+  const markersRef = useRef(eventMarkers);
+  const [markerLayout, setMarkerLayout] = useState<ChartMarkerLayout>(null);
+  const syncMarkers = useCallback(() => {
+    const chart = chartRef.current;
+    const markers = markersRef.current;
+    if (markers && chart) setMarkerLayout(resolveChartMarkers(chart, markers));
+  }, []);
+  const hideAxisTooltip = () => {
+    chartRef.current?.dispatchAction({ type: 'hideTip' });
+    chartRef.current?.dispatchAction({ type: 'updateAxisPointer', currTrigger: 'leave' });
+  };
+
+  useLayoutEffect(() => {
+    markersRef.current = eventMarkers;
+    if (eventMarkers && renderedRef.current && isVisible && !skip) syncMarkers();
+  }, [eventMarkers, isVisible, skip, syncMarkers]);
 
   useLayoutEffect(() => {
     if (skip) return;
@@ -227,6 +264,7 @@ export function AnalyticsChart({
       });
       appliedRef.current = optionRef.current;
       renderedRef.current = true;
+      syncMarkers();
     };
     const create = () => {
       // Themes resolve their colours at init, so a theme change means a fresh instance. That is
@@ -262,6 +300,7 @@ export function AnalyticsChart({
       // ResizeObserver also fires on observation; resizing unchanged geometry cancels entrance motion.
       if (chart.getWidth() !== width || chart.getHeight() !== height) {
         chart.resize({ width, height });
+        if (renderedRef.current) syncMarkers();
       }
     });
     resize.observe(host);
@@ -283,7 +322,7 @@ export function AnalyticsChart({
       motion?.removeEventListener('change', recreate);
       destroy();
     };
-  }, [skip]);
+  }, [hasMarkerFrame, skip, syncMarkers]);
 
   // Wait for the shared route transition to settle before the first visible paint. This is also
   // the activation edge when switching analytics tabs, so charts replay their entrance together
@@ -304,7 +343,8 @@ export function AnalyticsChart({
     });
     appliedRef.current = optionRef.current;
     renderedRef.current = true;
-  }, [isVisible, skip]);
+    syncMarkers();
+  }, [isVisible, skip, syncMarkers]);
 
   useEffect(() => {
     const chart = chartRef.current;
@@ -326,7 +366,8 @@ export function AnalyticsChart({
     animationKeyRef.current = animationKey;
     appliedRef.current = option;
     renderedRef.current = true;
-  }, [animationKey, isVisible, mergeUpdates, option]);
+    syncMarkers();
+  }, [animationKey, isVisible, mergeUpdates, option, syncMarkers]);
 
   const hidden = description ?? children;
   const style = { '--analytics-chart-height': `${height}px` } as CSSProperties;
@@ -339,22 +380,51 @@ export function AnalyticsChart({
     );
   }
 
+  const canvas = (
+    <div
+      ref={hostRef}
+      className={styles.canvas}
+      role="img"
+      aria-label={ariaLabel}
+      aria-busy={loading || undefined}
+      tabIndex={focusable ? 0 : -1}
+    />
+  );
+  const layout = eventMarkers?.events.length ? markerLayout : null;
   return (
     <div className={[styles.host, className].filter(Boolean).join(' ')} style={style}>
-      <div
-        ref={hostRef}
-        className={styles.canvas}
-        role="img"
-        aria-label={ariaLabel}
-        aria-busy={loading || undefined}
-        tabIndex={focusable ? 0 : -1}
-      />
+      {hasMarkerFrame ? (
+        <div className={styles.markerFrame}>
+          {layout && <ChartMarkerLines layout={layout} />}
+          {canvas}
+          {layout && (
+            <ChartMarkerHandles
+              layout={layout}
+              timeZone={eventMarkers?.timeZone}
+              labelClearance={eventMarkers?.labelClearance}
+              onEnter={hideAxisTooltip}
+            />
+          )}
+        </div>
+      ) : (
+        canvas
+      )}
       {loading && (
         <span className={styles.loading} role="status" aria-hidden="true">
           <LoadingSpinner size={18} />
         </span>
       )}
-      {hidden && <div className={styles.alternative}>{hidden}</div>}
+      {hidden || layout?.clusters.length ? (
+        <div className={styles.alternative}>
+          {hidden}
+          {layout && layout.clusters.length > 0 && (
+            <ChartEventAlternative
+              events={layout.clusters.flatMap(({ events }) => events)}
+              timeZone={eventMarkers?.timeZone}
+            />
+          )}
+        </div>
+      ) : null}
     </div>
   );
 }

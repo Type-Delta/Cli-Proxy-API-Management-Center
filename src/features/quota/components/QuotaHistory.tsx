@@ -5,6 +5,9 @@ import { AnalyticsChart } from '@/features/analytics/components/AnalyticsChart';
 import { escapeHtml, type AxisTooltipParam } from '@/features/analytics/components/chartTheme';
 import { formatDateTime } from '@/features/analytics/components/analyticsFormatting';
 import { useAnalysisPalette } from '@/features/analytics/views/analysis/useAnalysisPalette';
+import { ChartEventsToggle } from '@/features/analytics/timeline/ChartEventsToggle';
+import { MARKER_LABEL_CLEARANCE } from '@/features/analytics/timeline/chartMarkers';
+import { useChartEvents } from '@/features/analytics/timeline/useChartEvents';
 import { apiClient } from '@/services/api/client';
 import {
   quotaHistoryApi,
@@ -31,7 +34,7 @@ import styles from './QuotaHistory.module.scss';
 import type { QuotaProviderType } from '../providers/types';
 
 /** Plot insets, shared with the overlays so day rules and the Now marker land on the axes. */
-const GRID = { left: 48, right: 1, top: 26, bottom: 34 };
+const GRID = { left: 48, right: 1, top: 36 + MARKER_LABEL_CLEARANCE, bottom: 34 };
 const DAY_MS = 86400000;
 const withAlpha = (hex: string, alpha: number) => {
   const rgb = parseInt(hex.slice(1), 16);
@@ -141,6 +144,22 @@ export function QuotaHistory({
     () => quotaHistoryStats(series, now, mergeWithin),
     [series, now, mergeWithin]
   );
+  const hasHistory = samples.length > 0 || summary?.primaryRemainingPercent != null;
+  const timeline = useChartEvents({
+    start: span.startMs,
+    end: span.endMs,
+    enabled: available && hasHistory,
+    filters: {
+      providers: [provider],
+      kinds: [
+        'provider.limits_changed',
+        'cpa.credential_added',
+        'cpa.credential_removed',
+        'cpa.credential_disabled',
+        'cpa.credential_enabled',
+      ],
+    },
+  });
   const locale = i18n.resolvedLanguage;
   const weekday = (ms: number) =>
     t(`quota_management.weekday_${WEEKDAY_KEYS[new Date(ms).getDay()]}`, {
@@ -363,11 +382,17 @@ export function QuotaHistory({
             </dd>
           </div>
         </dl>
+        <ChartEventsToggle {...timeline} />
       </header>
       <div className={styles.plot}>
         <AnalyticsChart
           option={option}
-          height={240}
+          height={240 + MARKER_LABEL_CLEARANCE}
+          eventMarkers={{
+            axis: { type: 'time' },
+            events: timeline.events,
+            labelClearance: MARKER_LABEL_CLEARANCE,
+          }}
           ariaLabel={t('quota_management.history_title')}
           description={description}
           loading={loading}
@@ -377,7 +402,7 @@ export function QuotaHistory({
               : undefined
           }
         />
-        {(samples.length > 0 || summary?.primaryRemainingPercent != null) && (
+        {hasHistory && (
           <div className={styles.overlay} aria-hidden="true">
             {days.map((day, index) => (
               <span

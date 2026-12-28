@@ -6,6 +6,8 @@ import { analyticsApi } from '@/services/api';
 import type { ModelCostSeries, ModelCostSeriesQuery } from '@/types';
 import { useThemeStore } from '@/stores/useThemeStore';
 import { resolveModelLogo } from '../leaderboard/mascots';
+import { ChartEventsToggle } from '../../timeline/ChartEventsToggle';
+import { useChartEvents } from '../../timeline/useChartEvents';
 import { AnalyticsChart } from '../../components/AnalyticsChart';
 import {
   formatCompactTokens,
@@ -72,6 +74,14 @@ export function ModelCostModal({
       active = false;
     };
   }, [open, request, retry, model.model]);
+  const categories = (data?.buckets ?? []).map((bucket) => bucket.start);
+  const end = Date.parse(data?.meta.range.end ?? '');
+  const timeline = useChartEvents({
+    start: Date.parse(categories[0] ?? ''),
+    end,
+    filters: { kinds: ['market.price_changed'], models: [model.model] },
+    enabled: open && !error && data?.model === model.model,
+  });
   const labels = [
     t('analytics.analysis.uncached_input'),
     t('analytics.analysis.cache_read'),
@@ -288,13 +298,25 @@ export function ModelCostModal({
           <Button onClick={() => setRetry((value) => value + 1)}>{t('analytics.retry')}</Button>
         </div>
       ) : (
-        <AnalyticsChart
-          option={option}
-          height={280}
-          loading={loading}
-          ariaLabel={t('analytics.analysis.detail_chart')}
-          empty={chartEmpty}
-        />
+        <>
+          {!chartEmpty && timeline.hasEvents && (
+            <div className={styles.chartActions}>
+              <ChartEventsToggle {...timeline} />
+            </div>
+          )}
+          <AnalyticsChart
+            option={option}
+            height={280}
+            loading={loading}
+            ariaLabel={t('analytics.analysis.detail_chart')}
+            empty={chartEmpty}
+            eventMarkers={{
+              axis: { type: 'category', categories, end },
+              events: timeline.events,
+              timeZone: data?.meta.range.time_zone,
+            }}
+          />
+        </>
       )}
       {data?.partial && <p className={styles.status}>{t('analytics.analysis.detail_partial')}</p>}
       {totals.some((tier) => tier.creditCost > 0) && (

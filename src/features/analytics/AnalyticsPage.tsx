@@ -19,6 +19,7 @@ import { Overview } from './views/Overview';
 import { Pricing } from './views/Pricing';
 import { Providers } from './views/Providers';
 import { SharedViews } from './views/SharedViews';
+import { TimelinePage } from './views/timeline/TimelinePage';
 import styles from './Analytics.module.scss';
 
 export type { AnalyticsPageKind } from './navigation';
@@ -43,7 +44,8 @@ export function AnalyticsPage({ kind }: { kind: AnalyticsPageKind }) {
     );
   const analytics = capabilities.data.analytics;
   const availability = resolveAnalyticsAvailability(analytics);
-  if (availability === 'disabled' || availability === 'unavailable')
+  // The timeline has its own file, so it can be read while the analytics storage is down.
+  if (availability === 'disabled' || (availability === 'unavailable' && kind !== 'timeline'))
     return (
       <Card>
         <EmptyState
@@ -56,7 +58,8 @@ export function AnalyticsPage({ kind }: { kind: AnalyticsPageKind }) {
   if (
     (queryPage && !analytics.management_query_v1) ||
     (kind === 'shared' && !analytics.viewer_v1) ||
-    (analyticsPageForKind(kind) === 'benchmarks' && !analytics.benchmarks_v1)
+    (analyticsPageForKind(kind) === 'benchmarks' && !analytics.benchmarks_v1) ||
+    (kind === 'timeline' && !analytics.timeline_v1)
   )
     return (
       <Card>
@@ -89,6 +92,7 @@ function AnalyticsWorkspace({ kind }: { kind: AnalyticsPageKind }) {
       {kind === 'benchmark-results' && <BenchmarkResults />}
       {kind === 'benchmark-setup' && <BenchmarkSetup />}
       {kind === 'benchmark-logs' && <BenchmarkLogs />}
+      {kind === 'timeline' && <TimelinePage />}
       {kind === 'pricing' && <Pricing />}
       {kind === 'providers' && <Providers />}
       {kind === 'shared' && <SharedViews keys={keys} />}

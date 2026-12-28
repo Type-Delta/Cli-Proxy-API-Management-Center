@@ -290,6 +290,7 @@ describe('analytics client contracts', () => {
       'benchmark-results',
       'benchmark-setup',
       'benchmark-logs',
+      'timeline',
       'pricing',
       'providers',
       'shared',
@@ -318,6 +319,9 @@ describe('analytics client contracts', () => {
     expect(analyticsPageRedirectTarget('benchmarks')).toBe('/analytics/benchmark-results');
     expect(analyticsPageFromPathname('/analytics/benchmarks')).toBe('benchmarks');
     expect(analyticsPageFromPathname('/analytics/benchmark-logs')).toBe('benchmarks');
+    // The timeline's page and its only view share one address.
+    expect(analyticsKindsForPage('timeline')).toEqual(['timeline']);
+    expect(analyticsPageFromPathname('/analytics/timeline')).toBe('timeline');
     expect(analyticsPageRedirectTarget('management')).toBe('/analytics/pricing');
     expect(analyticsPageKindFromPathname('/analytics/events')).toBe('events');
     expect(analyticsPageKindFromPathname('/analytics/model-leaderboard')).toBe('model-leaderboard');

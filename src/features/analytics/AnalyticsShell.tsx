@@ -45,6 +45,8 @@ export function AnalyticsShell({ pathname, children }: { pathname: string; child
   const kind = analyticsPageKindFromPathname(pathname);
   const page = analyticsPageFromPathname(pathname);
   const isAnalyticsPath = pathname === '/analytics' || pathname.startsWith('/analytics/');
+  /** The timeline fills the page and brings its own heading and controls. */
+  const isCanvas = kind === 'timeline';
   const filters = useAnalyticsFilters();
   const capabilities = useAnalyticsLoad<ManagementCapabilities>(
     () => capabilitiesApi.get(),
@@ -174,60 +176,68 @@ export function AnalyticsShell({ pathname, children }: { pathname: string; child
       <AnalyticsShellContext.Provider value={value}>
         {isAnalyticsPath && (
           <section
-            className={styles.page}
+            className={isCanvas ? styles.canvasPage : styles.page}
             aria-labelledby="analytics-page-title"
             data-analytics-shell
             data-analytics-manual-refresh={manualRefreshing || undefined}
           >
-            <header className={styles.header} data-analytics-header>
-              <div className={styles.headerCopy}>
-                <h1 id="analytics-page-title" data-analytics-title>
-                  {t(`analytics.page_title_${page}`, {
-                    defaultValue: page === 'usage' ? 'Usage' : 'Analytics Management',
-                  })}
-                </h1>
-                <p className={styles.subtitle}>
-                  {t(`nav_meta.analytics_${page}`, {
-                    defaultValue:
-                      page === 'usage'
-                        ? 'Usage metrics and activity'
-                        : 'Pricing, providers, and maintenance',
-                  })}
-                </p>
-              </div>
-              <div className={styles.headerActions}>
-                {manualRefreshing || (capabilities.loading && Boolean(capabilities.data)) ? (
-                  <span className={styles.ready} role="status" aria-live="polite">
-                    <LoadingSpinner size={14} />
-                    <span>{t('analytics.refreshing', { defaultValue: 'Refreshing' })}</span>
-                  </span>
-                ) : capabilities.loading ? (
-                  <span className={styles.statusPlaceholder} aria-hidden="true">
-                    <i className={styles.readyDot} />
-                    <span>
-                      <Skeleton width={72} height={23} rounded={999} />
+            {isCanvas ? (
+              <h1 id="analytics-page-title" className={styles.srOnly}>
+                {t('analytics.page_title_timeline')}
+              </h1>
+            ) : (
+              <>
+                <header className={styles.header} data-analytics-header>
+                  <div className={styles.headerCopy}>
+                    <h1 id="analytics-page-title" data-analytics-title>
+                      {t(`analytics.page_title_${page}`, {
+                        defaultValue: page === 'usage' ? 'Usage' : 'Analytics Management',
+                      })}
+                    </h1>
+                    <p className={styles.subtitle}>
+                      {t(`nav_meta.analytics_${page}`, {
+                        defaultValue:
+                          page === 'usage'
+                            ? 'Usage metrics and activity'
+                            : 'Pricing, providers, and maintenance',
+                      })}
+                    </p>
+                  </div>
+                  <div className={styles.headerActions}>
+                    {manualRefreshing || (capabilities.loading && Boolean(capabilities.data)) ? (
+                      <span className={styles.ready} role="status" aria-live="polite">
+                        <LoadingSpinner size={14} />
+                        <span>{t('analytics.refreshing', { defaultValue: 'Refreshing' })}</span>
+                      </span>
+                    ) : capabilities.loading ? (
+                      <span className={styles.statusPlaceholder} aria-hidden="true">
+                        <i className={styles.readyDot} />
+                        <span>
+                          <Skeleton width={72} height={23} rounded={999} />
+                        </span>
+                      </span>
+                    ) : (
+                      <span className={isReady ? styles.ready : styles.degraded} role="status">
+                        <i className={styles.readyDot} aria-hidden="true" />
+                        <span>{stateLabel}</span>
+                      </span>
+                    )}
+                    <span className={styles.updated} aria-live="polite">
+                      {updatedAt
+                        ? t('analytics.updated_at', {
+                            time: formatTime(updatedAt, i18n.resolvedLanguage),
+                          })
+                        : t('analytics.updated_never')}
                     </span>
-                  </span>
-                ) : (
-                  <span className={isReady ? styles.ready : styles.degraded} role="status">
-                    <i className={styles.readyDot} aria-hidden="true" />
-                    <span>{stateLabel}</span>
-                  </span>
-                )}
-                <span className={styles.updated} aria-live="polite">
-                  {updatedAt
-                    ? t('analytics.updated_at', {
-                        time: formatTime(updatedAt, i18n.resolvedLanguage),
-                      })
-                    : t('analytics.updated_never')}
-                </span>
-              </div>
-            </header>
-            <AnalyticsTabs active={kind} />
+                  </div>
+                </header>
+                <AnalyticsTabs active={kind} />
+              </>
+            )}
             {!mobileFilters && filterControls}
             <div className={styles.contentHost} data-analytics-content-host>
               <div className={styles.contentBody} ref={setContentHostRef} data-analytics-content>
-                {!hasPortalPayload && <AnalyticsSkeleton />}
+                {!hasPortalPayload && !isCanvas && <AnalyticsSkeleton />}
               </div>
             </div>
           </section>

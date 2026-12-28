@@ -7,6 +7,9 @@ import type { RequestHealthResponse } from '@/types';
 import { errorClassExplanation, errorSubclassLabel } from '../../errorClass';
 import { AnalyticsChart } from '../../components/AnalyticsChart';
 import { formatDateTime, formatNumber, formatPercent } from '../../components/analyticsFormatting';
+import { ChartEventsToggle } from '../../timeline/ChartEventsToggle';
+import { MARKER_LABEL_CLEARANCE } from '../../timeline/chartMarkers';
+import { CHART_CPA_DOWNTIME, CHART_INCIDENTS, useChartEvents } from '../../timeline/useChartEvents';
 import { AnalysisCard } from './AnalysisCard';
 import {
   HEALTH_CLASSES,
@@ -18,7 +21,7 @@ import { useAnalysisPalette } from './useAnalysisPalette';
 import styles from './Analysis.module.scss';
 
 const OVERALL_KEY = '';
-const CHART_HEIGHT = 170;
+const CHART_HEIGHT = 170 + MARKER_LABEL_CLEARANCE;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function RequestHealthChart({
@@ -62,6 +65,16 @@ export function RequestHealthChart({
     [data?.grain, now, series]
   );
   const timeZone = data?.meta.range.time_zone;
+  const timeline = useChartEvents({
+    start: Date.parse(data?.start ?? ''),
+    end: Date.parse(data?.end ?? ''),
+    enabled: Boolean(stack?.points.some((point) => point.attempts > 0)),
+    filters: [
+      { kinds: CHART_INCIDENTS, models: series?.model ? [series.model] : undefined },
+      // CPA downtime applies to every model on this instance.
+      { kinds: CHART_CPA_DOWNTIME },
+    ],
+  });
   const longRange = data ? Date.parse(data.end) - Date.parse(data.start) > 2 * DAY_MS : false;
   const tickFormat = useMemo(
     () =>
@@ -125,6 +138,40 @@ export function RequestHealthChart({
           })
         : '';
 
+  const option = useMemo(
+    () =>
+      stack
+        ? requestHealthOption({
+            stack,
+            hidden,
+            colorOf,
+            bandColor: palette.textPrimary,
+            now,
+            compact,
+            labels: {
+              now: t('analytics.request_health.now', { defaultValue: 'Now' }),
+              rate: t('analytics.request_health.rate', { defaultValue: 'Failure rate' }),
+              attempts: t('analytics.request_health.attempts', { defaultValue: 'Attempts' }),
+              estimate: t('analytics.request_health.forecast_value', {
+                defaultValue: 'Estimate',
+              }),
+              range: t('analytics.request_health.forecast_range', { defaultValue: 'Range' }),
+              partial: t('analytics.request_health.partial_bucket', {
+                defaultValue: 'Current partial bucket',
+              }),
+            },
+            classLabel,
+            formatTick: (time) => tickFormat.format(time),
+            formatTime: (time) => formatDateTime(new Date(time).toISOString(), locale, timeZone),
+            formatRate,
+            formatCount: (value) => formatNumber(value, locale),
+          })
+        : {},
+    // Color and label functions derive from the palette and the current locale.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [stack, hidden, palette, now, compact, t, tickFormat, locale, timeZone]
+  );
+
   return (
     <AnalysisCard
       title={t('analytics.request_health.title', { defaultValue: 'Request health' })}
@@ -141,47 +188,32 @@ export function RequestHealthChart({
         defaultValue: 'Request health will appear after provider attempts are recorded.',
       })}
       extra={
-        <Select
-          value={series?.model ?? OVERALL_KEY}
-          options={(data?.series ?? []).map((item) => ({
-            value: item.model ?? OVERALL_KEY,
-            label: item.model ?? overall,
-          }))}
-          onChange={setModel}
-          ariaLabel={t('analytics.request_health.models', { defaultValue: 'Model' })}
-          size="sm"
-        />
+        <>
+          <ChartEventsToggle {...timeline} />
+          <Select
+            value={series?.model ?? OVERALL_KEY}
+            options={(data?.series ?? []).map((item) => ({
+              value: item.model ?? OVERALL_KEY,
+              label: item.model ?? overall,
+            }))}
+            onChange={setModel}
+            ariaLabel={t('analytics.request_health.models', { defaultValue: 'Model' })}
+            size="sm"
+          />
+        </>
       }
     >
       {stack ? (
         <>
           <AnalyticsChart
-            option={requestHealthOption({
-              stack,
-              hidden,
-              colorOf,
-              bandColor: palette.textPrimary,
-              now,
-              compact,
-              labels: {
-                now: t('analytics.request_health.now', { defaultValue: 'Now' }),
-                rate: t('analytics.request_health.rate', { defaultValue: 'Failure rate' }),
-                attempts: t('analytics.request_health.attempts', { defaultValue: 'Attempts' }),
-                estimate: t('analytics.request_health.forecast_value', {
-                  defaultValue: 'Estimate',
-                }),
-                range: t('analytics.request_health.forecast_range', { defaultValue: 'Range' }),
-                partial: t('analytics.request_health.partial_bucket', {
-                  defaultValue: 'Current partial bucket',
-                }),
-              },
-              classLabel,
-              formatTick: (time) => tickFormat.format(time),
-              formatTime: (time) => formatDateTime(new Date(time).toISOString(), locale, timeZone),
-              formatRate,
-              formatCount: (value) => formatNumber(value, locale),
-            })}
+            option={option}
             height={CHART_HEIGHT}
+            eventMarkers={{
+              axis: { type: 'time' },
+              events: timeline.events,
+              timeZone,
+              labelClearance: MARKER_LABEL_CLEARANCE,
+            }}
             ariaLabel={t('analytics.request_health.chart_summary', {
               defaultValue: 'Provider failure rate over time',
             })}

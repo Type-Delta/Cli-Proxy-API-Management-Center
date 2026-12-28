@@ -27,6 +27,8 @@ export type AnalyticsCapabilities = {
   viewer_v1: boolean;
   /** Absent on servers without the benchmark service. */
   benchmarks_v1?: boolean;
+  /** Absent on servers without the event timeline. */
+  timeline_v1?: boolean;
   queue: QueueSnapshot;
   last_successful_write_at: string | null;
 };

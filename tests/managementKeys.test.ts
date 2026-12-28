@@ -333,6 +333,7 @@ describe('read-only route allowlist', () => {
       '/analytics/keys',
       '/analytics/events',
       '/analytics/model-leaderboard',
+      '/analytics/timeline',
       '/analytics/usage',
     ]) {
       expect(isPathAllowedForScope(path, 'read-only')).toBe(true);

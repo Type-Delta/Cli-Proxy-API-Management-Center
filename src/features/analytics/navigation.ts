@@ -5,6 +5,7 @@ import {
   IconKeyRound,
   IconLayoutDashboard,
   IconListTree,
+  IconMilestone,
   IconServerCog,
   IconSettings,
   IconShare2,
@@ -17,6 +18,7 @@ export const ANALYTICS_PAGE_IDS = [
   'usage',
   'model-leaderboard',
   'benchmarks',
+  'timeline',
   'management',
 ] as const;
 export type AnalyticsPage = (typeof ANALYTICS_PAGE_IDS)[number];
@@ -31,6 +33,8 @@ export const ANALYTICS_PAGE_DEFINITIONS = [
   { kind: 'benchmark-results', page: 'benchmarks', icon: IconChartNoAxesCombined },
   { kind: 'benchmark-setup', page: 'benchmarks', icon: IconSettings },
   { kind: 'benchmark-logs', page: 'benchmarks', icon: IconListTree },
+  // Another standalone page: a full-screen canvas without the shell's heading and tabs.
+  { kind: 'timeline', page: 'timeline', icon: IconMilestone },
   { kind: 'pricing', page: 'management', icon: IconBadgeDollarSign },
   { kind: 'providers', page: 'management', icon: IconServerCog },
   { kind: 'shared', page: 'management', icon: IconShare2 },
@@ -87,6 +91,7 @@ export const ANALYTICS_PAGE_ICONS: Record<AnalyticsPageKind, ComponentType<IconP
   'benchmark-results': IconChartNoAxesCombined,
   'benchmark-setup': IconSettings,
   'benchmark-logs': IconListTree,
+  timeline: IconMilestone,
   pricing: IconBadgeDollarSign,
   providers: IconServerCog,
   shared: IconShare2,

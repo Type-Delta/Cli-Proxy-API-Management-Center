@@ -11,6 +11,26 @@
   padding: 12px 0 32px;
 }
 
+/* A page that fills the content area. Notices shown in its place still get a readable box. */
+.canvasPage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+
+  .contentHost,
+  .contentBody,
+  .workspace {
+    position: absolute;
+    inset: 0;
+    display: block;
+  }
+
+  .contentBody > :not(.workspace) {
+    width: min(100% - 40px, 720px);
+    margin: 96px auto 0;
+  }
+}
+
 .routeSource {
   display: contents;
 }
