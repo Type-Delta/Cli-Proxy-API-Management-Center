@@ -1,6 +1,6 @@
 import type { ProviderFlowState } from './hooks/useOAuthFlows';
 
-export type FlowView = 'idle' | 'setup' | 'flow' | 'success' | 'failed';
+export type FlowView = 'idle' | 'setup' | 'flow' | 'select_workspace' | 'success' | 'failed';
 
 /**
  * 对话框视图：有授权链接（或正在生成）→ 步骤视图；链接失效后的失败 → 失败视图。
@@ -9,6 +9,7 @@ export type FlowView = 'idle' | 'setup' | 'flow' | 'success' | 'failed';
  */
 export const resolveFlowView = (state: ProviderFlowState): FlowView => {
   if (state.status === 'success') return 'success';
+  if (state.status === 'selecting') return 'select_workspace';
   if (state.url || state.status === 'waiting') return 'flow';
   if (state.status === 'error') return 'failed';
   return state.missingConfigField ? 'setup' : 'idle';

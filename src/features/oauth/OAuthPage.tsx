@@ -124,14 +124,19 @@ export function OAuthPage() {
       ? { url: card.sponsor.signUpUrl, label: t('auth_login.kimi_sign_up_button') }
       : undefined;
 
+  const tileStatus = (status: ProviderFlowState['status']) =>
+    status === 'selecting' ? 'waiting' : status;
+
   const tileStatusLabel = (status: ProviderFlowState['status']) =>
     status === 'waiting'
       ? t('auth_login.tile_waiting')
-      : status === 'success'
-        ? t('auth_login.tile_success')
-        : status === 'error'
-          ? t('auth_login.tile_error')
-          : undefined;
+      : status === 'selecting'
+        ? t('auth_login.tile_selecting')
+        : status === 'success'
+          ? t('auth_login.tile_success')
+          : status === 'error'
+            ? t('auth_login.tile_error')
+            : undefined;
 
   /** Kiro Identity Center sends its start URL and region with the auth-url request. */
   const startProvider = (id: string) =>
@@ -190,7 +195,7 @@ export function OAuthPage() {
       name: labelOf(card),
       region: t(card.sponsor.siteKey),
       domain: card.domain ?? '',
-      status,
+      status: tileStatus(status),
       statusLabel: tileStatusLabel(status),
       signUpUrl: card.sponsor.signUpUrl,
     };
@@ -205,7 +210,7 @@ export function OAuthPage() {
         caption={captionOf(card)}
         icon={iconOf(card)}
         index={index + tileIndexOffset}
-        status={status}
+        status={tileStatus(status)}
         statusLabel={tileStatusLabel(status)}
         onOpen={() => openProvider(card)}
       />
@@ -296,6 +301,12 @@ export function OAuthPage() {
           onCancel={() => void flows.cancelAuth(dialogCard.id)}
           onCallbackChange={(value) => flows.setCallbackInput(dialogCard.id, value)}
           onCallbackSubmit={() => void flows.submitCallback(dialogCard.id)}
+          onToggleWorkspace={(wsId) => flows.toggleWorkspaceSelection(dialogCard.id, wsId)}
+          onSelectAllWorkspaces={(selected) =>
+            flows.setAllWorkspacesSelected(dialogCard.id, selected)
+          }
+          onConfirmWorkspaces={() => void flows.confirmWorkspaceSelection(dialogCard.id)}
+          onCancelWorkspaces={() => void flows.cancelWorkspaceSelection(dialogCard.id)}
           onViewAuthFiles={viewAuthFiles}
           onConfigure={configureProvider}
           onClose={closeDialog}

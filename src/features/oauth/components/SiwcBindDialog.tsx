@@ -126,13 +126,13 @@ export function SiwcBindDialog({ open, onClose, onViewAuthFiles }: SiwcBindDialo
         setSession(result);
         setPhase('wait');
         const expiresAt = Date.now() + result.expires_in * 1000;
-        attempt.poll<{ status: 'wait' | 'ok' | 'error' | 'expired' }>(
+        attempt.poll<{ status: 'wait' | 'ok' | 'error' | 'expired' | 'select_workspace' }>(
           () =>
             Date.now() >= expiresAt
               ? Promise.resolve({ status: 'expired' as const })
               : oauthApi.getAuthStatus(state, attempt.signal),
           (result) => {
-            setPhase(result.status);
+            setPhase(result.status === 'select_workspace' ? 'wait' : result.status);
             if (result.status === 'ok') {
               startup.complete();
               notifyAuthFilesChanged();

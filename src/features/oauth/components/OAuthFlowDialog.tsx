@@ -8,6 +8,10 @@ import { resolveFlowView, splitAuthUrl, type FlowView } from '../flowView';
 import { maskProxyUrl } from '../loginProxy';
 import { BrandGlyph } from './BrandGlyph';
 import { CopyButton } from './CopyButton';
+import {
+  OpenDesignWorkspaceFooter,
+  OpenDesignWorkspacePicker,
+} from './OpenDesignWorkspacePicker';
 import styles from './OAuthFlowDialog.module.scss';
 
 export interface DialogHeading {
@@ -50,6 +54,10 @@ export interface OAuthFlowDialogProps {
   onCancel: () => void;
   onCallbackChange: (value: string) => void;
   onCallbackSubmit: () => void;
+  onToggleWorkspace?: (workspaceId: string) => void;
+  onSelectAllWorkspaces?: (selected: boolean) => void;
+  onConfirmWorkspaces?: () => void;
+  onCancelWorkspaces?: () => void;
   onViewAuthFiles: () => void;
   /** 前往配置页补齐缺失的必填项（state.missingConfigField）。 */
   onConfigure: (fieldId: string) => void;
@@ -60,17 +68,45 @@ export function OAuthFlowDialog(props: OAuthFlowDialogProps) {
   const { open, heading, state, onClose } = props;
   const view = resolveFlowView(state);
 
+  const footer =
+    view === 'flow' ? (
+      <FlowStatusBar {...props} />
+    ) : view === 'select_workspace' ? (
+      <OpenDesignWorkspaceFooter
+        workspaces={state.selectionWorkspaces ?? []}
+        selectedIds={state.selectedWorkspaceIds ?? []}
+        submitting={state.confirmingSelection}
+        onCancel={() => props.onCancelWorkspaces?.()}
+        onConfirm={() => props.onConfirmWorkspaces?.()}
+      />
+    ) : undefined;
+
   return (
     <Modal
       open={open}
       onClose={onClose}
-      width={500}
+      width={view === 'select_workspace' ? 560 : 500}
       className={props.sponsor ? `${styles.dialog} ${styles.sponsorDialog}` : styles.dialog}
       title={<DialogTitle {...heading} />}
-      footer={view === 'flow' ? <FlowStatusBar {...props} /> : undefined}
+      footer={footer}
     >
       <div className={styles.view} key={view}>
-        {view === 'success' ? <SuccessView {...props} /> : <FlowBody {...props} view={view} />}
+        {view === 'success' ? (
+          <SuccessView {...props} />
+        ) : view === 'select_workspace' ? (
+          <OpenDesignWorkspacePicker
+            email={state.selectionEmail}
+            name={state.selectionName}
+            workspaces={state.selectionWorkspaces ?? []}
+            selectedIds={state.selectedWorkspaceIds ?? []}
+            submitting={state.confirmingSelection}
+            error={state.selectionError}
+            onToggle={(id) => props.onToggleWorkspace?.(id)}
+            onSelectAll={(selected) => props.onSelectAllWorkspaces?.(selected)}
+          />
+        ) : (
+          <FlowBody {...props} view={view} />
+        )}
       </div>
     </Modal>
   );
@@ -90,7 +126,9 @@ function SponsorSignUp({ sponsor }: { sponsor: { url: string; label: string } })
   );
 }
 
-function FlowBody(props: OAuthFlowDialogProps & { view: Exclude<FlowView, 'success'> }) {
+function FlowBody(
+  props: OAuthFlowDialogProps & { view: Exclude<FlowView, 'success' | 'select_workspace'> }
+) {
   const { t } = useTranslation();
   const { view, providerId, state, text, onStart, setup, canStart = true } = props;
   const isDevin = providerId === 'devin';
@@ -389,7 +427,7 @@ function FlowStatusBar({ providerId, state, text, onStart, onCancel }: OAuthFlow
   );
 }
 
-function SuccessView({ text, onStart, onViewAuthFiles }: OAuthFlowDialogProps) {
+function SuccessView({ state, text, onStart, onViewAuthFiles }: OAuthFlowDialogProps) {
   const { t } = useTranslation();
   return (
     <div className={styles.result} role="status">
@@ -398,6 +436,27 @@ function SuccessView({ text, onStart, onViewAuthFiles }: OAuthFlowDialogProps) {
         <path className={styles.successCheck} d="M16 27l7 7 14-15" />
       </svg>
       <div className={styles.resultTitle}>{text('oauth_status_success')}</div>
+      {(state.addedWorkspaceCount || state.removedWorkspaceCount) && (
+        <p className={styles.resultHint}>
+          {state.addedWorkspaceCount && state.removedWorkspaceCount
+            ? t('auth_login.opendesign_workspaces_saved_and_removed', {
+                saved: state.addedWorkspaceCount,
+                removed: state.removedWorkspaceCount,
+              })
+            : state.removedWorkspaceCount
+              ? t('auth_login.opendesign_workspaces_removed', {
+                  count: state.removedWorkspaceCount,
+                })
+              : state.addedWorkspaceCount && state.addedWorkspaceCount > 1
+                ? t('auth_login.opendesign_workspaces_added', { count: state.addedWorkspaceCount })
+                : null}
+        </p>
+      )}
+      {state.partialFailureSummary && (
+        <div className={styles.alert} role="alert">
+          {state.partialFailureSummary}
+        </div>
+      )}
       <div className={styles.resultActions}>
         <button type="button" className={styles.secondary} onClick={onViewAuthFiles}>
           {t('auth_login.view_auth_files')}

@@ -2502,11 +2502,22 @@ The Workbench usage-probe selector intentionally has no `opendesign` value: Open
 native to its OAuth credential and the legacy OpenAI-compatible probe cannot provide the
 workspace identity required by the preflight endpoint.
 
+After device approval, `GET /v8/management/oauth/status` can return `status: "select_workspace"`
+with eligible workspaces (coding plans and positive pay-as-you-go USD balances). `OAuthFlowDialog`
+renders `OpenDesignWorkspacePicker` with all eligible workspaces preselected, displaying workspace
+name, type/default/already-added/will-remove badges, plan or pay-as-you-go tier, 5-hour and weekly
+credit bars, and wallet balance. Deselecting an already-added workspace marks it for removal and
+updates the confirmation button label accordingly; confirming calls
+`POST /v8/management/oauth/opendesign/confirm` and reports partial failures or reconciles expired
+sessions cleanly.
+
 **Implementation evidence:** `src/features/oauth/providers.ts`,
+`src/features/oauth/{flowView.ts,OAuthPage.tsx,hooks/useOAuthFlows.ts,components/OAuthFlowDialog.tsx,components/OpenDesignWorkspacePicker.tsx,components/OpenDesignWorkspacePicker.module.scss}`,
 `src/features/quota/providers/opendesign/**`, `src/features/quota/**`,
 `src/features/authFiles/**`, `src/features/liveHandle/liveBrands.ts`,
 `src/services/api/oauth.ts`, `src/stores/useQuotaStore.ts`, `src/types/**`,
-`src/utils/quota/**`, `src/i18n/locales/*.json`; tests `tests/opendesignQuota.test.ts` and
+`src/utils/quota/**`, `src/i18n/locales/*.json`; tests `tests/opendesignQuota.test.ts`,
+`tests/opendesignWorkspacePicker.test.ts`, and
 updated `tests/{oauthPage,quotaPageLogic,quotaSummary}.test.ts`.
 
 **Recorded validation:** On 2026-12-10, `bun run verify` passed 3,696 tests across 290 files,

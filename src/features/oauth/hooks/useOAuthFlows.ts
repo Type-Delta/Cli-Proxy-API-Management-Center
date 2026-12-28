@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore, useConfigStore, useNotificationStore } from '@/stores';
 import { oauthApi, pluginsApi } from '@/services/api';
+import type { OpenDesignWorkspaceOption } from '@/services/api/oauth';
 import { getErrorMessage, isRecord } from '@/utils/helpers';
 import { notifyAuthFilesChanged } from '@/features/authFiles/authFilesEvents';
 import { createOAuthAttempts, type OAuthAttempt } from '../oauthAttempts';
@@ -18,7 +19,7 @@ export interface ProviderFlowState {
   url?: string;
   userCode?: string;
   state?: string;
-  status?: 'waiting' | 'success' | 'error';
+  status?: 'waiting' | 'selecting' | 'success' | 'error';
   error?: string;
   polling?: boolean;
   cancelling?: boolean;
@@ -33,6 +34,15 @@ export interface ProviderFlowState {
   proxyUrl?: string;
   /** 提供商尚缺的必填配置项（配置页字段 id）：登录未发起，对话框引导去配置。 */
   missingConfigField?: string;
+  selectionEmail?: string;
+  selectionName?: string;
+  selectionWorkspaces?: OpenDesignWorkspaceOption[];
+  selectedWorkspaceIds?: string[];
+  confirmingSelection?: boolean;
+  selectionError?: string;
+  addedWorkspaceCount?: number;
+  removedWorkspaceCount?: number;
+  partialFailureSummary?: string;
 }
 
 interface UseOAuthFlowsOptions {
@@ -82,7 +92,10 @@ export function useOAuthFlows({ providerCards, isFocused }: UseOAuthFlowsOptions
   const [states, setStates] = useState<Record<string, ProviderFlowState>>({});
   /** Credentials added in this session, including Vertex imports; cleared on connection changes. */
   const [addedCount, setAddedCount] = useState(0);
-  const recordCredentialAdded = useCallback(() => setAddedCount((count) => count + 1), []);
+  const recordCredentialAdded = useCallback(
+    (delta = 1) => setAddedCount((count) => count + Math.max(1, delta)),
+    []
+  );
   /** Session-only proxy for new built-in and plugin logins. Never stored or placed in a URL; cleared on connection changes and logout. */
   const [loginProxy, setLoginProxyValue] = useState('');
   /** Last proxy refused locally or by a backend 400, used for the inline field error. */
@@ -148,10 +161,15 @@ export function useOAuthFlows({ providerCards, isFocused }: UseOAuthFlowsOptions
     setStates((prev) => ({ ...prev, [provider]: {} }));
   };
 
-  const completeProviderAuth = (provider: string) => {
+  const completeProviderAuth = (
+    provider: string,
+    addedDelta = 1,
+    removedCount = 0,
+    partialFailureSummary?: string
+  ) => {
     const resetAttempt = attempts.current.begin(provider);
     notifyAuthFilesChanged();
-    recordCredentialAdded();
+    if (addedDelta > 0) recordCredentialAdded(addedDelta);
     updateProviderState(provider, {
       url: undefined,
       state: undefined,
@@ -165,6 +183,15 @@ export function useOAuthFlows({ providerCards, isFocused }: UseOAuthFlowsOptions
       callbackStatus: undefined,
       callbackError: undefined,
       callbackValidation: undefined,
+      selectionEmail: undefined,
+      selectionName: undefined,
+      selectionWorkspaces: undefined,
+      selectedWorkspaceIds: undefined,
+      confirmingSelection: false,
+      selectionError: undefined,
+      addedWorkspaceCount: addedDelta > 0 ? addedDelta : undefined,
+      removedWorkspaceCount: removedCount > 0 ? removedCount : undefined,
+      partialFailureSummary,
     });
     // Background success briefly marks the tile; an open dialog retains success until dismissed.
     resetAttempt.schedule(() => {
@@ -179,6 +206,21 @@ export function useOAuthFlows({ providerCards, isFocused }: UseOAuthFlowsOptions
         if (res.status === 'ok') {
           completeProviderAuth(provider);
           notify(provider, providerText(provider, 'oauth_status_success'), 'success');
+        } else if (res.status === 'select_workspace') {
+          const workspaces = res.workspaces ?? [];
+          updateProviderState(provider, {
+            status: 'selecting',
+            polling: false,
+            error: undefined,
+            selectionEmail: res.email,
+            selectionName: res.name,
+            selectionWorkspaces: workspaces,
+            selectedWorkspaceIds: workspaces.map((ws) => ws.workspace_id),
+            confirmingSelection: false,
+            selectionError: undefined,
+          });
+          notify(provider, t('auth_login.opendesign_select_workspace_ready'), 'success');
+          return false;
         } else if (res.status === 'error') {
           if (provider === 'devin') {
             // Expired, denied and cancelled states cannot accept another callback.
@@ -272,6 +314,15 @@ export function useOAuthFlows({ providerCards, isFocused }: UseOAuthFlowsOptions
       callbackSubmitting: false,
       proxyUrl: proxyPlan.kind === 'proxy' ? proxyPlan.url : undefined,
       missingConfigField: undefined,
+      selectionEmail: undefined,
+      selectionName: undefined,
+      selectionWorkspaces: undefined,
+      selectedWorkspaceIds: undefined,
+      confirmingSelection: false,
+      selectionError: undefined,
+      addedWorkspaceCount: undefined,
+      removedWorkspaceCount: undefined,
+      partialFailureSummary: undefined,
     };
     if (proxyPlan.kind === 'invalid') {
       // Never fall back to a login without the requested proxy: fail before any request.
@@ -444,6 +495,134 @@ export function useOAuthFlows({ providerCards, isFocused }: UseOAuthFlowsOptions
     }
   };
 
+  const toggleWorkspaceSelection = (provider: string, workspaceId: string) => {
+    setStates((prev) => {
+      const current = prev[provider];
+      if (!current) return prev;
+      const existing = current.selectedWorkspaceIds ?? [];
+      const next = existing.includes(workspaceId)
+        ? existing.filter((id) => id !== workspaceId)
+        : [...existing, workspaceId];
+      return {
+        ...prev,
+        [provider]: { ...current, selectedWorkspaceIds: next, selectionError: undefined },
+      };
+    });
+  };
+
+  const setAllWorkspacesSelected = (provider: string, selected: boolean) => {
+    setStates((prev) => {
+      const current = prev[provider];
+      if (!current) return prev;
+      const next = selected
+        ? (current.selectionWorkspaces ?? []).map((ws) => ws.workspace_id)
+        : [];
+      return {
+        ...prev,
+        [provider]: { ...current, selectedWorkspaceIds: next, selectionError: undefined },
+      };
+    });
+  };
+
+  const confirmWorkspaceSelection = async (provider: string) => {
+    const current = states[provider];
+    const loginState = current?.state;
+    const workspaces = current?.selectionWorkspaces ?? [];
+    const selectedIds = current?.selectedWorkspaceIds ?? [];
+    const selectedSet = new Set(selectedIds);
+    const removeCount = workspaces.filter(
+      (ws) => ws.already_added && !selectedSet.has(ws.workspace_id)
+    ).length;
+    if (!loginState || (selectedIds.length === 0 && removeCount === 0) || current?.confirmingSelection) {
+      return;
+    }
+    const attempt = attempts.current.begin(provider);
+    updateProviderState(provider, { confirmingSelection: true, selectionError: undefined });
+    try {
+      const res = await oauthApi.confirmOpenDesignWorkspaces(
+        loginState,
+        selectedIds,
+        attempt.signal
+      );
+      if (!attempt.isCurrent()) return;
+      const savedCount = res.count ?? 0;
+      const removedCount = res.removed_count ?? res.removed?.length ?? 0;
+      const failedIds = res.failed_workspace_ids ?? [];
+      const unadopted = (res.results ?? []).filter((r) => r.saved && r.adopted === false);
+      let partialSummary: string | undefined;
+      if (failedIds.length > 0 || unadopted.length > 0) {
+        const parts: string[] = [];
+        if (failedIds.length > 0) {
+          parts.push(
+            t('auth_login.opendesign_workspaces_partial_failed', { count: failedIds.length })
+          );
+        }
+        if (unadopted.length > 0) {
+          parts.push(
+            t('auth_login.opendesign_workspaces_partial_unadopted', { count: unadopted.length })
+          );
+        }
+        partialSummary = parts.join(' ');
+      }
+      completeProviderAuth(provider, savedCount, removedCount, partialSummary);
+      if (partialSummary) {
+        notify(provider, partialSummary, 'warning');
+      } else {
+        notify(provider, providerText(provider, 'oauth_status_success'), 'success');
+      }
+    } catch (err: unknown) {
+      if (!attempt.isCurrent()) return;
+      const status = getErrorStatus(err);
+      const message = getErrorMessage(err);
+      // Reconcile ambiguous or expired sessions via status so expired pickers offer a restart.
+      if (status === 404 || status === 409) {
+        try {
+          const check = await oauthApi.getAuthStatus(loginState, attempt.signal);
+          if (!attempt.isCurrent()) return;
+          if (check.status === 'ok') {
+            completeProviderAuth(provider, selectedIds.length, removeCount);
+            notify(provider, providerText(provider, 'oauth_status_success'), 'success');
+            return;
+          }
+          if (check.status === 'error') {
+            updateProviderState(provider, {
+              url: undefined,
+              state: undefined,
+              status: 'error',
+              error: check.error || message,
+              confirmingSelection: false,
+              selectionError: undefined,
+              selectionWorkspaces: undefined,
+              selectedWorkspaceIds: undefined,
+            });
+            notify(
+              provider,
+              `${providerText(provider, 'oauth_status_error')} ${check.error || message}`,
+              'error'
+            );
+            return;
+          }
+        } catch {
+          // Fall through to inline error below.
+        }
+      }
+      updateProviderState(provider, { confirmingSelection: false, selectionError: message });
+      notify(provider, message, 'error');
+    }
+  };
+
+  const cancelWorkspaceSelection = async (provider: string) => {
+    const loginState = states[provider]?.state;
+    resetProviderAttempt(provider);
+    if (loginState) {
+      try {
+        await oauthApi.cancelSession(loginState);
+      } catch {
+        // Ignore cleanup failures; session expires automatically.
+      }
+    }
+  };
+
   /** Dismissing success makes the tile ready to start another login. */
   const dismissSuccess = (provider: string) => {
     if (states[provider]?.status === 'success') resetProviderAttempt(provider);
@@ -461,6 +640,10 @@ export function useOAuthFlows({ providerCards, isFocused }: UseOAuthFlowsOptions
     cancelAuth,
     submitCallback,
     setCallbackInput,
+    toggleWorkspaceSelection,
+    setAllWorkspacesSelected,
+    confirmWorkspaceSelection,
+    cancelWorkspaceSelection,
     dismissSuccess,
     resetProviderAttempt,
   };

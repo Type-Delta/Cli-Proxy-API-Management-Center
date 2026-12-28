@@ -39,6 +39,57 @@ export interface OAuthCancelResponse {
   cancelled: boolean;
 }
 
+export interface OpenDesignWorkspaceWindow {
+  id: 'opendesign-five-hour' | 'opendesign-weekly' | string;
+  used_credits: number;
+  limit_credits: number;
+  remaining_percent: number;
+  resets_at?: string;
+}
+
+export interface OpenDesignWorkspaceOption {
+  workspace_id: string;
+  workspace_name: string;
+  workspace_type?: string;
+  is_default?: boolean;
+  role?: string;
+  eligible: boolean;
+  funding?: string;
+  funding_check?: string;
+  tier?: string;
+  balance_usd?: string;
+  already_added?: boolean;
+  windows?: OpenDesignWorkspaceWindow[];
+}
+
+export interface OAuthStatusResponse {
+  status: 'ok' | 'wait' | 'error' | 'select_workspace';
+  error?: string;
+  email?: string;
+  name?: string;
+  workspaces?: OpenDesignWorkspaceOption[];
+}
+
+export interface OpenDesignConfirmItemResult {
+  workspace_id: string;
+  action: 'save' | 'remove';
+  auth_id?: string;
+  saved?: boolean;
+  adopted?: boolean;
+  removed?: boolean;
+  error?: string;
+}
+
+export interface OpenDesignConfirmResponse {
+  status: 'ok';
+  saved: string[];
+  removed?: string[];
+  count: number;
+  removed_count?: number;
+  results?: OpenDesignConfirmItemResult[];
+  failed_workspace_ids?: string[];
+}
+
 const WEBUI_SUPPORTED = new Set<string>([
   'codex',
   'claude',
@@ -101,10 +152,17 @@ export const oauthApi = {
   },
 
   getAuthStatus: (state: string, signal?: AbortSignal) =>
-    apiClient.get<{ status: 'ok' | 'wait' | 'error'; error?: string }>(`/oauth/status`, {
+    apiClient.get<OAuthStatusResponse>(`/oauth/status`, {
       params: { state },
       ...(signal ? { signal } : {}),
     }),
+
+  confirmOpenDesignWorkspaces: (state: string, workspaceIds: string[], signal?: AbortSignal) =>
+    apiClient.post<OpenDesignConfirmResponse>(
+      '/oauth/opendesign/confirm',
+      { state, workspace_ids: workspaceIds },
+      signal ? { signal } : undefined
+    ),
 
   cancelSession: (state: string, signal?: AbortSignal) =>
     apiClient.delete<OAuthCancelResponse>('/oauth/session', {
