@@ -706,14 +706,16 @@ export function tradeoffOption(
     byModel.set(key, [...(byModel.get(key) ?? []), point]);
   }
   const xValues = points.map(({ x }) => x);
+  // The labels of the official lines are at the right end, beyond the last point's own label.
+  const labeled = showPublic && series.some(({ official }) => official);
   const xExtent =
     xValues.length > 0
       ? logScale
         ? {
-            min: Math.min(...xValues) / 2.2,
-            max: Math.max(...xValues) * 2.6,
+            min: Math.min(...xValues) / (compact ? 2.2 : 3),
+            max: Math.max(...xValues) * (labeled ? 5 : 2.6),
           }
-        : { min: 0, max: Math.max(...xValues) * 1.5 }
+        : { min: 0, max: Math.max(...xValues) * (labeled ? 1.7 : 1.5) }
       : logScale
         ? { min: 1, max: 10 }
         : { min: 0, max: 1 };
