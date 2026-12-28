@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { TFunction } from 'i18next';
 import {
-  officialTargetScores,
+  scoreHistoryOption,
   tradeoffOption,
 } from '@/features/analytics/views/benchmarks/benchmarkCharts';
 import type { TargetSeries } from '@/features/analytics/views/benchmarks/benchmarkModel';
@@ -61,69 +61,49 @@ const series: TargetSeries = {
     change_percent: null,
     p_value: null,
   },
-  publicScores: [
-    {
-      tracker: 'opus',
-      label: 'Opus 5.6 (high)',
-      date: '2026-12-25',
-      daily: { pass_rate: 0.74, passed: 370, graded: 500 },
-      weekly: null,
-      monthly: { pass_rate: 0.75, passed: 375, graded: 500 },
-      baseline_rate: null,
-      avg_runtime_seconds: 280,
-    },
-    {
-      tracker: 'opus',
-      label: 'Opus 5.6 (high)',
-      date: '2026-12-26',
-      daily: { pass_rate: 0.76, passed: 380, graded: 500 },
-      weekly: null,
-      monthly: { pass_rate: 0.75, passed: 375, graded: 500 },
-      baseline_rate: null,
-      avg_runtime_seconds: 303.4,
-    },
-  ],
+  official: {
+    pass_rate: 0.6875,
+    tasks: 20,
+    same_tasks: true,
+    source: 'DeepSWE leaderboard',
+    url: 'https://deepswe.datacurve.ai',
+  },
 };
 const t = ((key: string, options?: { source?: string }) =>
   options?.source ? options.source : key) as TFunction;
-const context = { t, locale: 'en', palette: null, publicSource: 'MarginLab' };
-type ChartSeries = { id?: string; type?: string; data?: Array<{ value: [number, number] }> };
-const seriesOf = (option: unknown) => (option as { series: ChartSeries[] }).series;
+const context = { t, locale: 'en', palette: null };
+type ChartSeries = {
+  id?: string;
+  data?: unknown[];
+  markLine?: { data: unknown[] };
+  tooltip?: { formatter: () => string };
+};
+const official = (option: unknown) =>
+  (option as { series: ChartSeries[] }).series.find(({ id }) => id?.endsWith(':official'));
 
-describe('official benchmark values', () => {
-  test('uses the latest monthly rate and mean published runtime', () => {
-    expect(officialTargetScores([series])).toEqual([
-      {
-        entry: series,
-        rate: 75,
-        runtimeMs: 291_700,
-        passed: 375,
-        graded: 500,
-      },
+describe('official benchmark scores', () => {
+  test('are horizontal lines without an invented cost, time or token count', () => {
+    for (const metric of ['cost', 'time', 'tokens'] as const) {
+      const line = official(tradeoffOption([series], metric, false, true, true, context));
+      expect(line?.data).toEqual([]);
+      expect(line?.markLine?.data).toEqual([
+        [{ coord: [0, 68.75] }, { coord: [expect.any(Number), 68.75] }],
+      ]);
+    }
+    expect(official(scoreHistoryOption([series], true, context))?.markLine?.data).toEqual([
+      { yAxis: 68.75 },
     ]);
   });
 
-  test('adds one translucent runtime point and includes it in the axis extent', () => {
-    const option = tradeoffOption([series], 'time', true, false, true, context);
-    const official = seriesOf(option).find((entry) => entry.id?.endsWith(':official-time'));
-    expect(official?.data?.[0].value).toEqual([291_700, 75]);
-    expect(JSON.stringify(option)).toContain('291700');
-    expect(official?.data?.[0].tooltip).toContain('analytics.benchmarks.official');
-    expect(official?.data?.[0].tooltip).toContain('MarginLab');
-    expect(official?.data?.[0].tooltip).toContain('375 / 500');
-    expect(official?.data?.[0].tooltip).toContain('analytics.benchmarks.official_runtime');
-    expect(tradeoffOption([series], 'time', true, false, false, context)).not.toEqual(option);
+  test('name their source and tasks', () => {
+    const tooltip = official(scoreHistoryOption([series], true, context))?.tooltip?.formatter();
+    expect(tooltip).toContain('DeepSWE leaderboard');
+    expect(tooltip).toContain('analytics.benchmarks.official_same_tasks');
   });
 
-  test('uses horizontal dashed lines without inventing an x value for cost and tokens', () => {
-    for (const metric of ['cost', 'tokens'] as const) {
-      const option = tradeoffOption([series], metric, false, true, true, context);
-      const official = seriesOf(option).find((entry) => entry.id?.endsWith(':official-line'));
-      expect(official?.type).toBe('line');
-      expect(official?.data).toEqual([]);
-      expect(official?.markLine?.data).toEqual([
-        [{ coord: [0, 75] }, { coord: [expect.any(Number), 75] }],
-      ]);
-    }
+  test('are absent when hidden or not published', () => {
+    expect(official(scoreHistoryOption([series], false, context))).toBeUndefined();
+    const unpublished = { ...series, official: null };
+    expect(official(scoreHistoryOption([unpublished], true, context))).toBeUndefined();
   });
 });

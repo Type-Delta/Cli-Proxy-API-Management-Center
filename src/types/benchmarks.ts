@@ -250,20 +250,15 @@ export type BenchmarkAssessment = {
   sets_needed?: number;
 };
 
-type BenchmarkPublicRate = { pass_rate: number; passed: number; graded: number };
-
-export type BenchmarkPublicScore = {
-  tracker: string;
-  label: string;
-  date: string;
-  daily: BenchmarkPublicRate | null;
-  weekly: BenchmarkPublicRate | null;
-  monthly: BenchmarkPublicRate | null;
-  baseline_rate: number | null;
-  /** Average time per task on `date`; the feed has no cost or tokens. */
-  avg_runtime_seconds?: number;
-  status_label?: string;
-  url?: string;
+/** A published score for one model at one effort. */
+export type BenchmarkOfficialScore = {
+  pass_rate: number;
+  /** How many tasks the score covers. */
+  tasks: number;
+  /** The score covers exactly the tasks the runner uses. */
+  same_tasks: boolean;
+  source: string;
+  url: string;
 };
 
 export type BenchmarkResultsResponse = {
@@ -271,14 +266,8 @@ export type BenchmarkResultsResponse = {
   targets: Array<{
     target: BenchmarkTarget;
     assessment: BenchmarkAssessment;
-    public_label?: string;
+    official: BenchmarkOfficialScore | null;
   }>;
-  public_scores: BenchmarkPublicScore[];
-  public_fetched_at: string | null;
-  public_error?: string;
-  public_source: string;
-  public_source_url: string;
-  public_suite_tasks: number;
   drop_percent: number;
   /** What each task asks for, by case name; empty until a runner has connected. */
   case_titles: Record<string, string>;

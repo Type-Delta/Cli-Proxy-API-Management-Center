@@ -88,31 +88,17 @@ const data: BenchmarkResultsResponse = {
         change_percent: null,
         p_value: null,
       },
-      public_label: 'GPT-6.2 Sol (high)',
+      official: null,
     },
   ],
-  public_scores: ['GPT-6.2 Sol (high)', 'Opus 5.6 (high)'].map((label) => ({
-    tracker: label,
-    label,
-    date: '2026-12-20',
-    daily: null,
-    weekly: null,
-    monthly: null,
-    baseline_rate: null,
-  })),
-  public_fetched_at: null,
-  public_source: '',
-  public_source_url: '',
-  public_suite_tasks: 50,
   drop_percent: 30,
   case_titles: {},
 };
 
 describe('benchmark results model', () => {
-  test('keeps finished, scored sets in range and only the matching public scores', () => {
+  test('keeps finished, scored sets in range', () => {
     const [series] = buildTargetSeries(data, '30', NOW);
     expect(series.points.map((point) => point.set.id)).toEqual(['one', 'two', 'live']);
-    expect(series.publicScores.map((score) => score.label)).toEqual(['GPT-6.2 Sol (high)']);
     expect(buildTargetSeries(data, 'all', NOW)[0].points).toHaveLength(4);
   });
 
@@ -238,7 +224,7 @@ describe('model cards', () => {
       change_percent: null,
       p_value: null,
     },
-    publicScores: [],
+    official: null,
   });
 
   test('pools the efforts of a model without letting uneven history look like a change', () => {

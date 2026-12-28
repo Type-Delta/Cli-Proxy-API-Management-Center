@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { Fragment, useMemo, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -99,7 +99,6 @@ export function BenchmarkResults() {
       t,
       locale,
       palette: theme ? currentAnalyticsPalette() : null,
-      publicSource: data?.public_source,
       compact: isMobile,
     };
     const fit = (option: ReturnType<typeof edgeToEdge>) =>
@@ -110,19 +109,7 @@ export function BenchmarkResults() {
       tradeoff: fit(tradeoffOption(visible, tradeoff, logScale, pareto, showPublic, context)),
       trend: fit(metricHistoryOption(visible, trend, context)),
     };
-  }, [
-    isMobile,
-    data?.public_source,
-    visible,
-    showPublic,
-    tradeoff,
-    logScale,
-    pareto,
-    trend,
-    t,
-    locale,
-    theme,
-  ]);
+  }, [isMobile, visible, showPublic, tradeoff, logScale, pareto, trend, t, locale, theme]);
 
   const metricOptions = METRICS.map((metric) => ({
     value: metric,
@@ -136,7 +123,13 @@ export function BenchmarkResults() {
         return value !== null && (value > 0 || !positive);
       })
     );
-  const hasPublic = visible.some(({ publicScores }) => publicScores.length > 0);
+  const sources = [
+    ...new Map(
+      visible.flatMap(({ official }) =>
+        official ? [[official.url, official.source] as const] : []
+      )
+    ),
+  ];
   const empty = {
     title: t('analytics.benchmarks.no_results'),
     description: t('analytics.benchmarks.no_results_hint'),
@@ -251,20 +244,20 @@ export function BenchmarkResults() {
               option={charts.history}
               height={340}
               ariaLabel={t('analytics.benchmarks.score_history')}
-              empty={hasPoints || (showPublic && hasPublic) ? undefined : empty}
+              empty={hasPoints || (showPublic && sources.length > 0) ? undefined : empty}
               description={<ScoreTable series={visible} />}
             />
             <p className={styles.note}>
               {t('analytics.benchmarks.range_hint')}{' '}
-              {t('analytics.benchmarks.official_note', { n: data.public_suite_tasks })}{' '}
-              <a href={data.public_source_url} target="_blank" rel="noreferrer">
-                {t('analytics.benchmarks.source', { source: data.public_source })}
-              </a>
-              {data.public_fetched_at &&
-                ` · ${t('analytics.benchmarks.fetched', {
-                  time: formatDateTime(data.public_fetched_at, locale),
-                })}`}
-              {data.public_error && ` · ${t('analytics.benchmarks.fetch_failed')}`}
+              {sources.length > 0 && t('analytics.benchmarks.official_note')}
+              {sources.map(([url, source]) => (
+                <Fragment key={url}>
+                  {' '}
+                  <a href={url} target="_blank" rel="noreferrer">
+                    {t('analytics.benchmarks.source', { source })}
+                  </a>
+                </Fragment>
+              ))}
             </p>
           </AnalyticsCard>
 
@@ -406,7 +399,10 @@ function ModelCard({
         <span
           title={
             official
-              ? t('analytics.benchmarks.official_hint', { efforts: official.efforts.join(', ') })
+              ? t('analytics.benchmarks.official_hint', {
+                  efforts: official.efforts.join(', '),
+                  source: official.sources.join(', '),
+                })
               : undefined
           }
         >

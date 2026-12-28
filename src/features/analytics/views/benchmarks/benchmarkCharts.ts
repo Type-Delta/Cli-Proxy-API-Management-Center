@@ -50,45 +50,9 @@ type ChartContext = {
   t: TFunction;
   locale?: string;
   palette: AnalyticsPalette | null;
-  publicSource?: string;
   /** Phone width: points carry their effort inside, so labels need no room beside them. */
   compact?: boolean;
 };
-
-export type OfficialTargetScore = {
-  entry: TargetSeries;
-  rate: number;
-  runtimeMs: number | null;
-  passed: number;
-  graded: number;
-};
-
-/** Official values use the latest monthly rate, matching the model card. */
-export function officialTargetScores(series: TargetSeries[]): OfficialTargetScore[] {
-  return series.flatMap((entry) => {
-    const monthly = [...entry.publicScores].reverse().find((score) => score.monthly)?.monthly;
-    if (!monthly) return [];
-    const runtimes = entry.publicScores.flatMap((score) =>
-      typeof score.avg_runtime_seconds === 'number' &&
-      Number.isFinite(score.avg_runtime_seconds) &&
-      score.avg_runtime_seconds > 0
-        ? [score.avg_runtime_seconds]
-        : []
-    );
-    return [
-      {
-        entry,
-        rate: monthly.pass_rate * 100,
-        runtimeMs:
-          runtimes.length > 0
-            ? (runtimes.reduce((sum, value) => sum + value, 0) / runtimes.length) * 1000
-            : null,
-        passed: monthly.passed,
-        graded: monthly.graded,
-      },
-    ];
-  });
-}
 
 type AxisExtent = { min: number; max: number };
 const axisPadding = (min: number, max: number) => Math.max((max - min) * 0.08, 43_200_000);
@@ -374,25 +338,83 @@ function rangeSeries(
   });
 }
 
-/** Own scores as ranges over the tested efforts; matching public daily scores as dashed lines. */
+/** A dashed line across the chart for every target with a published score. */
+function officialLines(
+  series: TargetSeries[],
+  { t, palette }: ChartContext,
+  ends?: AxisExtent
+): Array<Record<string, unknown>> {
+  return series.flatMap(({ target, colorIndex, official }) => {
+    if (!official) return [];
+    const color = seriesColor(palette, colorIndex);
+    const rate = official.pass_rate * 100;
+    const label = t('analytics.benchmarks.official_point_label', {
+      model: modelDisplayName(target.model),
+      effort: target.effort,
+    });
+    return [
+      {
+        id: `${target.id}:official`,
+        name: label,
+        type: 'line',
+        data: [],
+        z: 2,
+        tooltip: {
+          trigger: 'item',
+          formatter: () =>
+            tooltipPanel(label, [
+              { name: t('analytics.benchmarks.official'), text: formatRate(rate), color },
+              {
+                name: t('analytics.benchmarks.source', { source: official.source }),
+                text: '',
+                detail: true,
+              },
+              {
+                name: t(
+                  official.same_tasks
+                    ? 'analytics.benchmarks.official_same_tasks'
+                    : 'analytics.benchmarks.official_tasks',
+                  { n: official.tasks }
+                ),
+                text: '',
+                detail: true,
+              },
+            ]),
+        },
+        markLine: {
+          silent: false,
+          symbol: 'none',
+          lineStyle: { color, width: 1.5, type: 'dashed', opacity: 0.45 },
+          // The lines are often a point apart, where labels would cover each other.
+          label: { show: false },
+          // Explicit ends: ECharts cuts a plain `yAxis` line short on a log axis.
+          data: [
+            ends ? [{ coord: [ends.min, rate] }, { coord: [ends.max, rate] }] : { yAxis: rate },
+          ],
+        },
+      },
+    ];
+  });
+}
+
+const officialRates = (series: TargetSeries[]) =>
+  series.flatMap(({ official }) => (official ? [official.pass_rate * 100] : []));
+
+/** Own scores as ranges over the tested efforts; published scores as dashed lines. */
 export function scoreHistoryOption(
   series: TargetSeries[],
   showPublic: boolean,
   context: ChartContext
 ): EChartsCoreOption {
-  const { t, locale, palette } = context;
+  const { t, locale } = context;
   return {
     grid: { left: 8, right: 16, top: 16, bottom: 8, containLabel: true },
     tooltip: pointTooltip,
     xAxis: dateAxis(locale),
-    yAxis: scoreAxis(
-      series.flatMap(({ points, publicScores }) => [
-        ...points.map(({ result }) => passRate(result) ?? 0),
-        ...(showPublic ? publicScores : []).flatMap(({ daily }) =>
-          daily ? [daily.pass_rate * 100] : []
-        ),
-      ])
-    ),
+    yAxis: scoreAxis([
+      ...series.flatMap(({ points }) => points.map(({ result }) => passRate(result) ?? 0)),
+      ...(showPublic ? officialRates(series) : []),
+    ]),
     series: [
       ...rangeSeries(
         buildModelRanges(series, passRate),
@@ -406,42 +428,7 @@ export function scoreHistoryOption(
         ],
         context
       ),
-      ...(showPublic ? series : []).flatMap((entry) => {
-        if (entry.publicScores.length === 0) return [];
-        const color = seriesColor(palette, entry.colorIndex);
-        return [
-          {
-            id: `${entry.target.id}:public`,
-            name: `${targetName(entry.target)} (${t('analytics.benchmarks.official')})`,
-            type: 'line',
-            symbol: 'emptyCircle',
-            symbolSize: 6,
-            lineStyle: { color, width: 1.5, type: 'dashed', opacity: 0.7 },
-            itemStyle: { color, opacity: 0.8 },
-            data: entry.publicScores.flatMap((score) =>
-              score.daily
-                ? [
-                    {
-                      value: [Date.parse(score.date), score.daily.pass_rate * 100],
-                      tooltip: tooltipPanel(dateLabel(`${score.date}T00:00`, locale), [
-                        {
-                          name: `${score.label} · ${t('analytics.benchmarks.official')}`,
-                          text: formatRate(score.daily.pass_rate * 100),
-                          color,
-                        },
-                        {
-                          name: t('analytics.benchmarks.passed'),
-                          text: `${score.daily.passed} / ${score.daily.graded}`,
-                          detail: true,
-                        },
-                      ]),
-                    },
-                  ]
-                : []
-            ),
-          },
-        ];
-      }),
+      ...(showPublic ? officialLines(series, context) : []),
     ],
   };
 }
@@ -459,7 +446,7 @@ export function tradeoffOption(
   showPublic: boolean,
   context: ChartContext
 ): EChartsCoreOption {
-  const { t, locale, palette, publicSource, compact } = context;
+  const { t, locale, palette, compact } = context;
   const points = series.flatMap((entry) => {
     const summary = summarizeSeries(entry.points);
     const x = summary.metrics[metric];
@@ -467,49 +454,12 @@ export function tradeoffOption(
     if (x === null || (logScale && x <= 0) || summary.rate === null) return [];
     return [{ entry, summary, x, y: summary.rate }];
   });
-  const official = showPublic ? officialTargetScores(series) : [];
-  const officialTime = official.filter(
-    (item): item is OfficialTargetScore & { runtimeMs: number } => item.runtimeMs !== null
-  );
   const byModel = new Map<string, typeof points>();
   for (const point of points) {
     const key = modelKey(point.entry.target);
     byModel.set(key, [...(byModel.get(key) ?? []), point]);
   }
-  const officialTooltip = (item: OfficialTargetScore) => {
-    const color = seriesColor(palette, item.entry.colorIndex);
-    return tooltipPanel(
-      t('analytics.benchmarks.official_point_label', {
-        model: modelDisplayName(item.entry.target.model),
-        effort: item.entry.target.effort,
-      }),
-      [
-        { name: t('analytics.benchmarks.official'), text: formatRate(item.rate), color },
-        {
-          name: t('analytics.benchmarks.source', { source: publicSource || 'MarginLab' }),
-          text: '',
-          detail: true,
-        },
-        {
-          name: t('analytics.benchmarks.passed'),
-          text: `${item.passed} / ${item.graded}`,
-          detail: true,
-        },
-        ...(metric === 'time' && item.runtimeMs !== null
-          ? [
-              {
-                name: t('analytics.benchmarks.official_runtime'),
-                text: formatMetric('time', item.runtimeMs, locale),
-              },
-            ]
-          : []),
-      ]
-    );
-  };
-  const xValues = [
-    ...points.map(({ x }) => x),
-    ...(metric === 'time' ? officialTime.map(({ runtimeMs }) => runtimeMs) : []),
-  ];
+  const xValues = points.map(({ x }) => x);
   const xExtent =
     xValues.length > 0
       ? logScale
@@ -544,7 +494,7 @@ export function tradeoffOption(
           }
         : { min: 0, max: xExtent.max }),
     },
-    yAxis: scoreAxis([...points.map(({ y }) => y), ...official.map(({ rate }) => rate)]),
+    yAxis: scoreAxis([...points.map(({ y }) => y), ...(showPublic ? officialRates(series) : [])]),
     series: [
       ...[...byModel.values()].map((group, index) => ({
         type: 'line',
@@ -594,58 +544,7 @@ export function tradeoffOption(
             };
           }),
       })),
-      ...(metric === 'time'
-        ? officialTime.map((item) => ({
-            id: `${item.entry.target.id}:official-time`,
-            name: `${targetName(item.entry.target)} (${t('analytics.benchmarks.official')})`,
-            type: 'scatter',
-            symbolSize: 14,
-            z: 6,
-            data: [
-              {
-                value: [item.runtimeMs, item.rate],
-                itemStyle: {
-                  color: seriesColor(palette, item.entry.colorIndex),
-                  opacity: 0.34,
-                  borderColor: seriesColor(palette, item.entry.colorIndex),
-                  borderWidth: 1,
-                },
-                tooltip: officialTooltip(item),
-              },
-            ],
-          }))
-        : official.flatMap((item) => {
-            const color = seriesColor(palette, item.entry.colorIndex);
-            return [
-              {
-                id: `${item.entry.target.id}:official-line`,
-                name: `${targetName(item.entry.target)} (${t('analytics.benchmarks.official')})`,
-                type: 'line',
-                data: [],
-                z: 2,
-                tooltip: { trigger: 'item', formatter: () => officialTooltip(item) },
-                markLine: {
-                  silent: false,
-                  symbol: 'none',
-                  lineStyle: { color, width: 1.5, type: 'dashed', opacity: 0.45 },
-                  label: {
-                    show: true,
-                    position: 'insideStartTop',
-                    color: palette?.textSecondary,
-                    fontSize: 10,
-                    formatter: t('analytics.benchmarks.official_point_label', {
-                      model: modelDisplayName(item.entry.target.model),
-                      effort: item.entry.target.effort,
-                    }),
-                  },
-                  // Explicit ends: ECharts cuts a plain `yAxis` line short on a log axis.
-                  data: [
-                    [{ coord: [xExtent.min, item.rate] }, { coord: [xExtent.max, item.rate] }],
-                  ],
-                },
-              },
-            ];
-          })),
+      ...(showPublic ? officialLines(series, context, xExtent) : []),
       ...(showPareto
         ? [
             {

@@ -374,11 +374,6 @@ const normalizeResults = (value: unknown): BenchmarkResultsResponse => {
     ...(raw as unknown as BenchmarkResultsResponse),
     sets: Array.isArray(raw.sets) ? raw.sets : [],
     targets: Array.isArray(raw.targets) ? raw.targets : [],
-    public_scores: Array.isArray(raw.public_scores) ? raw.public_scores : [],
-    public_fetched_at: nullableText(raw.public_fetched_at),
-    public_source: text(raw.public_source),
-    public_source_url: text(raw.public_source_url),
-    public_suite_tasks: integer(raw.public_suite_tasks),
     drop_percent: nonNegative(raw.drop_percent),
     case_titles: isRecord(raw.case_titles)
       ? Object.fromEntries(

@@ -2,7 +2,7 @@ import type {
   BenchmarkAssessment,
   BenchmarkEvent,
   BenchmarkModelEntry,
-  BenchmarkPublicScore,
+  BenchmarkOfficialScore,
   BenchmarkResultsResponse,
   BenchmarkSet,
   BenchmarkStatus,
@@ -47,7 +47,7 @@ export type TargetSeries = {
   colorIndex: number;
   points: TargetPoint[];
   assessment: BenchmarkResultsResponse['targets'][number]['assessment'];
-  publicScores: BenchmarkPublicScore[];
+  official: BenchmarkOfficialScore | null;
 };
 
 export const modelKey = ({ providers, model }: BenchmarkTarget) =>
@@ -73,7 +73,7 @@ export function buildTargetSeries(
   const start = range === 'all' ? -Infinity : now - Number(range) * 86_400_000;
   const revision = data.sets[data.sets.length - 1]?.suite_revision;
   const models = [...new Set(data.targets.map(({ target }) => modelKey(target)))];
-  return data.targets.map(({ target, assessment, public_label: label }) => ({
+  return data.targets.map(({ target, assessment, official }) => ({
     target,
     colorIndex: models.indexOf(modelKey(target)),
     assessment,
@@ -86,11 +86,7 @@ export function buildTargetSeries(
         result && result.planned > 0 && result.graded + result.invalid >= result.planned;
       return result && complete && result.graded > 0 ? [{ set, result }] : [];
     }),
-    publicScores: label
-      ? data.public_scores.filter(
-          (score) => score.label === label && Date.parse(score.date) >= start
-        )
-      : [],
+    official: official ?? null,
   }));
 }
 
@@ -272,7 +268,7 @@ export type ModelSummary = {
   usualRange: [number, number] | null;
   /** Points above or below, from the rounded scores people see. */
   change: number | null;
-  official: { rate: number; efforts: string[] } | null;
+  official: { rate: number; efforts: string[]; sources: string[] } | null;
   /** Most serious status of any effort, and the efforts that have it. */
   status: BenchmarkAssessment['status'];
   statusEfforts: TargetSeries[];
@@ -318,10 +314,9 @@ export function summarizeModels(series: TargetSeries[], sets: BenchmarkSet[] = [
     // 1.645 puts 5% below the range, the same limit CPA uses to flag a fall.
     const margin = (1.645 * Math.sqrt(variance)) / current.graded;
     const now = passRate(current);
-    const official = efforts.flatMap(({ target, publicScores }) => {
-      const rate = publicScores[publicScores.length - 1]?.monthly?.pass_rate;
-      return rate === undefined ? [] : [{ effort: target.effort, rate: rate * 100 }];
-    });
+    const official = efforts.flatMap(({ target, official: score }) =>
+      score ? [{ effort: target.effort, rate: score.pass_rate * 100, source: score.source }] : []
+    );
     const status =
       STATUS_ORDER.find((level) => efforts.some(({ assessment }) => assessment.status === level)) ??
       'collecting';
@@ -375,6 +370,7 @@ export function summarizeModels(series: TargetSeries[], sets: BenchmarkSet[] = [
           ? {
               rate: official.reduce((sum, { rate }) => sum + rate, 0) / official.length,
               efforts: official.map(({ effort }) => effort),
+              sources: [...new Set(official.map(({ source }) => source))],
             }
           : null,
       status,
