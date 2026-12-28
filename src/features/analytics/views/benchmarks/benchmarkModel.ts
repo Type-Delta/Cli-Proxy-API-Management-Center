@@ -48,7 +48,51 @@ export type TargetSeries = {
   points: TargetPoint[];
   assessment: BenchmarkResultsResponse['targets'][number]['assessment'];
   official: BenchmarkOfficialScore | null;
+  /** Tasks and grading of the newest run; only points that share it are compared. */
+  setup: string;
 };
+
+/** Runs with the same key did the same tasks with the same grading, so their scores compare. */
+export const setupKey = ({ suite_revision, task_count }: BenchmarkSet) =>
+  `${suite_revision}|${task_count}`;
+
+export const currentPoints = ({ points, setup }: TargetSeries) =>
+  points.filter(({ set }) => setupKey(set) === setup);
+
+const SUITE_NAMES: Record<string, string> = {
+  'deep-swe-v1.1': 'DeepSWE v1.1',
+  'swe-bench-pro-curated-50': 'SWE-Bench Pro',
+};
+
+/** The suite a run used, from the start of its revision: "deep-swe-v1.1@0b9f…+margin@v0.5.6". */
+export const suiteName = ({ suite_revision }: BenchmarkSet) => {
+  const id = suite_revision.split('@')[0];
+  return SUITE_NAMES[id] ?? id;
+};
+
+export type SetupSpan = {
+  /** Between the last run of the setup before it and its own first run. */
+  start: number;
+  /** Its first run in the given series. */
+  set: BenchmarkSet;
+};
+
+/** The test setups behind the given series, oldest first. */
+export function setupSpans(series: TargetSeries[]): SetupSpan[] {
+  const sets = new Map(series.flatMap(({ points }) => points.map(({ set }) => [set.id, set])));
+  const spans: SetupSpan[] = [];
+  let previous: BenchmarkSet | undefined;
+  for (const set of [...sets.values()].sort(
+    (a, b) => Date.parse(a.started_at) - Date.parse(b.started_at)
+  )) {
+    const time = Date.parse(set.started_at);
+    if (!previous) spans.push({ start: time, set });
+    else if (setupKey(previous) !== setupKey(set))
+      spans.push({ start: (Date.parse(previous.started_at) + time) / 2, set });
+    previous = set;
+  }
+  return spans;
+}
 
 export const modelKey = ({ providers, model }: BenchmarkTarget) =>
   `${providers?.join(',') ?? ''}/${model}`;
@@ -60,10 +104,9 @@ export const entryTargetIds = ({ model, providers, efforts }: BenchmarkModelEntr
       `${providers.length > 0 ? `${[...providers].sort().join(',')}/` : ''}${model}@${effort}`
   );
 
-/** Finished sets grouped per target, oldest first, inside the selected range. */
 /**
- * Scores of every target over time. Runs of another version of the tasks are left out, as in
- * CPA's own drop detection, because their scores are not comparable.
+ * Finished sets grouped per target, oldest first, inside the selected range. Runs of earlier
+ * setups stay in, so callers that compare scores must use `currentPoints`.
  */
 export function buildTargetSeries(
   data: BenchmarkResultsResponse,
@@ -71,14 +114,16 @@ export function buildTargetSeries(
   now: number
 ): TargetSeries[] {
   const start = range === 'all' ? -Infinity : now - Number(range) * 86_400_000;
-  const revision = data.sets[data.sets.length - 1]?.suite_revision;
+  const newest = data.sets[data.sets.length - 1];
+  const setup = newest ? setupKey(newest) : '';
   const models = [...new Set(data.targets.map(({ target }) => modelKey(target)))];
   return data.targets.map(({ target, assessment, official }) => ({
     target,
     colorIndex: models.indexOf(modelKey(target)),
     assessment,
+    setup,
     points: data.sets.flatMap((set) => {
-      if (set.suite_revision !== revision || Date.parse(set.started_at) < start) return [];
+      if (Date.parse(set.started_at) < start) return [];
       const result = set.targets.find((entry) => entry.target.id === target.id);
       // A running set contributes a target only once all of its planned attempts are done.
       // Plotting 3 of 3 early would read as a perfect score before the run is complete.
@@ -223,9 +268,11 @@ export function describeCase(name: string): { owner: string; repository: string;
 }
 
 export type CaseMatrix = {
-  sets: BenchmarkSet[];
+  columns: TargetPoint[];
   rows: Array<{
     name: string;
+    /** The newest column's setup did not include this task. */
+    earlier: boolean;
     cells: Array<{
       passed: number;
       graded: number;
@@ -235,18 +282,20 @@ export type CaseMatrix = {
   }>;
 };
 
-/** One row per task and one column per set, newest sets last and capped to stay readable. */
-export function buildCaseMatrix(points: TargetPoint[], limit = 12): CaseMatrix {
-  const recent = points.slice(-limit);
-  const names: string[] = [];
-  for (const { result } of recent) {
-    for (const entry of result.cases) if (!names.includes(entry.case)) names.push(entry.case);
+/** One row per task and one column per result, in the given order. Tasks no longer run come last. */
+export function buildCaseMatrix(columns: TargetPoint[]): CaseMatrix {
+  const newest = columns[columns.length - 1] as TargetPoint | undefined;
+  const names = new Map<string, boolean>();
+  for (const { set, result } of [...columns].reverse()) {
+    const earlier = newest !== undefined && setupKey(set) !== setupKey(newest.set);
+    for (const entry of result.cases) if (!names.has(entry.case)) names.set(entry.case, earlier);
   }
   return {
-    sets: recent.map(({ set }) => set),
-    rows: names.map((name) => ({
+    columns,
+    rows: [...names].map(([name, earlier]) => ({
       name,
-      cells: recent.map(({ result }) => {
+      earlier,
+      cells: columns.map(({ result }) => {
         const cell = result.cases.find((entry) => entry.case === name);
         return cell ? { ...cell, invalid_reasons: result.invalid_reasons } : null;
       }),
@@ -273,6 +322,8 @@ export type ModelSummary = {
   status: BenchmarkAssessment['status'];
   statusEfforts: TargetSeries[];
   effortCount: number;
+  /** The run behind `current` when it is from an earlier setup, because there is no newer one. */
+  outdated: BenchmarkSet | null;
   /** Running-set progress for a model with at least one finished task and work left. */
   benching: {
     finishedEfforts: number;
@@ -287,10 +338,13 @@ export function summarizeModels(series: TargetSeries[], sets: BenchmarkSet[] = [
   return [...new Set(series.map(({ target }) => modelKey(target)))].map((key) => {
     const efforts = series.filter(({ target }) => modelKey(target) === key);
     const current = { passed: 0, graded: 0 };
+    // An effort last run on earlier tasks doesn't count beside one with current results.
+    const upToDate = efforts.filter((effort) => currentPoints(effort).length > 0);
+    const scored = upToDate.length > 0 ? upToDate : efforts;
     // Efforts differ in difficulty and history, so each is compared with its own earlier rate.
     let expected = 0;
     let variance = 0;
-    const compared = efforts.flatMap(({ assessment: { baseline, recent } }) => {
+    const compared = scored.flatMap(({ assessment: { baseline, recent } }) => {
       const rate = baseline && passRate(baseline);
       return baseline && recent && recent.graded > 0 && rate !== null
         ? [{ recent, rate, history: baseline.graded }]
@@ -304,21 +358,17 @@ export function summarizeModels(series: TargetSeries[], sets: BenchmarkSet[] = [
       variance += recent.graded ** 2 * rate * (100 - rate) * (1 / recent.graded + 1 / history);
     }
     if (compared.length === 0) {
-      for (const { points } of efforts) {
-        const latest = points[points.length - 1]?.result;
+      for (const effort of efforts) {
+        const latest = currentPoints(effort).slice(-1)[0]?.result;
         current.passed += latest?.passed ?? 0;
         current.graded += latest?.graded ?? 0;
       }
     }
-    const usual = compared.length > 0 ? expected / current.graded : null;
-    // 1.645 puts 5% below the range, the same limit CPA uses to flag a fall.
-    const margin = (1.645 * Math.sqrt(variance)) / current.graded;
-    const now = passRate(current);
     const official = efforts.flatMap(({ target, official: score }) =>
       score ? [{ effort: target.effort, rate: score.pass_rate * 100, source: score.source }] : []
     );
     const status =
-      STATUS_ORDER.find((level) => efforts.some(({ assessment }) => assessment.status === level)) ??
+      STATUS_ORDER.find((level) => scored.some(({ assessment }) => assessment.status === level)) ??
       'collecting';
     const runningSet = [...sets]
       .reverse()
@@ -347,6 +397,21 @@ export function summarizeModels(series: TargetSeries[], sets: BenchmarkSet[] = [
         }
       }
     }
+    let outdated: BenchmarkSet | null = null;
+    if (upToDate.length === 0) {
+      const older = efforts.flatMap(({ points }) => points.slice(-1));
+      if (current.graded === 0) {
+        for (const { result } of older) {
+          current.passed += result.passed;
+          current.graded += result.graded;
+        }
+        outdated = older[0]?.set ?? null;
+      } else if (compared.length > 0) outdated = older[0]?.set ?? null;
+    }
+    const usual = compared.length > 0 ? expected / current.graded : null;
+    // 1.645 puts 5% below the range, the same limit CPA uses to flag a fall.
+    const margin = (1.645 * Math.sqrt(variance)) / current.graded;
+    const now = passRate(current);
     const benching =
       runningSet && finishedTasks > 0 && finishedEfforts < efforts.length
         ? {
@@ -374,8 +439,9 @@ export function summarizeModels(series: TargetSeries[], sets: BenchmarkSet[] = [
             }
           : null,
       status,
-      statusEfforts: efforts.filter(({ assessment }) => assessment.status === status),
+      statusEfforts: scored.filter(({ assessment }) => assessment.status === status),
       effortCount: efforts.length,
+      outdated,
       benching,
     };
   });
@@ -395,14 +461,15 @@ export type ScoreChange = {
 type ScoreMoment = { rate: number; dates: [string, string] };
 
 /**
- * Each model's first and latest score in the given series. Both sides average the same efforts, so
+ * Each model's first and latest score with the newest setup's tasks. Both sides average the same efforts, so
  * an effort added later cannot look like a change.
  */
 export function scoreChanges(series: TargetSeries[]): ScoreChange[] {
   return [...new Set(series.map(({ target }) => modelKey(target)))].flatMap((key) => {
-    const efforts = series.filter(
-      ({ target, points }) => modelKey(target) === key && points.length > 0
-    );
+    const efforts = series
+      .filter(({ target }) => modelKey(target) === key)
+      .map((entry) => ({ ...entry, points: currentPoints(entry) }))
+      .filter(({ points }) => points.length > 0);
     if (efforts.length === 0) return [];
     const repeated = efforts.filter(({ points }) => points.length > 1);
     const compared = repeated.length > 0 ? repeated : efforts;
@@ -431,13 +498,14 @@ export function scoreChanges(series: TargetSeries[]): ScoreChange[] {
 
 /**
  * Rough cost of one run, from what a scored task cost in each target's last completed run,
- * repeated tries included; null when nothing is known.
+ * repeated tries included; null when nothing is known, as before a runner has listed its tasks.
  */
 export function estimateRunCost(
   data: BenchmarkResultsResponse | null,
   targetIds: string[],
   attemptsPerTarget: number
 ): { cost: number; unknown: number } | null {
+  if (attemptsPerTarget === 0) return null;
   let cost = 0;
   let unknown = 0;
   for (const id of targetIds) {

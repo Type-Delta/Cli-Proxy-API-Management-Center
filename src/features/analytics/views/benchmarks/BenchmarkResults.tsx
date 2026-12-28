@@ -1,6 +1,7 @@
 import { Fragment, useMemo, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Select } from '@/components/ui/Select';
@@ -37,10 +38,14 @@ import {
   passRate,
   RESULT_RANGES,
   scoreChanges,
+  setupKey,
+  setupSpans,
+  suiteName,
   summarizeModels,
   targetName,
   type ModelSummary,
   type ResultRange,
+  type TargetPoint,
   type TargetMetric,
   type TargetSeries,
 } from './benchmarkModel';
@@ -130,6 +135,7 @@ export function BenchmarkResults() {
       )
     ),
   ];
+  const hasSetups = useMemo(() => setupSpans(visible).length > 1, [visible]);
   const empty = {
     title: t('analytics.benchmarks.no_results'),
     description: t('analytics.benchmarks.no_results_hint'),
@@ -245,10 +251,11 @@ export function BenchmarkResults() {
               height={340}
               ariaLabel={t('analytics.benchmarks.score_history')}
               empty={hasPoints || (showPublic && sources.length > 0) ? undefined : empty}
-              description={<ScoreTable series={visible} />}
+              description={<ScoreTable series={visible} showPublic={showPublic} />}
             />
             <p className={styles.note}>
               {t('analytics.benchmarks.range_hint')}{' '}
+              {hasSetups && `${t('analytics.benchmarks.setup_note')} `}
               {sources.length > 0 && t('analytics.benchmarks.official_note')}
               {sources.map(([url, source]) => (
                 <Fragment key={url}>
@@ -295,7 +302,10 @@ export function BenchmarkResults() {
               ariaLabel={t('analytics.benchmarks.tradeoff')}
               empty={hasMetric(tradeoff, logScale) ? undefined : empty}
             />
-            <p className={styles.note}>{t('analytics.benchmarks.official_comparison_note')}</p>
+            <p className={styles.note}>
+              {t('analytics.benchmarks.official_comparison_note')}
+              {hasSetups && ` ${t('analytics.benchmarks.setup_current_only')}`}
+            </p>
           </AnalyticsCard>
 
           <AnalyticsCard
@@ -319,7 +329,11 @@ export function BenchmarkResults() {
             />
           </AnalyticsCard>
 
-          <ScoreChanges series={visible} colorOf={(index) => seriesColor(charts.palette, index)} />
+          <ScoreChanges
+            series={visible}
+            note={hasSetups ? t('analytics.benchmarks.setup_current_only') : ''}
+            colorOf={(index) => seriesColor(charts.palette, index)}
+          />
           <TaskMatrix series={visible} titles={data.case_titles} />
         </div>
       )}
@@ -414,8 +428,9 @@ function ModelCard({
   );
 }
 
-function ScoreTable({ series }: { series: TargetSeries[] }) {
+function ScoreTable({ series, showPublic }: { series: TargetSeries[]; showPublic: boolean }) {
   const { t, i18n } = useTranslation();
+  const published = new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: 'medium' });
   return (
     <table>
       <caption>{t('analytics.benchmarks.score_history')}</caption>
@@ -423,6 +438,7 @@ function ScoreTable({ series }: { series: TargetSeries[] }) {
         <tr>
           <th scope="col">{t('analytics.benchmarks.model')}</th>
           <th scope="col">{t('analytics.benchmarks.started')}</th>
+          <th scope="col">{t('analytics.benchmarks.tasks_used')}</th>
           <th scope="col">{t('analytics.benchmarks.result')}</th>
           {METRICS.map((metric) => (
             <th key={metric} scope="col">
@@ -437,6 +453,9 @@ function ScoreTable({ series }: { series: TargetSeries[] }) {
             <tr key={`${target.id}:${set.id}`}>
               <th scope="row">{targetName(target)}</th>
               <td>{formatDateTime(set.started_at, i18n.resolvedLanguage)}</td>
+              <td>
+                {t('analytics.benchmarks.setup_name', { suite: suiteName(set), n: set.task_count })}
+              </td>
               <td>{formatRate(passRate(result))}</td>
               {METRICS.map((metric) => {
                 const value = metricValue(result, metric);
@@ -449,6 +468,39 @@ function ScoreTable({ series }: { series: TargetSeries[] }) {
             </tr>
           ))
         )}
+        {showPublic &&
+          series.flatMap(({ target, official }) =>
+            official
+              ? [
+                  <tr key={`${target.id}:official`}>
+                    <th scope="row">
+                      {t('analytics.benchmarks.official_point_label', {
+                        model: modelDisplayName(target.model),
+                        effort: target.effort,
+                      })}
+                      . {t('analytics.benchmarks.source', { source: official.source })}
+                    </th>
+                    <td>
+                      {official.date
+                        ? published.format(new Date(`${official.date}T12:00:00`))
+                        : '—'}
+                    </td>
+                    <td>
+                      {t(
+                        official.same_tasks
+                          ? 'analytics.benchmarks.official_same_tasks'
+                          : 'analytics.benchmarks.official_tasks',
+                        { n: official.tasks }
+                      )}
+                    </td>
+                    <td>{formatRate(official.pass_rate * 100)}</td>
+                    {METRICS.map((metric) => (
+                      <td key={metric}>—</td>
+                    ))}
+                  </tr>,
+                ]
+              : []
+          )}
       </tbody>
     </table>
   );
@@ -456,9 +508,11 @@ function ScoreTable({ series }: { series: TargetSeries[] }) {
 
 function ScoreChanges({
   series,
+  note,
   colorOf,
 }: {
   series: TargetSeries[];
+  note: string;
   colorOf: (index: number) => string;
 }) {
   const { t, i18n } = useTranslation();
@@ -467,7 +521,9 @@ function ScoreChanges({
   const date = new Intl.DateTimeFormat(i18n.resolvedLanguage, { month: 'short', day: 'numeric' });
   return (
     <AnalyticsCard title={t('analytics.benchmarks.score_change')}>
-      <p className={styles.lead}>{t('analytics.benchmarks.score_change_hint')}</p>
+      <p className={styles.lead}>
+        {t('analytics.benchmarks.score_change_hint')} {note}
+      </p>
       <ul className={styles.changes}>
         {rows.map(({ key, target, colorIndex, first, latest, change }) => (
           <li key={key} style={{ '--model-color': colorOf(colorIndex) } as CSSProperties}>
@@ -506,6 +562,11 @@ function ScoreChanges({
   );
 }
 
+type MatrixView = 'runs' | 'models';
+/** More runs than this no longer fit beside the task names. */
+const RUN_COLUMNS = 12;
+
+/** Results of every task, for one model over its runs or for all models in one run. */
 function TaskMatrix({
   series,
   titles,
@@ -514,44 +575,117 @@ function TaskMatrix({
   titles: Record<string, string>;
 }) {
   const { t, i18n } = useTranslation();
-  const [selected, setSelected] = useState('');
+  const [view, setView] = useState<MatrixView>('runs');
+  const [target, setTarget] = useState('');
+  const [run, setRun] = useState('');
+  const [showEarlier, setShowEarlier] = useState(false);
   const scored = series.filter(({ points }) => points.length > 0);
-  const current = scored.find(({ target }) => target.id === selected) ?? scored[0];
-  const matrix = current && buildCaseMatrix(current.points);
-  if (!current || !matrix || matrix.rows.length === 0) return null;
+  const current = scored.find((entry) => entry.target.id === target) ?? scored[0];
+  const runs = [
+    ...new Map(scored.flatMap(({ points }) => points.map(({ set }) => [set.id, set]))).values(),
+  ].sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at));
+  const chosenRun = runs.find(({ id }) => id === run);
+  const columns: TargetPoint[] =
+    view === 'runs'
+      ? (current?.points.slice(-RUN_COLUMNS) ?? [])
+      : scored.flatMap(({ points }) =>
+          (chosenRun
+            ? points.filter(({ set }) => set.id === chosenRun.id)
+            : points.filter(({ set }) => setupKey(set) === setupKey(runs[0]))
+          ).slice(-1)
+        );
+  const matrix = buildCaseMatrix(columns);
+  if (!current || matrix.rows.length === 0) return null;
+  const earlier = matrix.rows.filter((row) => row.earlier).length;
+  const rows = showEarlier ? matrix.rows : matrix.rows.filter((row) => !row.earlier);
   const date = new Intl.DateTimeFormat(i18n.resolvedLanguage, { month: 'short', day: 'numeric' });
   const fullDate = new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: 'medium' });
   return (
     <AnalyticsCard
       title={t('analytics.benchmarks.tasks')}
       extra={
-        <Select
-          fullWidth={false}
-          dropdownMinWidth={220}
-          ariaLabel={t('analytics.benchmarks.model')}
-          value={current.target.id}
-          onChange={setSelected}
-          options={scored.map(({ target }) => ({ value: target.id, label: targetName(target) }))}
-        />
+        <div className={styles.chartControls}>
+          <SegmentedControl
+            ariaLabel={t('analytics.benchmarks.matrix_columns')}
+            value={view}
+            onChange={setView}
+            options={[
+              { value: 'runs', label: t('analytics.benchmarks.matrix_runs') },
+              { value: 'models', label: t('analytics.benchmarks.matrix_models') },
+            ]}
+          />
+          {view === 'runs' ? (
+            <Select
+              fullWidth={false}
+              dropdownMinWidth={220}
+              ariaLabel={t('analytics.benchmarks.model')}
+              value={current.target.id}
+              onChange={setTarget}
+              options={scored.map((entry) => ({
+                value: entry.target.id,
+                label: targetName(entry.target),
+              }))}
+            />
+          ) : (
+            <Select
+              fullWidth={false}
+              dropdownMinWidth={220}
+              ariaLabel={t('analytics.benchmarks.matrix_run')}
+              value={chosenRun?.id ?? ''}
+              onChange={setRun}
+              options={[
+                { value: '', label: t('analytics.benchmarks.matrix_latest') },
+                ...runs.map((set) => ({
+                  value: set.id,
+                  label: formatDateTime(set.started_at, i18n.resolvedLanguage),
+                  description: t('analytics.benchmarks.setup_name', {
+                    suite: suiteName(set),
+                    n: set.task_count,
+                  }),
+                })),
+              ]}
+            />
+          )}
+        </div>
       }
     >
-      <p className={styles.lead}>{t('analytics.benchmarks.tasks_hint')}</p>
+      <p className={styles.lead}>
+        {t(
+          view === 'runs'
+            ? 'analytics.benchmarks.tasks_hint'
+            : 'analytics.benchmarks.tasks_hint_models'
+        )}
+      </p>
       <div className={styles.matrixScroll}>
         <table className={styles.matrix}>
           <thead>
             <tr>
               <th scope="col">{t('analytics.benchmarks.task')}</th>
-              {matrix.sets.map((set) => (
-                <th key={set.id} scope="col">
-                  {date.format(new Date(set.started_at))}
-                </th>
-              ))}
+              {columns.map(({ set, result }) =>
+                view === 'runs' ? (
+                  <th key={set.id} scope="col">
+                    {date.format(new Date(set.started_at))}
+                  </th>
+                ) : (
+                  <th key={result.target.id} scope="col" className={styles.matrixModel}>
+                    <ModelLogo model={result.target.model} size={16} />
+                    <span>{modelDisplayName(result.target.model)}</span>
+                    <small>
+                      {[result.target.effort, ...(result.target.providers ?? [])].join(' · ')}
+                    </small>
+                  </th>
+                )
+              )}
             </tr>
           </thead>
           <tbody>
-            {matrix.rows.map((row) => {
+            {rows.map((row) => {
               const { owner, repository, commit } = describeCase(row.name);
-              const lastRun = matrix.sets.filter((_, index) => row.cells[index]).pop();
+              const lastRun = columns
+                .filter((_, index) => row.cells[index])
+                .map(({ set }) => set)
+                .sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at))
+                .pop();
               const about = [
                 titles[row.name] ?? row.name,
                 ...(owner
@@ -570,14 +704,16 @@ function TaskMatrix({
                   </th>
                   {row.cells.map((cell, index) => {
                     const rate = cell ? passRate(cell) : null;
+                    const { set, result } = columns[index];
                     return (
-                      <td key={matrix.sets[index].id}>
+                      <td key={`${set.id}:${result.target.id}`}>
                         <span
                           className={styles.cell}
                           title={
                             cell
                               ? [
-                                  fullDate.format(new Date(matrix.sets[index].started_at)),
+                                  targetName(result.target),
+                                  fullDate.format(new Date(set.started_at)),
                                   `${t('analytics.benchmarks.passed')}: ${cell.passed}/${cell.graded}`,
                                   ...(cell.invalid > 0
                                     ? [
@@ -616,6 +752,13 @@ function TaskMatrix({
           </tbody>
         </table>
       </div>
+      {earlier > 0 && (
+        <Button variant="ghost" size="sm" onClick={() => setShowEarlier(!showEarlier)}>
+          {showEarlier
+            ? t('analytics.benchmarks.matrix_hide_earlier')
+            : t('analytics.benchmarks.matrix_show_earlier', { n: earlier })}
+        </Button>
+      )}
     </AnalyticsCard>
   );
 }

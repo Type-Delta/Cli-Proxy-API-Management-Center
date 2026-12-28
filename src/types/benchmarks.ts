@@ -25,7 +25,6 @@ export type BenchmarkSettings = {
   interval_days: number;
   start_time: string;
   time_zone: string;
-  task_count: number;
   repeats: number;
   /** Upper limit; CPA starts fewer when the runner's machine is short of memory or busy. */
   concurrency: number;
@@ -259,6 +258,8 @@ export type BenchmarkOfficialScore = {
   same_tasks: boolean;
   source: string;
   url: string;
+  /** YYYY-MM-DD: when it was measured or published. Empty when unknown. */
+  date: string;
 };
 
 export type BenchmarkResultsResponse = {

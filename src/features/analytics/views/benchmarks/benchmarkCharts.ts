@@ -14,6 +14,7 @@ import {
 import { tooltipPanel, type TooltipRow } from '../analysis/analysisModel';
 import {
   buildModelRanges,
+  currentPoints,
   EFFORT_ORDER,
   metricValue,
   modelDisplayName,
@@ -21,7 +22,10 @@ import {
   paretoFrontier,
   passRate,
   scoreAxisRange,
+  setupKey,
+  setupSpans,
   spreadApart,
+  suiteName,
   summarizeSeries,
   targetName,
   type EffortMark,
@@ -129,7 +133,8 @@ const pointTooltip = {
   formatter: (param: PointParam) => param.data?.tooltip ?? '',
 };
 
-type RangeParams = { dataIndex: number; coordSys: { width: number } };
+type PlotArea = { x: number; y: number; width: number; height: number };
+type RangeParams = { dataIndex: number; coordSys: PlotArea };
 type RangeApi = {
   value: (dimension: number) => number;
   coord: (point: [number, number]) => [number, number];
@@ -211,7 +216,39 @@ function rangeSeries(
   /** Named under the tooltip title when the values don't explain themselves. */
   unit?: string
 ) {
-  const runs = Math.max(1, ...ranges.map(({ points }) => points.length));
+  const startOf = ({ set }: ModelRange['points'][number]) => Date.parse(set.started_at);
+  const starts = [...new Set(ranges.flatMap(({ points }) => points.map(startOf)))].sort(
+    (a, b) => a - b
+  );
+  /** Where one model's mark sits in a run. Models share the room up to the neighboring runs. */
+  const slot = (index: number, dataIndex: number, plotWidth: number, api: RangeApi) => {
+    const point = ranges[index].points[dataIndex];
+    const start = startOf(point);
+    const at = (time: number) => api.coord([time, 0])[0];
+    const run = starts.indexOf(start);
+    const room = Math.min(
+      plotWidth,
+      ...[starts[run - 1], starts[run + 1]].flatMap((time) =>
+        time === undefined ? [] : [Math.abs(at(time) - at(start))]
+      )
+    );
+    const { square, width } = meterSize(room);
+    const mark = width + DOT * 2 + 2.5;
+    const models = ranges.flatMap(({ points }, other) =>
+      points.some((entry) => startOf(entry) === start) ? [other] : []
+    );
+    const dodge = Math.min(
+      mark + 3.5,
+      Math.max(0, room - mark - 4) / Math.max(1, models.length - 1)
+    );
+    const single = point.marks.length === 1;
+    // The meters sit right of the line, so the line moves left to keep the mark centered.
+    const x =
+      at(start) +
+      (models.indexOf(index) - (models.length - 1) / 2) * dodge -
+      (single ? 0 : (width + 2.5) / 2);
+    return { x, square, width, single };
+  };
   return ranges.map((range, index) => {
     const color = seriesColor(palette, range.colorIndex);
     const name = modelDisplayName(range.target.model);
@@ -222,23 +259,18 @@ function rangeSeries(
       z: 3,
       encode: { x: 0, y: [1, 2, 3] },
       renderItem: (params: RangeParams, api: RangeApi) => {
-        const spacing = params.coordSys.width / runs;
-        const { square, width } = meterSize(spacing);
-        const single = range.points[params.dataIndex].marks.length === 1;
-        // Keeps models that ran together side by side, as far as the space between runs allows.
-        const dodge = Math.min(width + DOT * 2 + 6, spacing / ranges.length);
-        // The meters sit right of the line, so the line moves left to keep the mark centered.
-        const offset = (index - (ranges.length - 1) / 2) * dodge - (single ? 0 : (width + 2.5) / 2);
-        const place = (time: number, value: number): [number, number] => {
-          const [x, y] = api.coord([time, value]);
-          return [x + offset, y];
-        };
         const point = range.points[params.dataIndex];
-        const time = api.value(0);
-        const [x, middle] = place(time, point.middle);
+        const { x, square, width, single } = slot(
+          index,
+          params.dataIndex,
+          params.coordSys.width,
+          api
+        );
+        const height = (value: number) => api.coord([startOf(point), value])[1];
+        const middle = height(point.middle);
         const meters = spreadApart(
           point.marks.map(({ value, target }) => ({
-            y: place(time, value)[1],
+            y: height(value),
             effort: target.effort,
           })),
           square + 2
@@ -251,16 +283,19 @@ function rangeSeries(
         return {
           type: 'group',
           children: [
-            ...(previous
+            // A line across a change of tasks would read as a change of the model.
+            ...(previous && setupKey(previous.set) === setupKey(point.set)
               ? [
                   {
                     type: 'line',
                     z2: JOIN_LAYER,
                     silent: true,
-                    shape: (() => {
-                      const [x1, y1] = place(Date.parse(previous.set.started_at), previous.middle);
-                      return { x1, y1, x2: x, y2: middle };
-                    })(),
+                    shape: {
+                      x1: slot(index, params.dataIndex - 1, params.coordSys.width, api).x,
+                      y1: height(previous.middle),
+                      x2: x,
+                      y2: middle,
+                    },
                     style: { ...stroke, opacity: 0.75 },
                   },
                 ]
@@ -338,63 +373,245 @@ function rangeSeries(
   });
 }
 
-/** A dashed line across the chart for every target with a published score. */
+const OFFICIAL_LABEL_FONT = 11;
+
+/** A phone has no room for names, so there the color and the tooltip say which model it is. */
+const officialLabel = ({ target, official }: TargetSeries, compact = false) =>
+  [
+    ...(compact ? [] : [modelDisplayName(target.model), target.effort]),
+    formatRate((official?.pass_rate ?? 0) * 100),
+  ].join(' ');
+
+/**
+ * A dashed line across the chart for every target with a published score, with its label at one
+ * end inside the plot. It spans the whole chart because most were published before the first run here; the
+ * tooltip has the date.
+ * Drawn by hand: ECharts shows no tooltip of its own for a mark line, and lines a point apart
+ * need their labels moved apart.
+ */
 function officialLines(
   series: TargetSeries[],
-  { t, palette }: ChartContext,
-  ends?: AxisExtent
+  { t, locale, palette, compact }: ChartContext,
+  /** The end with the fewest points. */
+  side: 'left' | 'right'
 ): Array<Record<string, unknown>> {
-  return series.flatMap(({ target, colorIndex, official }) => {
-    if (!official) return [];
-    const color = seriesColor(palette, colorIndex);
-    const rate = official.pass_rate * 100;
-    const label = t('analytics.benchmarks.official_point_label', {
-      model: modelDisplayName(target.model),
-      effort: target.effort,
-    });
-    return [
-      {
-        id: `${target.id}:official`,
-        name: label,
-        type: 'line',
-        data: [],
-        z: 2,
-        tooltip: {
-          trigger: 'item',
-          formatter: () =>
-            tooltipPanel(label, [
-              { name: t('analytics.benchmarks.official'), text: formatRate(rate), color },
-              {
-                name: t('analytics.benchmarks.source', { source: official.source }),
-                text: '',
-                detail: true,
+  const lines = series.flatMap((entry) =>
+    entry.official
+      ? [{ entry, official: entry.official, rate: entry.official.pass_rate * 100 }]
+      : []
+  );
+  if (lines.length === 0) return [];
+  // A phone has its axis labels inside the plot, so these start after them.
+  const inset = compact && side === 'left' ? 28 : 6;
+  const labelWidth = Math.ceil(
+    Math.max(...lines.map(({ entry }) => officialLabel(entry, compact).length)) *
+      OFFICIAL_LABEL_FONT *
+      0.56
+  );
+  return [
+    {
+      id: 'official',
+      name: t('analytics.benchmarks.official'),
+      type: 'custom',
+      z: 2,
+      encode: { x: [], y: 0 },
+      renderItem: ({ dataIndex, coordSys }: RangeParams, api: RangeApi) => {
+        const { entry } = lines[dataIndex];
+        const color = seriesColor(palette, entry.colorIndex);
+        const heights = lines.map(({ rate }, index) => ({ index, y: api.coord([0, rate])[1] }));
+        const y = heights[dataIndex].y;
+        const labelY =
+          spreadApart(heights, OFFICIAL_LABEL_FONT + 3).find(({ index }) => index === dataIndex)
+            ?.y ?? y;
+        // From the label inwards.
+        const step = side === 'left' ? 1 : -1;
+        const edge = side === 'left' ? coordSys.x : coordSys.x + coordSys.width;
+        const labelX = edge + step * inset;
+        const start = labelX + step * (labelWidth + 4);
+        const end = edge + step * coordSys.width;
+        const dash = {
+          stroke: color,
+          lineWidth: 1.5,
+          lineDash: [5, 4],
+          opacity: 0.55,
+          fill: 'none',
+        };
+        return {
+          type: 'group',
+          children: [
+            {
+              type: 'polyline',
+              shape: {
+                points: [
+                  [start, labelY],
+                  [start + step * 10, y],
+                  [end, y],
+                ],
               },
-              {
-                name: t(
-                  official.same_tasks
-                    ? 'analytics.benchmarks.official_same_tasks'
-                    : 'analytics.benchmarks.official_tasks',
-                  { n: official.tasks }
-                ),
-                text: '',
-                detail: true,
+              style: dash,
+            },
+            {
+              type: 'text',
+              style: {
+                x: labelX,
+                y: labelY,
+                text: officialLabel(entry, compact),
+                align: side,
+                verticalAlign: 'middle',
+                fill: color,
+                stroke: palette?.card,
+                lineWidth: 3,
+                fontSize: OFFICIAL_LABEL_FONT,
+                fontWeight: 600,
               },
-            ]),
-        },
-        markLine: {
-          silent: false,
-          symbol: 'none',
-          lineStyle: { color, width: 1.5, type: 'dashed', opacity: 0.45 },
-          // The lines are often a point apart, where labels would cover each other.
-          label: { show: false },
-          // Explicit ends: ECharts cuts a plain `yAxis` line short on a log axis.
-          data: [
-            ends ? [{ coord: [ends.min, rate] }, { coord: [ends.max, rate] }] : { yAxis: rate },
+            },
+            // A thin line is hard to point at.
+            {
+              type: 'rect',
+              shape: {
+                x: Math.min(start, end),
+                y: y - 5,
+                width: Math.abs(end - start),
+                height: 10,
+              },
+              style: { fill: 'transparent' },
+            },
           ],
-        },
+        };
       },
-    ];
-  });
+      data: lines.map(({ entry: { target, colorIndex }, official, rate }) => ({
+        value: [rate],
+        tooltip: tooltipPanel(
+          t('analytics.benchmarks.official_point_label', {
+            model: modelDisplayName(target.model),
+            effort: target.effort,
+          }),
+          [
+            {
+              name: t('analytics.benchmarks.official'),
+              text: formatRate(rate),
+              color: seriesColor(palette, colorIndex),
+            },
+            ...[
+              ...(official.date
+                ? [
+                    t('analytics.benchmarks.official_date', {
+                      date: dateLabel(`${official.date}T12:00:00`, locale),
+                    }),
+                  ]
+                : []),
+              t('analytics.benchmarks.source', { source: official.source }),
+              t(
+                official.same_tasks
+                  ? 'analytics.benchmarks.official_same_tasks'
+                  : 'analytics.benchmarks.official_tasks',
+                { n: official.tasks }
+              ),
+            ].map((name) => ({ name, text: '', detail: true })),
+          ]
+        ),
+      })),
+    },
+  ];
+}
+
+/** A dotted line where the tasks or grading changed, named after the setup that starts there. */
+function setupLines(
+  series: TargetSeries[],
+  { t, locale, palette, compact }: ChartContext
+): Array<Record<string, unknown>> {
+  const spans = setupSpans(series);
+  if (spans.length < 2) return [];
+  const names = spans.map(({ set }) =>
+    t('analytics.benchmarks.setup_name', { suite: suiteName(set), n: set.task_count })
+  );
+  return [
+    {
+      id: 'setups',
+      name: t('analytics.benchmarks.setup_changed'),
+      type: 'custom',
+      z: 1,
+      encode: { x: 0, y: [] },
+      renderItem: ({ dataIndex, coordSys }: RangeParams, api: RangeApi) => {
+        const at = (index: number) =>
+          index === 0
+            ? coordSys.x
+            : index < spans.length
+              ? Math.round(api.coord([spans[index].start, 0])[0])
+              : coordSys.x + coordSys.width;
+        const x = at(dataIndex);
+        const room = at(dataIndex + 1) - x;
+        // An update of the same tasks needs no second name.
+        const name = names[dataIndex] === names[dataIndex - 1] ? '' : names[dataIndex];
+        return {
+          type: 'group',
+          children: [
+            ...(dataIndex > 0
+              ? [
+                  {
+                    type: 'line',
+                    shape: { x1: x, x2: x, y1: coordSys.y - 14, y2: coordSys.y + coordSys.height },
+                    style: { stroke: palette?.textTertiary, lineWidth: 1.5, lineDash: [2, 3] },
+                  },
+                ]
+              : []),
+            ...(name && room > 60
+              ? [
+                  {
+                    type: 'text',
+                    style: {
+                      // The phone's own axis label sits in the top left corner.
+                      x: x + (dataIndex > 0 ? 5 : compact ? 32 : 0),
+                      y: coordSys.y - 8,
+                      text: name,
+                      width: room - (dataIndex === 0 && compact ? 36 : 10),
+                      overflow: 'truncate',
+                      align: 'left',
+                      verticalAlign: 'middle',
+                      fill: palette?.textSecondary,
+                      fontSize: 11,
+                    },
+                  },
+                ]
+              : []),
+            {
+              type: 'rect',
+              shape: {
+                x: x - 5,
+                y: coordSys.y - 16,
+                width: dataIndex > 0 ? 10 : 0,
+                height: coordSys.height + 16,
+              },
+              style: { fill: 'transparent' },
+            },
+          ],
+        };
+      },
+      data: spans.map(({ start, set }, index) => ({
+        value: [start],
+        tooltip: tooltipPanel(index > 0 ? t('analytics.benchmarks.setup_changed') : names[0], [
+          ...(index > 0
+            ? [
+                {
+                  name:
+                    names[index] === names[index - 1]
+                      ? t('analytics.benchmarks.setup_updated')
+                      : `${names[index - 1]} → ${names[index]}`,
+                  text: '',
+                },
+              ]
+            : []),
+          {
+            name: t('analytics.benchmarks.setup_first_run', {
+              date: dateLabel(set.started_at, locale),
+            }),
+            text: '',
+            detail: true,
+          },
+        ]),
+      })),
+    },
+  ];
 }
 
 const officialRates = (series: TargetSeries[]) =>
@@ -408,7 +625,13 @@ export function scoreHistoryOption(
 ): EChartsCoreOption {
   const { t, locale } = context;
   return {
-    grid: { left: 8, right: 16, top: 16, bottom: 8, containLabel: true },
+    grid: {
+      left: 8,
+      right: 16,
+      top: 24,
+      bottom: 8,
+      containLabel: true,
+    },
     tooltip: pointTooltip,
     xAxis: dateAxis(locale),
     yAxis: scoreAxis([
@@ -428,7 +651,8 @@ export function scoreHistoryOption(
         ],
         context
       ),
-      ...(showPublic ? officialLines(series, context) : []),
+      ...setupLines(series, context),
+      ...(showPublic ? officialLines(series, context, 'left') : []),
     ],
   };
 }
@@ -448,7 +672,7 @@ export function tradeoffOption(
 ): EChartsCoreOption {
   const { t, locale, palette, compact } = context;
   const points = series.flatMap((entry) => {
-    const summary = summarizeSeries(entry.points);
+    const summary = summarizeSeries(currentPoints(entry));
     const x = summary.metrics[metric];
     // A logarithmic axis has no zero.
     if (x === null || (logScale && x <= 0) || summary.rate === null) return [];
@@ -472,7 +696,13 @@ export function tradeoffOption(
         ? { min: 1, max: 10 }
         : { min: 0, max: 1 };
   return {
-    grid: { left: 8, right: 100, top: 24, bottom: 28, containLabel: true },
+    grid: {
+      left: 8,
+      right: 16,
+      top: 24,
+      bottom: 28,
+      containLabel: true,
+    },
     tooltip: pointTooltip,
     xAxis: {
       type: logScale ? 'log' : 'value',
@@ -544,7 +774,7 @@ export function tradeoffOption(
             };
           }),
       })),
-      ...(showPublic ? officialLines(series, context, xExtent) : []),
+      ...(showPublic ? officialLines(series, context, 'right') : []),
       ...(showPareto
         ? [
             {
@@ -568,7 +798,7 @@ export function metricHistoryOption(
 ): EChartsCoreOption {
   const { t, locale } = context;
   return {
-    grid: { left: 8, right: 16, top: 16, bottom: 8, containLabel: true },
+    grid: { left: 8, right: 16, top: 24, bottom: 8, containLabel: true },
     tooltip: pointTooltip,
     xAxis: dateAxis(locale),
     yAxis: {
@@ -577,13 +807,16 @@ export function metricHistoryOption(
       splitNumber: 4,
       axisLabel: { formatter: (value: number) => formatMetric(metric, value, locale) },
     },
-    series: rangeSeries(
-      buildModelRanges(series, (result) => metricValue(result, metric)),
-      (value) => formatMetric(metric, value, locale),
-      () => [],
-      context,
-      t(`analytics.benchmarks.metric_${metric}`)
-    ),
+    series: [
+      ...rangeSeries(
+        buildModelRanges(series, (result) => metricValue(result, metric)),
+        (value) => formatMetric(metric, value, locale),
+        () => [],
+        context,
+        t(`analytics.benchmarks.metric_${metric}`)
+      ),
+      ...setupLines(series, context),
+    ],
   };
 }
 

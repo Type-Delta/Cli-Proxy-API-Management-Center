@@ -107,6 +107,7 @@
   --viz-failure: #c84455;
   // Data-only neutral hue. The chrome greys (--primary-active) read as "disabled" when a
   // whole grid is painted with them, so volume ramps use this desaturated blue instead.
+  --viz-caution: #c98a00;
   --viz-neutral: #3f6493;
 
   // Theme-specific categorical colors: blue, emerald, violet, amber, cyan, then ranking hues.
@@ -350,6 +351,7 @@
   // Luminous semantic markers stay distinguishable on dark chart surfaces.
   --viz-success: #55d3a3;
   --viz-failure: #f07b82;
+  --viz-caution: #f0c04f;
   --viz-neutral: #88b0dc;
 
   // Matching hues with luminous, controlled lightness on dark cards.
@@ -448,17 +450,30 @@ $palettes: (
 // Layout tweaks a palette needs on top of its colours, passed as keyword arguments.
 $palette-options: (
   // Grey page and purple cards, with a darker grey sidebar.
-  'mashu': (swap-surfaces: true, sidebar: #232324),
+  'mashu': (
+      swap-surfaces: true,
+      sidebar: #232324,
+    ),
   // Terra's accent is green, so success moves to teal to stay distinct.
-  'terra': (success-base: #2dd4bf),
+  'terra': (
+      success-base: #2dd4bf,
+    ),
   // Fledgling's pink accent is a light red: failures go orange and amber moves to yellow.
-  'fledgling': (failure-base: #ff7d27, amber-base: #facc15),
+  'fledgling': (
+      failure-base: #ff7d27,
+      amber-base: #facc15,
+    ),
   // Lilac Mist's magenta accent sits near the default crimson; chart failures use its coral error.
-  'lilac-mist': (failure-base: #ff6f69),
+  'lilac-mist': (
+      failure-base: #ff6f69,
+    )
 );
 
 @each $name, $colors in $palettes {
-  $options: map.get($palette-options, $name) or (swap-surfaces: false);
+  $options: map.get($palette-options, $name) or
+    (
+      swap-surfaces: false,
+    );
   [data-palette='#{$name}'] {
     @include palette.palette($colors..., $options...);
   }

@@ -3,6 +3,7 @@ import {
   buildCaseMatrix,
   buildModelRanges,
   buildTargetSeries,
+  currentPoints,
   describeCase,
   entryTargetIds,
   estimateRunCost,
@@ -12,6 +13,7 @@ import {
   runnerTokenWarningKey,
   scoreAxisRange,
   scoreChanges,
+  setupSpans,
   summarizeModels,
   summarizeSeries,
   type TargetSeries,
@@ -139,6 +141,8 @@ describe('benchmark results model', () => {
     expect(estimateRunCost(data, [target.id, 'other'], 10)).toEqual({ cost: 30, unknown: 1 });
     expect(estimateRunCost(data, ['other'], 10)).toBeNull();
     expect(estimateRunCost(null, [], 10)).toBeNull();
+    // No runner has listed its tasks yet, which must not read as a free run.
+    expect(estimateRunCost(data, [target.id], 0)).toBeNull();
   });
 
   test('names one target per effort the way CPA does', () => {
@@ -317,11 +321,55 @@ test('score axes skip the range below every score', () => {
   expect(scoreAxisRange([])).toEqual({ min: 0, interval: 20 });
 });
 
-test('leaves out runs of another version of the tasks', () => {
+test('keeps runs of earlier tasks but compares only the current ones', () => {
   const [older, ...rest] = data.sets;
   const changed = { ...data, sets: [{ ...older, suite_revision: 'older-suite' }, ...rest] };
-  const ids = (value: typeof data) =>
-    buildTargetSeries(value, 'all', NOW)[0].points.map(({ set }) => set.id);
-  expect(ids(data)).toContain(older.id);
-  expect(ids(changed)).toEqual(ids(data).filter((id) => id !== older.id));
+  const [series] = buildTargetSeries(changed, 'all', NOW);
+  expect(series.points.map(({ set }) => set.id)).toContain(older.id);
+  expect(currentPoints(series).map(({ set }) => set.id)).not.toContain(older.id);
+  expect(scoreChanges([series])[0].first?.dates[0]).not.toBe(older.started_at);
+  expect(setupSpans([series]).map(({ set }) => set.id)).toEqual([older.id, 'one']);
+  expect(summarizeModels([series])[0].outdated).toBeNull();
+  // A model that was removed before the tasks changed keeps its last score, marked as such.
+  const removed = { ...series, points: series.points.slice(0, 1) };
+  expect(summarizeModels([removed])[0]).toMatchObject({
+    outdated: { id: older.id },
+    current: { passed: 1, graded: 1 },
+  });
+});
+
+test('a model card leaves out efforts last run on earlier tasks', () => {
+  const [series] = buildTargetSeries(data, '30', NOW);
+  const [first] = series.points;
+  const score = { passed: 9, graded: 10 };
+  const stale: TargetSeries = {
+    ...series,
+    target: { ...target, id: 'stale', effort: 'low' },
+    points: [{ ...first, set: { ...first.set, suite_revision: 'older-suite' } }],
+    assessment: { ...series.assessment, status: 'drop', baseline: score, recent: score },
+  };
+  const fresh: TargetSeries = {
+    ...series,
+    assessment: { ...series.assessment, status: 'collecting', baseline: null, recent: null },
+  };
+  const { passed, graded } = currentPoints(fresh).slice(-1)[0].result;
+  expect(summarizeModels([stale, fresh])[0]).toMatchObject({
+    current: { passed, graded },
+    usual: null,
+    status: 'collecting',
+    outdated: null,
+  });
+});
+
+test('lists tasks that are no longer run after the current ones', () => {
+  const [series] = buildTargetSeries(data, '30', NOW);
+  const [first, second] = series.points;
+  const old = {
+    ...first,
+    set: { ...first.set, suite_revision: 'older-suite' },
+    result: { ...first.result, cases: [{ case: 'z', passed: 1, graded: 1, invalid: 0 }] },
+  };
+  const { rows } = buildCaseMatrix([old, second]);
+  expect(rows.at(-1)).toMatchObject({ name: 'z', earlier: true });
+  expect(rows[0].earlier).toBe(false);
 });

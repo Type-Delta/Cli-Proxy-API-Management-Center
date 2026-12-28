@@ -443,6 +443,8 @@
   // across, so 6px * sqrt(2) along the bar repeats without a visible jump.
   [data-kind='running'],
   [data-kind='settling'] {
+    --stripe: var(--viz-neutral);
+
     position: relative;
     overflow: hidden;
 
@@ -451,8 +453,8 @@
       inset: 0 0 0 -9px;
       background: repeating-linear-gradient(
         135deg,
-        var(--viz-neutral) 0 3px,
-        color-mix(in srgb, var(--viz-neutral) 35%, transparent) 3px 6px
+        var(--stripe) 0 3px,
+        color-mix(in srgb, var(--stripe) 35%, transparent) 3px 6px
       );
       content: '';
       animation: candyStripes 0.7s linear infinite;
@@ -461,6 +463,11 @@
         animation: none;
       }
     }
+  }
+
+  // The model is done; only its cost records are still on the way.
+  [data-kind='settling'] {
+    --stripe: var(--viz-caution);
   }
 
   [data-kind='waiting'] {
@@ -542,6 +549,19 @@
 
   td {
     padding: 0;
+  }
+}
+
+.matrix .matrixModel {
+  vertical-align: bottom;
+
+  img {
+    margin-right: 6px;
+    vertical-align: -3px;
+  }
+
+  small {
+    display: block;
   }
 }
 
@@ -695,6 +715,13 @@
 
   .field[data-wide] {
     min-width: 0;
+  }
+
+  input:disabled {
+    border-color: transparent;
+    background: var(--viz-empty-cell);
+    color: var(--text-secondary);
+    cursor: not-allowed;
   }
 }
 
@@ -1224,6 +1251,10 @@
   color: var(--text-secondary);
   font-size: 11px;
   font-weight: 500;
+
+  > [data-kind='settling'] {
+    color: var(--warning-text);
+  }
 }
 
 .badgeTip {

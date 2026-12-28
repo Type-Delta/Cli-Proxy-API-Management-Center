@@ -126,9 +126,9 @@ export function BenchmarkSetup() {
                 estimate={estimateRunCost(
                   results.data,
                   settings.models.filter(({ scheduled }) => scheduled).flatMap(entryTargetIds),
-                  Math.min(settings.task_count, status.runner.task_count || settings.task_count) *
-                    settings.repeats
+                  status.runner.task_count * settings.repeats
                 )}
+                taskCount={status.runner.task_count}
               />
               <div className={styles.stack}>
                 <CredentialsCard settings={settings} onChange={setDraft} />
@@ -453,14 +453,14 @@ function StatusCard({
                     )}
                   >
                     <LoadingSpinner size={13} />
-                    {[
-                      entry.running > 0 &&
-                        t('analytics.benchmarks.running_count', { n: entry.running }),
-                      entry.settling > 0 &&
-                        t('analytics.benchmarks.settling_count', { n: entry.settling }),
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
+                    {entry.running > 0 && (
+                      <span>{t('analytics.benchmarks.running_count', { n: entry.running })}</span>
+                    )}
+                    {entry.settling > 0 && (
+                      <span data-kind="settling">
+                        {t('analytics.benchmarks.settling_count', { n: entry.settling })}
+                      </span>
+                    )}
                   </span>
                 )}
               </span>
@@ -719,15 +719,17 @@ function ScheduleCard({
   settings,
   onChange,
   estimate,
+  taskCount,
 }: {
   settings: BenchmarkSettings;
   onChange: (settings: BenchmarkSettings) => void;
   estimate: ReturnType<typeof estimateRunCost>;
+  /** Tasks in the connected runner's suite; 0 before one has connected. */
+  taskCount: number;
 }) {
   const { t, i18n } = useTranslation();
   const number = (
-    field:
-      'interval_days' | 'task_count' | 'repeats' | 'concurrency' | 'drop_percent' | 'max_cost_usd',
+    field: 'interval_days' | 'repeats' | 'concurrency' | 'drop_percent' | 'max_cost_usd',
     min: number,
     max: number,
     hint?: string
@@ -751,7 +753,7 @@ function ScheduleCard({
   const zones = TIME_ZONES.includes(settings.time_zone)
     ? TIME_ZONES
     : [settings.time_zone, ...TIME_ZONES];
-  const attempts = settings.task_count * settings.repeats;
+  const attempts = taskCount * settings.repeats;
   return (
     <AnalyticsCard title={t('analytics.benchmarks.schedule')}>
       <div className={styles.formGrid}>
@@ -774,7 +776,12 @@ function ScheduleCard({
             options={zones.map((zone) => ({ value: zone, label: zone }))}
           />
         </label>
-        {number('task_count', 1, 50, t('analytics.benchmarks.task_count_hint'))}
+        <Input
+          label={t('analytics.benchmarks.task_count')}
+          hint={t('analytics.benchmarks.task_count_hint')}
+          value={taskCount || '—'}
+          disabled
+        />
         {number('repeats', 1, 10, t('analytics.benchmarks.repeats_hint'))}
         {number('concurrency', 1, 8, t('analytics.benchmarks.concurrency_hint'))}
         <Input
@@ -798,7 +805,7 @@ function ScheduleCard({
         {number('max_cost_usd', 0, 100_000, t('analytics.benchmarks.max_cost_usd_hint'))}
       </div>
       <p className={styles.note}>
-        {t('analytics.benchmarks.attempts_summary', { n: attempts })}{' '}
+        {attempts > 0 && `${t('analytics.benchmarks.attempts_summary', { n: attempts })} `}
         {estimate
           ? t('analytics.benchmarks.estimate', {
               cost: formatCost(estimate.cost, i18n.resolvedLanguage),

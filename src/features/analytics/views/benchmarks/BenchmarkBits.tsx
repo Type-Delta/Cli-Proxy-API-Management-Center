@@ -4,7 +4,7 @@ import { IconAlertTriangle } from '@/components/ui/icons';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { resolveModelLogo } from '../leaderboard/mascots';
 import { formatRate } from './benchmarkCharts';
-import { passRate, type ModelSummary } from './benchmarkModel';
+import { passRate, suiteName, type ModelSummary } from './benchmarkModel';
 import styles from './Benchmarks.module.scss';
 
 export function ModelLogo({ model, size = 18 }: { model: string; size?: number }) {
@@ -36,7 +36,7 @@ const ASSESSMENT_CLASS: Record<BenchmarkAssessment['status'], string> = {
 /** Shows a model's most serious status; the tooltip lists the efforts that have it. */
 export function AssessmentBadge({ summary }: { summary: ModelSummary }) {
   const { t } = useTranslation();
-  const { status, statusEfforts, effortCount, benching } = summary;
+  const { status, statusEfforts, effortCount, benching, outdated } = summary;
   if (benching) {
     return (
       <Tooltip
@@ -57,6 +57,21 @@ export function AssessmentBadge({ summary }: { summary: ModelSummary }) {
           {t('analytics.benchmarks.status_benching')}
         </span>
       </Tooltip>
+    );
+  }
+  if (outdated) {
+    return (
+      <span
+        className={`${styles.badge} ${styles.badgeNeutral}`}
+        title={t('analytics.benchmarks.status_outdated_hint', {
+          setup: t('analytics.benchmarks.setup_name', {
+            suite: suiteName(outdated),
+            n: outdated.task_count,
+          }),
+        })}
+      >
+        {t('analytics.benchmarks.status_outdated')}
+      </span>
     );
   }
   const detail = statusEfforts

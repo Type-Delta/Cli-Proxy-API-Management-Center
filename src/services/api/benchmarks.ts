@@ -136,7 +136,6 @@ const normalizeSettings = (value: unknown): BenchmarkSettings => {
     interval_days: nonNegative(raw.interval_days, 7),
     start_time: text(raw.start_time) || '03:00',
     time_zone: text(raw.time_zone) || 'UTC',
-    task_count: nonNegative(raw.task_count, 50),
     repeats: nonNegative(raw.repeats, 1),
     concurrency: nonNegative(raw.concurrency, 1),
     task_headroom_mb: Math.min(16_384, nonNegative(raw.task_headroom_mb, 2_048)),
