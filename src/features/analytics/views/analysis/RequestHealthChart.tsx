@@ -7,7 +7,6 @@ import type { RequestHealthResponse } from '@/types';
 import { errorClassExplanation, errorSubclassLabel } from '../../errorClass';
 import { AnalyticsChart } from '../../components/AnalyticsChart';
 import { formatDateTime, formatNumber, formatPercent } from '../../components/analyticsFormatting';
-import { ChartEventsToggle } from '../../timeline/ChartEventsToggle';
 import { MARKER_LABEL_CLEARANCE } from '../../timeline/chartMarkers';
 import { CHART_CPA_DOWNTIME, CHART_INCIDENTS, useChartEvents } from '../../timeline/useChartEvents';
 import { AnalysisCard } from './AnalysisCard';
@@ -174,7 +173,7 @@ export function RequestHealthChart({
 
   return (
     <AnalysisCard
-      title={t('analytics.request_health.title', { defaultValue: 'Request health' })}
+      title={t('analytics.request_health.title', { defaultValue: 'Provider error' })}
       description={t('analytics.request_health.description', {
         defaultValue: 'Share of requests that failed because of the provider, by cause.',
       })}
@@ -185,22 +184,19 @@ export function RequestHealthChart({
       onRetry={onRetry}
       hasData={stack?.points.some((point) => point.rates !== null) ?? false}
       emptyDescription={t('analytics.request_health.empty', {
-        defaultValue: 'Request health will appear after provider attempts are recorded.',
+        defaultValue: 'Provider error data will appear after provider attempts are recorded.',
       })}
       extra={
-        <>
-          <ChartEventsToggle {...timeline} />
-          <Select
-            value={series?.model ?? OVERALL_KEY}
-            options={(data?.series ?? []).map((item) => ({
-              value: item.model ?? OVERALL_KEY,
-              label: item.model ?? overall,
-            }))}
-            onChange={setModel}
-            ariaLabel={t('analytics.request_health.models', { defaultValue: 'Model' })}
-            size="sm"
-          />
-        </>
+        <Select
+          value={series?.model ?? OVERALL_KEY}
+          options={(data?.series ?? []).map((item) => ({
+            value: item.model ?? OVERALL_KEY,
+            label: item.model ?? overall,
+          }))}
+          onChange={setModel}
+          ariaLabel={t('analytics.request_health.models', { defaultValue: 'Model' })}
+          size="sm"
+        />
       }
     >
       {stack ? (

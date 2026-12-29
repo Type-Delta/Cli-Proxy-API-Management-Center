@@ -167,9 +167,9 @@
   "analytics": {
     "request_health": {
       "overall": "전체",
-      "title": "요청 상태",
+      "title": "제공자 오류",
       "description": "제공자 문제로 실패한 요청의 비율을 원인별로 표시합니다.",
-      "empty": "공급자 시도가 기록되면 요청 상태가 표시됩니다.",
+      "empty": "공급자 시도가 기록되면 제공자 오류 데이터가 표시됩니다.",
       "models": "모델",
       "chart_summary": "시간별 공급자 실패율",
       "forecast_caption": "옅은 영역: 향후 24시간의 대략적인 추정",
@@ -191,8 +191,10 @@
       "empty": "이 범위에 실패한 요청이 없습니다.",
       "total": "개 오류, 전체 요청의 {{share}}",
       "more_events": "더 보기",
+      "less_events": "접기",
       "open_events": "이벤트에서 {{total}}개 모두 보기",
       "more_classes": "{{total}}개 더 보기",
+      "less_classes": "접기",
       "no_message": "기록된 메시지 없음",
       "no_events": "이 오류에 남아 있는 이벤트가 없습니다.",
       "compacted": "{{cutoff}} 이전 메시지는 더 이상 보관되지 않습니다."
@@ -2138,6 +2140,8 @@
         "benchmark_published_suite": "벤치마크 공개",
         "provider_outage": "서비스 장애",
         "provider_overload": "과부하",
+        "provider_auth_rejected": "인증 거부",
+        "provider_service_denied": "서비스 거부",
         "provider_limits_changed": "한도 변경",
         "cpa_config_changed": "설정 변경",
         "cpa_updated": "CPA 업데이트",

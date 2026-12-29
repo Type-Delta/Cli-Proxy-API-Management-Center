@@ -72,12 +72,20 @@ export interface TimelineLabels {
 export interface TimelineView {
   from: number;
   to: number;
+  zoom: number;
+  center: number;
+  fitted: boolean;
   /** Events in view, where no panel covers them. */
   count: number;
   canZoomIn: boolean;
   canZoomOut: boolean;
   /** Sources that had not started recording at some time in view. */
   unrecorded: TimelineCoverage[];
+}
+
+export interface TimelineHover {
+  mark: TimelineMark;
+  rect: DOMRect;
 }
 
 export interface TimelineCallbacks {
@@ -90,6 +98,8 @@ export interface TimelineCallbacks {
   onNeed: (marks: TimelineMark[]) => void;
   /** The event or group the keyboard moved to. */
   onFocus: (group: TimelineGroup) => void;
+  /** Pointer entered or left a single-event card. */
+  onHover?: (hover: TimelineHover | null) => void;
 }
 
 export interface TimelineSpan {
@@ -180,6 +190,7 @@ export function createTimeline({
   styles,
   labels: initialLabels,
   callbacks,
+  initialView,
 }: {
   host: HTMLElement;
   overview: HTMLElement;
@@ -188,8 +199,10 @@ export function createTimeline({
   styles: Record<string, string>;
   labels: TimelineLabels;
   callbacks: TimelineCallbacks;
+  initialView?: { zoom: number; center: number; fitted: boolean } | null;
 }) {
   let labels = initialLabels;
+  let pendingInitialView = initialView ?? null;
 
   const el = <K extends keyof HTMLElementTagNameMap>(
     tag: K,
@@ -879,7 +892,6 @@ export function createTimeline({
     kind.textContent = content.kind;
     time.textContent = content.time;
     card.main.setAttribute('aria-label', content.name);
-    card.main.title = content.title;
     card.root.dataset.critical = String(mark.severity === 'critical');
     card.root.style.setProperty(
       '--event',
@@ -1115,6 +1127,9 @@ export function createTimeline({
     callbacks.onView({
       from,
       to: Math.max(from, to),
+      zoom: scale.zoom,
+      center: scale.toTime(camera + freeAt(0.5)),
+      fitted: showsAll(),
       count: countUpTo(starts, to) - countUpTo(starts, from - 1),
       canZoomIn: scale.zoom < MAX_ZOOM * 0.999,
       canZoomOut: !atFit(),
@@ -1502,16 +1517,55 @@ export function createTimeline({
     invalidate();
   }
 
+  let hoveredCard: Card | null = null;
+  function clearHover() {
+    if (!hoveredCard) return;
+    hoveredCard = null;
+    callbacks.onHover?.(null);
+  }
+  function onLayerPointerOver(event: PointerEvent) {
+    if (event.pointerType === 'touch' || gesture) return;
+    const main = (event.target as Element).closest?.(`.${styles.cardMain}`);
+    const root = main?.closest?.(`.${styles.card}`);
+    const card = root && cardOf.get(root);
+    if (!card || card.merged) {
+      clearHover();
+      return;
+    }
+    if (card === hoveredCard) return;
+    hoveredCard = card;
+    const mark = marks[card.node.first];
+    if (mark) callbacks.onHover?.({ mark, rect: card.root.getBoundingClientRect() });
+  }
+  function onLayerPointerOut(event: PointerEvent) {
+    if (!hoveredCard) return;
+    const next = event.relatedTarget as Element | null;
+    if (next && hoveredCard.main.contains(next)) return;
+    clearHover();
+  }
+
   const listeners = new AbortController();
   const { signal } = listeners;
-  host.addEventListener('pointerdown', onPointerDown, { signal });
+  host.addEventListener('pointerdown', (event) => {
+    clearHover();
+    onPointerDown(event);
+  }, { signal });
   host.addEventListener('pointermove', onPointerMove, { signal });
   host.addEventListener('pointerup', onPointerUp, { signal });
   host.addEventListener('pointercancel', onPointerUp, { signal });
-  host.addEventListener('wheel', onWheel, { passive: false, signal });
+  host.addEventListener('wheel', (event) => {
+    clearHover();
+    onWheel(event);
+  }, { passive: false, signal });
   host.addEventListener('keydown', onKeyDown, { signal });
-  host.addEventListener('click', onClick, { signal });
+  host.addEventListener('click', (event) => {
+    clearHover();
+    onClick(event);
+  }, { signal });
   host.addEventListener('focusin', onFocusIn, { signal });
+  layer.addEventListener('pointerover', onLayerPointerOver, { signal });
+  layer.addEventListener('pointerout', onLayerPointerOut, { signal });
+  layer.addEventListener('pointerleave', clearHover, { signal });
   // Browsers scroll a clipped box to show focus; the camera does that here.
   host.addEventListener('scroll', () => host.scrollTo(0, 0), { signal });
   overview.addEventListener('pointerdown', onOverview, { signal });
@@ -1617,8 +1671,16 @@ export function createTimeline({
       measure();
       findFit();
       scale = createScale(points, scale.zoom);
-      if (fitted) fitNow();
-      else setView(scale.zoom, middle, freeAt(0.5));
+      if (pendingInitialView) {
+        const saved = pendingInitialView;
+        pendingInitialView = null;
+        if (saved.fitted) fitNow();
+        else setView(limitZoom(saved.zoom), saved.center, freeAt(0.5));
+      } else if (fitted) {
+        fitNow();
+      } else {
+        setView(scale.zoom, middle, freeAt(0.5));
+      }
       relayout();
       drawOverview();
       if (wanted) flyTo(wanted);

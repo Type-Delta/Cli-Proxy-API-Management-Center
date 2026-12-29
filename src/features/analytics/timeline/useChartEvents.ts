@@ -5,41 +5,8 @@ import { timelineApi } from '@/services/api/timeline';
 import type { TimelineEvent, TimelineFilters, TimelineQuery } from '@/types/timeline';
 import { AnalyticsShellContext } from '../AnalyticsShellContext';
 
-const STORAGE_KEY = 'analytics-chart-events';
 const CACHE_MS = 60_000;
 const NO_EVENTS: readonly TimelineEvent[] = [];
-const subscribers = new Set<() => void>();
-const subscribePreference = (listener: () => void) => {
-  subscribers.add(listener);
-  const onStorage = (event: StorageEvent) => {
-    if (event.key === STORAGE_KEY || event.key === null) {
-      preference = readPreference();
-      listener();
-    }
-  };
-  window.addEventListener('storage', onStorage);
-  return () => {
-    subscribers.delete(listener);
-    window.removeEventListener('storage', onStorage);
-  };
-};
-const readPreference = () => {
-  try {
-    return localStorage.getItem(STORAGE_KEY) !== 'off';
-  } catch {
-    return true;
-  }
-};
-let preference = readPreference();
-const toggle = () => {
-  preference = !preference;
-  try {
-    localStorage.setItem(STORAGE_KEY, preference ? 'on' : 'off');
-  } catch {
-    // The preference still applies to other charts in this tab.
-  }
-  subscribers.forEach((listener) => listener());
-};
 
 type ChartEventFilters = Omit<TimelineFilters, 'start' | 'end'>;
 type CacheEntry = { expires: number; promise: Promise<readonly TimelineEvent[]> };
@@ -110,11 +77,6 @@ export function useChartEvents({
   filters?: ChartEventFilters | readonly ChartEventFilters[];
   enabled?: boolean;
 }) {
-  const visible = useSyncExternalStore(
-    subscribePreference,
-    () => preference,
-    () => true
-  );
   const revision = useSyncExternalStore(subscribeConnection, getRevision, getRevision);
   const shell = useContext(AnalyticsShellContext);
   // The shell wraps Quota too, but only loads its own capabilities on Analytics routes.
@@ -152,8 +114,13 @@ export function useChartEvents({
     supported !== false && result?.query === query && result.revision === revision
       ? result.events
       : NO_EVENTS;
-  return { events: visible ? matched : NO_EVENTS, hasEvents: matched.length > 0, visible, toggle };
+  return { events: matched, hasEvents: matched.length > 0 };
 }
 
-export const CHART_INCIDENTS = ['provider.outage', 'provider.overload'];
+export const CHART_INCIDENTS = [
+  'provider.outage',
+  'provider.overload',
+  'provider.auth_rejected',
+  'provider.service_denied',
+];
 export const CHART_CPA_DOWNTIME = ['cpa.restarted', 'cpa.unclean_stop', 'cpa.updated'];

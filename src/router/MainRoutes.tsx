@@ -23,6 +23,7 @@ import { AnalyticsErrorBoundary } from '@/features/analytics/AnalyticsErrorBound
 import { AnalyticsSkeleton } from '@/features/analytics/AnalyticsSkeleton';
 import { AnalyticsContentPortal } from '@/features/analytics/AnalyticsShell';
 import { ANALYTICS_PAGES, analyticsPageRedirectTarget } from '@/features/analytics/navigation';
+import { readBenchmarkTab } from '@/features/analytics/views/benchmarks/benchmarkStorage';
 import { leaderboardRedirectTarget } from '@/features/analytics/query';
 import type { ManagementScope } from '@/types';
 import { isPathAllowedForScope, READ_ONLY_HOME } from './sessionAccess';
@@ -60,10 +61,13 @@ function AnalyticsPageRedirect({
   page: import('@/features/analytics/navigation').AnalyticsPage;
 }) {
   const location = useLocation();
+  const rememberedBenchmark = page === 'benchmarks' ? readBenchmarkTab() : null;
   return (
     <Navigate
       to={{
-        pathname: analyticsPageRedirectTarget(page),
+        pathname: rememberedBenchmark
+          ? `/analytics/${rememberedBenchmark}`
+          : analyticsPageRedirectTarget(page),
         search: location.search,
         hash: location.hash,
       }}

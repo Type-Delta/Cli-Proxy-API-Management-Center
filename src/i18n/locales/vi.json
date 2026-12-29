@@ -167,9 +167,9 @@
   "analytics": {
     "request_health": {
       "overall": "Tổng thể",
-      "title": "Tình trạng yêu cầu",
+      "title": "Lỗi nhà cung cấp",
       "description": "Tỷ lệ yêu cầu thất bại do nhà cung cấp, theo nguyên nhân.",
-      "empty": "Tình trạng yêu cầu sẽ xuất hiện sau khi ghi nhận lần gọi nhà cung cấp.",
+      "empty": "Dữ liệu lỗi nhà cung cấp sẽ xuất hiện sau khi ghi nhận lần gọi nhà cung cấp.",
       "models": "Mô hình",
       "chart_summary": "Tỷ lệ lỗi nhà cung cấp theo thời gian",
       "forecast_caption": "Vùng nhạt: ước tính sơ bộ cho 24 giờ tới",
@@ -191,8 +191,10 @@
       "empty": "Không có yêu cầu thất bại trong khoảng này.",
       "total": "lỗi, chiếm {{share}} tổng yêu cầu",
       "more_events": "Hiện thêm",
+      "less_events": "Thu gọn",
       "open_events": "Xem tất cả {{total}} trong Sự kiện",
       "more_classes": "Hiện thêm {{total}}",
+      "less_classes": "Thu gọn",
       "no_message": "Không ghi nhận thông báo",
       "no_events": "Không còn sự kiện nào cho lỗi này.",
       "compacted": "Thông báo trước {{cutoff}} không còn được lưu."
@@ -2138,6 +2140,8 @@
         "benchmark_published_suite": "Phát hành bộ đo chuẩn",
         "provider_outage": "Gián đoạn dịch vụ",
         "provider_overload": "Quá tải",
+        "provider_auth_rejected": "Xác thực bị từ chối",
+        "provider_service_denied": "Dịch vụ bị từ chối",
         "provider_limits_changed": "Đổi giới hạn",
         "cpa_config_changed": "Đổi cấu hình",
         "cpa_updated": "Cập nhật CPA",

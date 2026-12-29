@@ -393,28 +393,56 @@ export function QuotaPage() {
     };
   }, [disableControls, loadFiles]);
 
+  const hasLoadedQuota = loadedCount > 0 || attentionCount > 0;
   useEffect(() => {
-    if (disableControls || loading || batchLoading || filesGeneration !== sessionGeneration) return;
+    if (
+      disableControls ||
+      loading ||
+      batchLoading ||
+      filesGeneration !== sessionGeneration ||
+      entries.length === 0
+    ) {
+      return;
+    }
+
+    const isStale = () => {
+      if (lastLoadedAt === null) return hasLoadedQuota;
+      return Date.now() - lastLoadedAt >= QUOTA_AUTO_REFRESH_MS;
+    };
 
     const refreshIfStale = () => {
-      if (document.visibilityState !== 'visible' || loading || batchLoading) return;
-      if (lastLoadedAt === null || Date.now() - lastLoadedAt < QUOTA_AUTO_REFRESH_MS) return;
+      if (document.visibilityState !== 'visible') return;
+      if (!isStale()) return;
       void loadQuota(entries);
     };
-    const timer = window.setInterval(refreshIfStale, 30_000);
+
+    if (isStale() && document.visibilityState === 'visible') {
+      void loadQuota(entries);
+      return;
+    }
+
+    const remainingMs =
+      lastLoadedAt === null
+        ? QUOTA_AUTO_REFRESH_MS
+        : Math.max(1_000, QUOTA_AUTO_REFRESH_MS - (Date.now() - lastLoadedAt));
+    const timer = window.setTimeout(refreshIfStale, remainingMs);
     const onVisibilityChange = () => {
       if (document.visibilityState === 'visible') refreshIfStale();
     };
+    const onFocus = () => refreshIfStale();
     document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('focus', onFocus);
     return () => {
-      window.clearInterval(timer);
+      window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('focus', onFocus);
     };
   }, [
     batchLoading,
     disableControls,
     entries,
     filesGeneration,
+    hasLoadedQuota,
     lastLoadedAt,
     loadQuota,
     loading,

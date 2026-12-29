@@ -1,9 +1,9 @@
 import type { ComponentType } from 'react';
 import {
   IconCloud,
-  IconGauge,
+  IconFlaskConical,
+  IconLayers,
   IconServer,
-  IconSparkles,
   IconTag,
   type IconProps,
 } from '@/components/ui/icons';
@@ -14,10 +14,10 @@ export const TIMELINE_CLASS_META: Record<
   TimelineClass,
   { token: string; Icon: ComponentType<IconProps> }
 > = {
-  market: { token: '--viz-cat-3', Icon: IconSparkles },
-  benchmark: { token: '--viz-cat-1', Icon: IconGauge },
-  provider: { token: '--viz-cat-4', Icon: IconCloud },
-  cpa: { token: '--viz-cat-2', Icon: IconServer },
+  market: { token: '--viz-cat-2', Icon: IconLayers },
+  benchmark: { token: '--viz-cat-1', Icon: IconFlaskConical },
+  provider: { token: '--viz-failure', Icon: IconCloud },
+  cpa: { token: '--viz-cat-3', Icon: IconServer },
   other: { token: '--viz-cat-other', Icon: IconTag },
 };
 

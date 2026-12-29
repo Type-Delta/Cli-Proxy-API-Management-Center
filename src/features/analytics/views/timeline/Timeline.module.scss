@@ -1415,3 +1415,124 @@
     transform: none;
   }
 }
+
+/* ---------- Rich hover tooltip ---------- */
+
+.hoverTooltip {
+  position: fixed;
+  z-index: 1200;
+  pointer-events: none;
+  max-width: 340px;
+  min-width: 220px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--floating-surface, var(--bg-primary));
+  color: var(--text-primary);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.24);
+  font-size: 12px;
+  line-height: 1.45;
+  transition: opacity 0.1s ease;
+}
+
+.hoverEyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  margin-bottom: 3px;
+}
+
+.hoverSeverity {
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 650;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+
+  &[data-severity='warning'] {
+    color: var(--warning-text);
+  }
+
+  &[data-severity='critical'] {
+    color: var(--viz-failure);
+  }
+}
+
+.hoverTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.hoverKind {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.hoverTime {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.hoverSummary {
+  margin: 6px 0 0;
+  color: var(--text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.hoverFacts {
+  margin: 7px 0 0;
+  padding-top: 7px;
+  border-top: 1px solid color-mix(in srgb, var(--border-color) 75%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+
+  > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  dt {
+    color: var(--text-tertiary);
+    flex-shrink: 0;
+    &::first-letter {
+      text-transform: uppercase;
+    }
+  }
+
+  dd {
+    margin: 0;
+    color: var(--text-primary);
+    text-align: right;
+    word-break: break-word;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.hoverChanges {
+  margin: 7px 0 0;
+  padding: 7px 0 0 14px;
+  border-top: 1px solid color-mix(in srgb, var(--border-color) 75%, transparent);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+
+  li + li {
+    margin-top: 2px;
+  }
+}
+
+.hoverMore {
+  list-style: none;
+  margin-left: -14px;
+  color: var(--text-tertiary);
+}

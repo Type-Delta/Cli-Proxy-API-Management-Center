@@ -226,7 +226,11 @@ $card-surface: color-mix(in srgb, var(--bg-primary) 82%, transparent);
 .unblock {
   order: 5;
   margin-left: auto;
-  color: var(--text-tertiary);
+  color: var(--error-color);
+
+  span {
+    color: inherit;
+  }
 }
 
 .secondaryRow {

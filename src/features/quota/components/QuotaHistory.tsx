@@ -5,7 +5,6 @@ import { AnalyticsChart } from '@/features/analytics/components/AnalyticsChart';
 import { escapeHtml, type AxisTooltipParam } from '@/features/analytics/components/chartTheme';
 import { formatDateTime } from '@/features/analytics/components/analyticsFormatting';
 import { useAnalysisPalette } from '@/features/analytics/views/analysis/useAnalysisPalette';
-import { ChartEventsToggle } from '@/features/analytics/timeline/ChartEventsToggle';
 import { MARKER_LABEL_CLEARANCE } from '@/features/analytics/timeline/chartMarkers';
 import { useChartEvents } from '@/features/analytics/timeline/useChartEvents';
 import { apiClient } from '@/services/api/client';
@@ -382,7 +381,6 @@ export function QuotaHistory({
             </dd>
           </div>
         </dl>
-        <ChartEventsToggle {...timeline} />
       </header>
       <div className={styles.plot}>
         <AnalyticsChart

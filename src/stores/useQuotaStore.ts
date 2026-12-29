@@ -27,6 +27,7 @@ type QuotaUpdater<T> = T | ((prev: T) => T);
 
 interface QuotaStoreState {
   cacheGeneration: number;
+  lastLoadedAt: number | null;
   fileGenerations: Record<string, number>;
   antigravityQuota: Record<string, AntigravityQuotaState>;
   claudeQuota: Record<string, ClaudeQuotaState>;
@@ -69,6 +70,7 @@ interface QuotaStoreState {
   setPluginQuota: (updater: QuotaUpdater<Record<string, PluginQuotaState>>) => void;
   setXaiQuota: (updater: QuotaUpdater<Record<string, XaiQuotaState>>) => void;
   setZaiQuota: (updater: QuotaUpdater<Record<string, ZaiQuotaState>>) => void;
+  setLastLoadedAt: (timestamp: number | null) => void;
   clearQuotaCache: (names?: string[]) => void;
 }
 
@@ -81,6 +83,7 @@ const resolveUpdater = <T>(updater: QuotaUpdater<T>, prev: T): T => {
 
 export const useQuotaStore = create<QuotaStoreState>((set) => ({
   cacheGeneration: 0,
+  lastLoadedAt: null,
   fileGenerations: {},
   antigravityQuota: {},
   claudeQuota: {},
@@ -194,6 +197,7 @@ export const useQuotaStore = create<QuotaStoreState>((set) => ({
     set((state) => ({
       zaiQuota: resolveUpdater(updater, state.zaiQuota),
     })),
+  setLastLoadedAt: (lastLoadedAt) => set({ lastLoadedAt }),
   clearQuotaCache: (names) =>
     set((state) => {
       if (names) {
@@ -232,6 +236,7 @@ export const useQuotaStore = create<QuotaStoreState>((set) => ({
       }
       return {
         cacheGeneration: state.cacheGeneration + 1,
+        lastLoadedAt: null,
         fileGenerations: {},
         antigravityQuota: {},
         claudeQuota: {},

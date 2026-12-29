@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
@@ -15,11 +15,15 @@ import { AnalyticsFilterSheet } from '../../components/AnalyticsFilterSheet';
 import { AsyncState } from '../../components/AnalyticsShared';
 import { formatDateTime } from '../../components/analyticsFormatting';
 import { currentAnalyticsPalette } from '../../components/chartTheme';
-import { ChartEventsToggle } from '../../timeline/ChartEventsToggle';
 import { useChartEvents } from '../../timeline/useChartEvents';
 import { useAnalyticsLoad } from '../../useAnalyticsLoad';
 import { AssessmentBadge, ModelLogo } from './BenchmarkBits';
 import { useBenchmarkResultsRefresh } from './useBenchmarkResultsRefresh';
+import {
+  readBenchmarkResultsState,
+  useBenchmarkTabPersistence,
+  writeBenchmarkResultsState,
+} from './benchmarkStorage';
 import {
   dateRange,
   edgeToEdge,
@@ -76,14 +80,51 @@ export function BenchmarkResults() {
   // Header refresh is manual; terminal stream events below decide when results are reread.
   const results = useAnalyticsLoad(() => benchmarksApi.results(), 'benchmark-results', true, false);
   useBenchmarkResultsRefresh(results.refresh);
-  const [range, setRange] = useState<ResultRange>('90');
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  const [efforts, setEfforts] = useState<string[]>([]);
-  const [showPublic, setShowPublic] = useState(true);
-  const [tradeoff, setTradeoff] = useState<TargetMetric>('cost');
-  const [logScale, setLogScale] = useState(true);
-  const [pareto, setPareto] = useState(false);
-  const [trend, setTrend] = useState<TargetMetric>('output');
+  const [initialState] = useState(readBenchmarkResultsState);
+  const [range, setRange] = useState<ResultRange>(initialState.range);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(
+    () => new Set(initialState.selected)
+  );
+  const [efforts, setEfforts] = useState<string[]>(initialState.efforts);
+  const [showPublic, setShowPublic] = useState(initialState.showPublic);
+  const [tradeoff, setTradeoff] = useState<TargetMetric>(initialState.tradeoff);
+  const [logScale, setLogScale] = useState(initialState.logScale);
+  const [pareto, setPareto] = useState(initialState.pareto);
+  const [trend, setTrend] = useState<TargetMetric>(initialState.trend);
+  const [matrixView, setMatrixView] = useState<MatrixView>(initialState.matrixView);
+  const [matrixTarget, setMatrixTarget] = useState(initialState.matrixTarget);
+  const [matrixRun, setMatrixRun] = useState(initialState.matrixRun);
+  const [matrixShowEarlier, setMatrixShowEarlier] = useState(initialState.matrixShowEarlier);
+  useBenchmarkTabPersistence('benchmark-results', Boolean(results.data));
+  useEffect(() => {
+    writeBenchmarkResultsState({
+      range,
+      selected: [...selected],
+      efforts,
+      showPublic,
+      tradeoff,
+      logScale,
+      pareto,
+      trend,
+      matrixView,
+      matrixTarget,
+      matrixRun,
+      matrixShowEarlier,
+    });
+  }, [
+    range,
+    selected,
+    efforts,
+    showPublic,
+    tradeoff,
+    logScale,
+    pareto,
+    trend,
+    matrixView,
+    matrixTarget,
+    matrixRun,
+    matrixShowEarlier,
+  ]);
   const theme = useThemeStore((state) => `${state.theme}:${state.resolvedTheme}`);
   const [now] = useState(() => Date.now());
   const data = results.data;
@@ -285,7 +326,6 @@ export function BenchmarkResults() {
             title={t('analytics.benchmarks.score_history')}
             extra={
               <div className={styles.chartControls}>
-                <ChartEventsToggle {...historyEvents} />
                 <SelectionCheckbox
                   checked={showPublic}
                   onChange={setShowPublic}
@@ -361,7 +401,6 @@ export function BenchmarkResults() {
             title={t('analytics.benchmarks.trend')}
             extra={
               <div className={styles.chartControls}>
-                <ChartEventsToggle {...trendEvents} />
                 <SegmentedControl
                   ariaLabel={t('analytics.benchmarks.trend')}
                   value={trend}
@@ -385,7 +424,18 @@ export function BenchmarkResults() {
             note={hasSetups ? t('analytics.benchmarks.setup_current_only') : ''}
             colorOf={(index) => seriesColor(charts.palette, index)}
           />
-          <TaskMatrix series={visible} titles={data.case_titles} />
+          <TaskMatrix
+            series={visible}
+            titles={data.case_titles}
+            view={matrixView}
+            onViewChange={setMatrixView}
+            target={matrixTarget}
+            onTargetChange={setMatrixTarget}
+            run={matrixRun}
+            onRunChange={setMatrixRun}
+            showEarlier={matrixShowEarlier}
+            onShowEarlierChange={setMatrixShowEarlier}
+          />
         </div>
       )}
     </AsyncState>
@@ -621,15 +671,27 @@ const RUN_COLUMNS = 12;
 function TaskMatrix({
   series,
   titles,
+  view,
+  onViewChange,
+  target,
+  onTargetChange,
+  run,
+  onRunChange,
+  showEarlier,
+  onShowEarlierChange,
 }: {
   series: TargetSeries[];
   titles: Record<string, string>;
+  view: MatrixView;
+  onViewChange: (next: MatrixView) => void;
+  target: string;
+  onTargetChange: (next: string) => void;
+  run: string;
+  onRunChange: (next: string) => void;
+  showEarlier: boolean;
+  onShowEarlierChange: (next: boolean) => void;
 }) {
   const { t, i18n } = useTranslation();
-  const [view, setView] = useState<MatrixView>('runs');
-  const [target, setTarget] = useState('');
-  const [run, setRun] = useState('');
-  const [showEarlier, setShowEarlier] = useState(false);
   const scored = series.filter(({ points }) => points.length > 0);
   const current = scored.find((entry) => entry.target.id === target) ?? scored[0];
   const runs = [
@@ -659,7 +721,7 @@ function TaskMatrix({
           <SegmentedControl
             ariaLabel={t('analytics.benchmarks.matrix_columns')}
             value={view}
-            onChange={setView}
+            onChange={onViewChange}
             options={[
               { value: 'runs', label: t('analytics.benchmarks.matrix_runs') },
               { value: 'models', label: t('analytics.benchmarks.matrix_models') },
@@ -671,7 +733,7 @@ function TaskMatrix({
               dropdownMinWidth={220}
               ariaLabel={t('analytics.benchmarks.model')}
               value={current.target.id}
-              onChange={setTarget}
+              onChange={onTargetChange}
               options={scored.map((entry) => ({
                 value: entry.target.id,
                 label: targetName(entry.target),
@@ -683,7 +745,7 @@ function TaskMatrix({
               dropdownMinWidth={220}
               ariaLabel={t('analytics.benchmarks.matrix_run')}
               value={chosenRun?.id ?? ''}
-              onChange={setRun}
+              onChange={onRunChange}
               options={[
                 { value: '', label: t('analytics.benchmarks.matrix_latest') },
                 ...runs.map((set) => ({
@@ -804,7 +866,7 @@ function TaskMatrix({
         </table>
       </div>
       {earlier > 0 && (
-        <Button variant="ghost" size="sm" onClick={() => setShowEarlier(!showEarlier)}>
+        <Button variant="ghost" size="sm" onClick={() => onShowEarlierChange(!showEarlier)}>
           {showEarlier
             ? t('analytics.benchmarks.matrix_hide_earlier')
             : t('analytics.benchmarks.matrix_show_earlier', { n: earlier })}

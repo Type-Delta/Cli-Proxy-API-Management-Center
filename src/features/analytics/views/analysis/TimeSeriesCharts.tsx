@@ -7,7 +7,6 @@ import type {
   AnalysisSeriesByCategory,
 } from '@/types';
 import { AnalyticsChart } from '../../components/AnalyticsChart';
-import { ChartEventsToggle } from '../../timeline/ChartEventsToggle';
 import { CHART_CPA_DOWNTIME, useChartEvents } from '../../timeline/useChartEvents';
 import { AnalyticsSegmented } from '../../components/AnalyticsSegmented';
 import {
@@ -137,7 +136,6 @@ export function TokenUsageChart({
             })
       }
       onRetry={onRetry}
-      extra={<ChartEventsToggle {...timeline} />}
     >
       <ul
         className={styles.chartLegend}
@@ -335,21 +333,18 @@ export function TopModelsChart({
       }
       onRetry={onRetry}
       extra={
-        <>
-          <ChartEventsToggle {...timeline} />
-          <AnalyticsSegmented
-            value={metric}
-            options={TOP_MODEL_METRICS.map((value) => ({
-              value,
-              label: metricLabels[value],
-            }))}
-            onChange={(value) => {
-              setMetric(value);
-              setRankFocus(0);
-            }}
-            ariaLabel={t('analytics.analysis.top_models_metric', { defaultValue: 'Model metric' })}
-          />
-        </>
+        <AnalyticsSegmented
+          value={metric}
+          options={TOP_MODEL_METRICS.map((value) => ({
+            value,
+            label: metricLabels[value],
+          }))}
+          onChange={(value) => {
+            setMetric(value);
+            setRankFocus(0);
+          }}
+          ariaLabel={t('analytics.analysis.top_models_metric', { defaultValue: 'Model metric' })}
+        />
       }
     >
       <div className={styles.topModelsLayout}>

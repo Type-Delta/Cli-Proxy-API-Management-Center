@@ -167,9 +167,9 @@
   "analytics": {
     "request_health": {
       "overall": "总体",
-      "title": "请求健康",
+      "title": "供应商错误",
       "description": "因提供商问题而失败的请求占比（按原因划分）。",
-      "empty": "记录供应商尝试后将显示请求健康。",
+      "empty": "记录供应商尝试后将显示供应商错误数据。",
       "models": "模型",
       "chart_summary": "随时间变化的供应商失败率",
       "forecast_caption": "浅色区域：未来 24 小时的粗略估计",
@@ -191,8 +191,10 @@
       "empty": "此范围内没有失败的请求。",
       "total": "个错误，占全部请求的 {{share}}",
       "more_events": "显示更多",
+      "less_events": "收起",
       "open_events": "在事件中查看全部 {{total}} 条",
       "more_classes": "再显示 {{total}} 项",
+      "less_classes": "收起",
       "no_message": "未记录错误消息",
       "no_events": "此错误已没有保留的事件。",
       "compacted": "{{cutoff}} 之前的消息已不再保留。"
@@ -2138,6 +2140,8 @@
         "benchmark_published_suite": "基准测试发布",
         "provider_outage": "服务中断",
         "provider_overload": "服务过载",
+        "provider_auth_rejected": "身份验证被拒绝",
+        "provider_service_denied": "服务拒绝",
         "provider_limits_changed": "限额变更",
         "cpa_config_changed": "配置变更",
         "cpa_updated": "CPA 更新",

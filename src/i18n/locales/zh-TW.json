@@ -167,9 +167,9 @@
   "analytics": {
     "request_health": {
       "overall": "整體",
-      "title": "請求健康度",
+      "title": "供應商錯誤",
       "description": "因供應商問題而失敗的請求占比（依原因劃分）。",
-      "empty": "記錄供應商嘗試後會顯示請求健康度。",
+      "empty": "記錄供應商嘗試後會顯示供應商錯誤資料。",
       "models": "模型",
       "chart_summary": "供應商失敗率隨時間變化",
       "forecast_caption": "淺色區域：未來 24 小時的粗略估計",
@@ -191,8 +191,10 @@
       "empty": "此範圍內沒有失敗的請求。",
       "total": "個錯誤，占全部請求的 {{share}}",
       "more_events": "顯示更多",
+      "less_events": "顯示較少",
       "open_events": "在事件中查看全部 {{total}} 筆",
       "more_classes": "再顯示 {{total}} 項",
+      "less_classes": "顯示較少",
       "no_message": "未記錄錯誤訊息",
       "no_events": "此錯誤已沒有保留的事件。",
       "compacted": "{{cutoff}} 之前的訊息已不再保留。"
@@ -2138,6 +2140,8 @@
         "benchmark_published_suite": "基準測試發布",
         "provider_outage": "服務中斷",
         "provider_overload": "服務過載",
+        "provider_auth_rejected": "驗證遭拒",
+        "provider_service_denied": "服務遭拒",
         "provider_limits_changed": "限制變更",
         "cpa_config_changed": "設定變更",
         "cpa_updated": "CPA 更新",

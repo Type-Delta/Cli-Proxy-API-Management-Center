@@ -10,7 +10,7 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { captureQuotaCacheGeneration, commitIfQuotaCacheCurrent } from '@/stores';
+import { captureQuotaCacheGeneration, commitIfQuotaCacheCurrent, useQuotaStore } from '@/stores';
 import { getStatusFromError } from '@/utils/quota';
 import { getQuotaCacheKey } from '@/utils/quota/identity';
 import type { QuotaFileEntry } from '../logic';
@@ -23,20 +23,33 @@ type BatchFetchResult = {
   cacheKey: string;
 } & ({ status: 'success'; data: unknown } | { status: 'error'; errorState: QuotaCardState });
 
+export type QuotaBatchLoadOptions = QuotaFetchOptions & {
+  /** Set to false for partial/targeted loads (e.g. Devin auto-load) so they do not postpone full refreshes. */
+  recordFullRefresh?: boolean;
+};
+
+let nextBatchSeq = 0;
+const latestFileBatchSeq = new Map<string, number>();
+
 export function useQuotaBatchLoader() {
   const { t } = useTranslation();
   const [batchLoading, setBatchLoading] = useState(false);
-  const [lastLoadedAt, setLastLoadedAt] = useState<number | null>(null);
+  const lastLoadedAt = useQuotaStore((state) => state.lastLoadedAt);
   const loadingRef = useRef(false);
   const requestIdRef = useRef(0);
 
   const loadQuota = useCallback(
-    async (targets: QuotaFileEntry[], options?: QuotaFetchOptions) => {
+    async (targets: QuotaFileEntry[], options?: QuotaBatchLoadOptions) => {
       if (loadingRef.current) return;
       if (targets.length === 0) return;
       loadingRef.current = true;
       const requestId = ++requestIdRef.current;
+      const batchSeq = ++nextBatchSeq;
       const cacheGeneration = captureQuotaCacheGeneration();
+      const seqKey = (cacheKey: string) => `${cacheGeneration.cacheGeneration}:${cacheKey}`;
+      targets.forEach(({ file }) => {
+        latestFileBatchSeq.set(seqKey(getQuotaCacheKey(file)), batchSeq);
+      });
       setBatchLoading(true);
 
       try {
@@ -86,6 +99,7 @@ export function useQuotaBatchLoader() {
             setQuota((prev) => {
               const nextState = { ...prev };
               results.forEach((result) => {
+                if (latestFileBatchSeq.get(seqKey(result.cacheKey)) !== batchSeq) return;
                 commitIfQuotaCacheCurrent(
                   cacheGeneration,
                   () => {
@@ -112,7 +126,12 @@ export function useQuotaBatchLoader() {
         if (requestId === requestIdRef.current) {
           setBatchLoading(false);
           loadingRef.current = false;
-          setLastLoadedAt(Date.now());
+          if (
+            options?.recordFullRefresh !== false &&
+            cacheGeneration.cacheGeneration === useQuotaStore.getState().cacheGeneration
+          ) {
+            useQuotaStore.getState().setLastLoadedAt(Date.now());
+          }
         }
       }
     },

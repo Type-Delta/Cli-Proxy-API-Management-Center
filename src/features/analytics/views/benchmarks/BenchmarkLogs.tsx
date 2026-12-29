@@ -34,6 +34,11 @@ import { ModelLogo } from './BenchmarkBits';
 import { TelemetryResourceCharts } from './BenchmarkResources';
 import { formatMemoryGb } from './benchmarkCharts';
 import { describeCase, modelDisplayName, targetName } from './benchmarkModel';
+import {
+  readBenchmarkLogsState,
+  useBenchmarkTabPersistence,
+  writeBenchmarkLogsState,
+} from './benchmarkStorage';
 import styles from './Benchmarks.module.scss';
 
 const PAGE_SIZE = 50;
@@ -67,10 +72,11 @@ const entryCost = (entry: BenchmarkLogEntry) =>
 export function BenchmarkLogs() {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage;
-  const [page, setPage] = useState(1);
-  const [setId, setSetId] = useState('');
-  const [targetId, setTargetId] = useState('');
-  const [result, setResult] = useState('');
+  const [initialState] = useState(readBenchmarkLogsState);
+  const [page, setPage] = useState(initialState.page);
+  const [setId, setSetId] = useState(initialState.setId);
+  const [targetId, setTargetId] = useState(initialState.targetId);
+  const [result, setResult] = useState(initialState.result);
   const [selected, setSelected] = useState<BenchmarkLogEntry | null>(null);
   const logs = useAnalyticsLoad(
     () =>
@@ -83,6 +89,10 @@ export function BenchmarkLogs() {
       }),
     `benchmark-logs:${page}:${setId}:${targetId}:${result}`
   );
+  useBenchmarkTabPersistence('benchmark-logs', Boolean(logs.data));
+  useEffect(() => {
+    writeBenchmarkLogsState({ page, setId, targetId, result });
+  }, [page, setId, targetId, result]);
   const results = useAnalyticsLoad(() => benchmarksApi.results(), 'benchmark-logs-sets');
   const data = logs.data;
   const isMobile = useMediaQuery('(max-width: 768px)');

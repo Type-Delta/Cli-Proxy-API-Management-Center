@@ -37,12 +37,14 @@ import {
   createTimeline,
   type TimelineCallbacks,
   type TimelineEngine,
+  type TimelineHover,
   type TimelineLabels,
   type TimelineView,
 } from '../../timeline/timelineEngine';
 import { useAnalyticsLoad } from '../../useAnalyticsLoad';
 import { TimelineEventForm } from './TimelineEventForm';
 import { TimelineEventDetails, type TimelineEventState } from './TimelineEventDetails';
+import { TimelineHoverTooltip } from './TimelineHoverTooltip';
 import type { TimelineResultsHandle } from './TimelineResults';
 import { TimelineSearch } from './TimelineSearch';
 import { createEventCache } from './timelineEvents';
@@ -57,6 +59,13 @@ import {
   type TimelineViewFilters,
 } from './timelineFilters';
 import { CLOSED_PANEL, showsList, stepBack, type TimelinePanel } from './timelinePanel';
+import {
+  readTimelineSearch,
+  readTimelineView,
+  writeTimelineSearch,
+  writeTimelineView,
+  type SavedTimelineView,
+} from './timelineStorage';
 import styles from './Timeline.module.scss';
 
 /** A smaller difference is a browser bar, not a keyboard. */
@@ -84,18 +93,34 @@ export function TimelinePage() {
 
   // ---------- Filters and the focused event live in the URL ----------
 
+  const rawSearch = params.toString();
+  const [restoredSearch, setRestoredSearch] = useState(() => (rawSearch ? '' : readTimelineSearch()));
+  const effectiveParams = useMemo(
+    () => (rawSearch ? params : new URLSearchParams(restoredSearch)),
+    [params, rawSearch, restoredSearch]
+  );
+  useEffect(() => {
+    if (!rawSearch && restoredSearch) {
+      setRestoredSearch('');
+      setParams(new URLSearchParams(restoredSearch), { replace: true });
+    }
+  }, [rawSearch, restoredSearch, setParams]);
+
   // Opening an event changes the URL as well; the filters stay the same object then.
-  const filterSearch = writeTimelineFilters(readTimelineFilters(params), '').toString();
+  const filterSearch = writeTimelineFilters(readTimelineFilters(effectiveParams), '').toString();
   const filters = useMemo(
     () => readTimelineFilters(new URLSearchParams(filterSearch)),
     [filterSearch]
   );
-  const linkedId = params.get('event') ?? '';
+  const linkedId = effectiveParams.get('event') ?? '';
   const linkedRef = useRef(linkedId);
   const writeUrl = useCallback(
     (next: TimelineViewFilters, eventId: string) => {
       linkedRef.current = eventId;
-      setParams(writeTimelineFilters(next, eventId), { replace: true });
+      setRestoredSearch('');
+      const serialized = writeTimelineFilters(next, eventId);
+      writeTimelineSearch(serialized.toString());
+      setParams(serialized, { replace: true });
     },
     [setParams]
   );
@@ -138,6 +163,8 @@ export function TimelinePage() {
     return counts;
   }, [index, filters.severities]);
   const [cache] = useState(createEventCache);
+  const [cacheVersion, setCacheVersion] = useState(0);
+  const [hovered, setHovered] = useState<TimelineHover | null>(null);
   /** Stands in for the server's answer until there is one. */
   const [openedAt] = useState(Date.now);
 
@@ -193,6 +220,7 @@ export function TimelinePage() {
     target?.focus({ preventScroll: true });
   };
   const closeEvent = () => {
+    writeUrl(filters, '');
     changePanel({ eventId: '' });
     if (!rowRef.current || !resultsRef.current?.focus(rowRef.current)) leaveSearch();
   };
@@ -302,9 +330,18 @@ export function TimelinePage() {
     };
   }, [cache, dates, t]);
 
+  const latestViewRef = useRef<SavedTimelineView | null>(null);
+  const viewSaveTimerRef = useRef<number>(0);
   const activeFilters = countFilters(filters);
   const filtered = activeFilters > 0 || filters.classes.length > 0;
   const showView = (view: TimelineView) => {
+    latestViewRef.current = { zoom: view.zoom, center: view.center, fitted: view.fitted };
+    if (!viewSaveTimerRef.current) {
+      viewSaveTimerRef.current = window.setTimeout(() => {
+        viewSaveTimerRef.current = 0;
+        if (latestViewRef.current) writeTimelineView(latestViewRef.current);
+      }, 250);
+    }
     setText(rangeRef.current, dates.days(view.from, view.to));
     setText(
       countRef.current,
@@ -337,7 +374,10 @@ export function TimelinePage() {
       indexFilters(filters),
       index.revision
     );
-    if (arrived) engineRef.current?.refreshCards();
+    if (arrived) {
+      setCacheVersion((value) => value + 1);
+      engineRef.current?.refreshCards();
+    }
   };
 
   const callbacks: TimelineCallbacks = {
@@ -358,6 +398,10 @@ export function TimelinePage() {
       if (count > 1 || cache.get(first.id)) say();
       else void loadEvents([first]).then(say);
     },
+    onHover: (next) => {
+      setHovered(next);
+      if (next && !cache.get(next.mark.id)) void loadEvents([next.mark]);
+    },
   };
   // The engine lives as long as the page; it always calls the latest closures.
   const callbacksRef = useRef(callbacks);
@@ -377,17 +421,24 @@ export function TimelinePage() {
       icons,
       styles,
       labels: labelsRef.current,
+      initialView: readTimelineView(),
       callbacks: {
         onOpen: (id) => callbacksRef.current.onOpen(id),
         onList: (only) => callbacksRef.current.onList(only),
         onView: (view) => callbacksRef.current.onView(view),
         onNeed: (wanted) => callbacksRef.current.onNeed(wanted),
         onFocus: (group) => callbacksRef.current.onFocus(group),
+        onHover: (next) => callbacksRef.current.onHover?.(next),
       },
     });
     engineRef.current = engine;
     if (linkedRef.current) engine.flyTo(linkedRef.current);
     return () => {
+      if (viewSaveTimerRef.current) {
+        window.clearTimeout(viewSaveTimerRef.current);
+        viewSaveTimerRef.current = 0;
+      }
+      if (latestViewRef.current) writeTimelineView(latestViewRef.current);
       engine.destroy();
       engineRef.current = null;
     };
@@ -797,6 +848,17 @@ export function TimelinePage() {
       </section>
 
       {headerSlot && !fullscreen && createPortal(addEvent, headerSlot)}
+
+      {hovered && (
+        <TimelineHoverTooltip
+          key={`${hovered.mark.id}:${cacheVersion}`}
+          hover={hovered}
+          event={cache.get(hovered.mark.id)}
+          dates={dates}
+          now={now || openedAt}
+          portalContainer={fullscreen ? stageRef.current : null}
+        />
+      )}
 
       {!readOnly && index && (
         <TimelineEventForm

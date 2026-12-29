@@ -134,7 +134,7 @@ function ClassEvents({
       ) : null}
       {page && page.events.length > 0 ? (
         <ul className={styles.events} aria-busy={result.loading}>
-          {page.events.map((event) => {
+          {page.events.slice(0, limit).map((event) => {
             const status = event.upstream_status_code || event.proxy_status_code;
             return (
               <li key={event.attempt_id}>
@@ -159,7 +159,8 @@ function ClassEvents({
         </ul>
       ) : null}
       <div className={styles.actions}>
-        {limit === FIRST_EVENTS && page?.meta.next_cursor ? (
+        {limit === FIRST_EVENTS &&
+        (page?.meta.next_cursor || (page?.events.length ?? 0) > FIRST_EVENTS) ? (
           <Button
             variant="ghost"
             size="sm"
@@ -167,6 +168,10 @@ function ClassEvents({
             onClick={() => setLimit(MORE_EVENTS)}
           >
             {t('analytics.error_breakdown.more_events', { defaultValue: 'Show more' })}
+          </Button>
+        ) : limit > FIRST_EVENTS ? (
+          <Button variant="ghost" size="sm" onClick={() => setLimit(FIRST_EVENTS)}>
+            {t('analytics.error_breakdown.less_events', { defaultValue: 'Show less' })}
           </Button>
         ) : null}
         <Link to={eventsHref}>
@@ -306,6 +311,12 @@ export function ErrorBreakdown({
           {t('analytics.error_breakdown.more_classes', {
             defaultValue: 'Show {{total}} more',
             total: hiddenCount,
+          })}
+        </Button>
+      ) : showAll && breakdown.classes.length > TOP_CLASSES ? (
+        <Button variant="ghost" size="sm" onClick={() => setShowAll(false)}>
+          {t('analytics.error_breakdown.less_classes', {
+            defaultValue: 'Show less',
           })}
         </Button>
       ) : null}

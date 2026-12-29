@@ -167,9 +167,9 @@
   "analytics": {
     "request_health": {
       "overall": "Overall",
-      "title": "Request health",
+      "title": "Provider error",
       "description": "Share of requests that failed because of the provider, by cause.",
-      "empty": "Request health will appear after provider attempts are recorded.",
+      "empty": "Provider error data will appear after provider attempts are recorded.",
       "models": "Model",
       "chart_summary": "Provider failure rate over time",
       "forecast_caption": "Lighter area: rough estimate for the next 24 hours",
@@ -191,8 +191,10 @@
       "empty": "No failed requests in this range.",
       "total": "errors, {{share}} of all requests",
       "more_events": "Show more",
+      "less_events": "Show less",
       "open_events": "View all {{total}} in Events",
       "more_classes": "Show {{total}} more",
+      "less_classes": "Show less",
       "no_message": "No message was recorded",
       "no_events": "No events are left for this error.",
       "compacted": "Messages before {{cutoff}} are no longer kept."
@@ -2138,6 +2140,8 @@
         "benchmark_published_suite": "Benchmark released",
         "provider_outage": "Outage",
         "provider_overload": "Overloaded",
+        "provider_auth_rejected": "Authentication rejected",
+        "provider_service_denied": "Service denied",
         "provider_limits_changed": "Limits changed",
         "cpa_config_changed": "Configuration changed",
         "cpa_updated": "CPA updated",

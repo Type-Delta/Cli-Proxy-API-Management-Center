@@ -167,9 +167,9 @@
   "analytics": {
     "request_health": {
       "overall": "Genel",
-      "title": "İstek sağlığı",
+      "title": "Sağlayıcı hatası",
       "description": "Sağlayıcı kaynaklı başarısız isteklerin nedene göre oranı.",
-      "empty": "Sağlayıcı denemeleri kaydedildikten sonra istek sağlığı görünür.",
+      "empty": "Sağlayıcı denemeleri kaydedildikten sonra sağlayıcı hatası verileri görünür.",
       "models": "Model",
       "chart_summary": "Zamana göre sağlayıcı hata oranı",
       "forecast_caption": "Açık alan: sonraki 24 saat için kaba tahmin",
@@ -191,8 +191,10 @@
       "empty": "Bu aralıkta başarısız istek yok.",
       "total": "hata, tüm isteklerin {{share}} kadarı",
       "more_events": "Daha fazla göster",
+      "less_events": "Daha az göster",
       "open_events": "Tümünü Olaylar’da görüntüle ({{total}})",
       "more_classes": "{{total}} tane daha göster",
+      "less_classes": "Daha az göster",
       "no_message": "Mesaj kaydedilmedi",
       "no_events": "Bu hata için kalan olay yok.",
       "compacted": "{{cutoff}} öncesindeki mesajlar artık saklanmıyor."
@@ -2138,6 +2140,8 @@
         "benchmark_published_suite": "Kıyaslama yayımlandı",
         "provider_outage": "Kesinti",
         "provider_overload": "Aşırı yük",
+        "provider_auth_rejected": "Kimlik doğrulama reddedildi",
+        "provider_service_denied": "Hizmet reddedildi",
         "provider_limits_changed": "Limitler değişti",
         "cpa_config_changed": "Yapılandırma değişti",
         "cpa_updated": "CPA güncellendi",

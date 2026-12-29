@@ -40,6 +40,7 @@ import {
   targetName,
 } from './benchmarkModel';
 import { useBenchmarkLive } from './useBenchmarkLive';
+import { useBenchmarkTabPersistence } from './benchmarkStorage';
 import styles from './Benchmarks.module.scss';
 
 const HARNESS_NAMES = {
@@ -68,6 +69,7 @@ export function BenchmarkSetup() {
   const [draft, setDraft] = useState<BenchmarkSettings | null>(null);
   const [busy, setBusy] = useState('');
   const status = live.status;
+  useBenchmarkTabPersistence('benchmark-setup', Boolean(status));
 
   const act = async (name: string, action: () => Promise<BenchmarkStatus>, message?: string) => {
     setBusy(name);
