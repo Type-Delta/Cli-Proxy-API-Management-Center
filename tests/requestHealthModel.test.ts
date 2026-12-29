@@ -18,8 +18,16 @@ import {
 describe('failure classes', () => {
   test('formats canonical and legacy values with category', () => {
     expect(formatErrorClass('provider.overloaded')).toBe('Provider · Overloaded');
+    expect(formatErrorClass('provider.service_denied')).toBe('Provider · Service Denied');
+    expect(formatErrorClass('client.policy_denied')).toBe('Client · Policy Denied');
     expect(normalizeErrorClass('rate_limited')).toBe('provider.overloaded');
     expect(errorClassInfo('cached.overloaded')?.explanation).toContain('did not contact');
+    expect(errorClassInfo('provider.service_denied')?.explanation).toContain('denied service');
+    expect(errorClassInfo('client.policy_denied')?.explanation).toContain('local key or endpoint');
+    expect(errorClassInfo('cached.service_denied')?.explanation).toContain('denied service');
+    expect(errorClassInfo('cached.timeout')?.explanation).toContain('timed out');
+    expect(errorClassInfo('cached.unavailable')?.explanation).toContain('server error');
+    expect(errorClassInfo('cached.model_unavailable')?.explanation).toContain('unavailable');
   });
 });
 
@@ -158,6 +166,18 @@ describe('request health chart model', () => {
       count: 0,
       ofFailures: 0,
       ofRequests: 0,
+    });
+    const serviceDeniedSeries = series({
+      buckets: [bucket(1, 8, { 'provider.service_denied': 2 })],
+      forecast: [],
+    });
+    const stack = requestHealthStack(serviceDeniedSeries, 'hour', null);
+    expect(stack.classes).toEqual(['provider.service_denied']);
+    expect(stack.points[0]?.total).toBeCloseTo(0.2);
+    expect(requestHealthShare(serviceDeniedSeries, 'provider.service_denied')).toEqual({
+      count: 2,
+      ofFailures: 1,
+      ofRequests: 0.2,
     });
   });
 

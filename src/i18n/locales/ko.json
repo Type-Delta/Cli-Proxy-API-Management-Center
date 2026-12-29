@@ -215,6 +215,7 @@
         "content_policy": "콘텐츠 정책",
         "not_found": "찾을 수 없음",
         "safeguard_rejected": "안전장치 거부",
+        "policy_denied": "정책 거부",
         "key_limit_reached": "키 한도 도달"
       },
       "cpa": {
@@ -234,6 +235,7 @@
         "timeout": "시간 초과",
         "connection": "연결",
         "model_unavailable": "모델을 사용할 수 없음",
+        "service_denied": "서비스 거부",
         "other": "기타"
       },
       "cached": {
@@ -241,6 +243,10 @@
         "overloaded": "과부하",
         "rate_limited": "속도 제한",
         "auth_rejected": "인증 거부",
+        "service_denied": "서비스 거부",
+        "unavailable": "사용할 수 없음",
+        "timeout": "시간 초과",
+        "model_unavailable": "모델을 사용할 수 없음",
         "credential_unavailable": "사용 가능한 자격 증명 없음",
         "other": "기타"
       }
@@ -256,6 +262,7 @@
         "content_policy": "안전 또는 콘텐츠 정책에 따라 내용이 거부되었습니다.",
         "not_found": "클라이언트가 존재하지 않는 항목을 요청했습니다.",
         "safeguard_rejected": "요청 형식이 지원되는 클라이언트와 맞지 않아 CPA의 안전장치가 차단했습니다. 제공자에게는 아무것도 전송되지 않았습니다.",
+        "policy_denied": "로컬 키 또는 엔드포인트 정책으로 인해 CPA가 요청을 차단했습니다. 제공자에게 전송된 내용은 없습니다.",
         "key_limit_reached": "API 키가 CPA에 설정된 사용량 한도에 도달했습니다."
       },
       "cpa": {
@@ -275,6 +282,7 @@
         "timeout": "제공자의 응답이 너무 오래 걸렸습니다.",
         "connection": "제공자와의 연결이 끊어졌습니다.",
         "model_unavailable": "제공자가 이 계정에 해당 모델을 제공하지 않습니다.",
+        "service_denied": "제공자가 이 계정, 조직, 요금제 또는 지역에 대한 서비스를 거부했습니다.",
         "other": "CPA가 인식하지 못하는 이유로 제공자에서 실패했습니다."
       },
       "cached": {
@@ -282,6 +290,10 @@
         "overloaded": "최근 공급자가 과부하 상태였기 때문에 CPA가 연결하지 않았습니다.",
         "rate_limited": "최근 제공자가 요청 속도를 제한했기 때문에 CPA가 연결하지 않았습니다.",
         "auth_rejected": "최근 제공자가 자격 증명을 거부했기 때문에 CPA가 연결하지 않았습니다.",
+        "service_denied": "최근 제공자가 계정 또는 조직의 서비스를 거부했기 때문에 CPA가 연결하지 않았습니다.",
+        "unavailable": "최근 제공자가 서버 오류를 반환했기 때문에 CPA가 연결하지 않았습니다.",
+        "timeout": "최근 해당 제공자로의 요청이 시간 초과되었기 때문에 CPA가 연결하지 않았습니다.",
+        "model_unavailable": "최근 해당 모델을 사용할 수 없다고 보고되었기 때문에 CPA가 연결하지 않았습니다.",
         "credential_unavailable": "일치하는 모든 자격 증명이 아직 일시 중지 상태여서 CPA가 제공자에 연결하지 않았습니다.",
         "other": "최근 실패가 있어 CPA가 제공자에 연결하지 않았습니다."
       }

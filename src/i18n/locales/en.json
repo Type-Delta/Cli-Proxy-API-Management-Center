@@ -215,6 +215,7 @@
         "content_policy": "Content policy",
         "not_found": "Not found",
         "safeguard_rejected": "Safeguard rejected",
+        "policy_denied": "Policy denied",
         "key_limit_reached": "Key limit reached"
       },
       "cpa": {
@@ -234,6 +235,7 @@
         "timeout": "Timeout",
         "connection": "Connection",
         "model_unavailable": "Model unavailable",
+        "service_denied": "Service denied",
         "other": "Other"
       },
       "cached": {
@@ -241,6 +243,10 @@
         "overloaded": "Overloaded",
         "rate_limited": "Rate limited",
         "auth_rejected": "Authentication rejected",
+        "service_denied": "Service denied",
+        "unavailable": "Unavailable",
+        "timeout": "Timeout",
+        "model_unavailable": "Model unavailable",
         "credential_unavailable": "Credential unavailable",
         "other": "Other"
       }
@@ -256,6 +262,7 @@
         "content_policy": "The content was refused by a safety or content policy.",
         "not_found": "The client asked for something that does not exist.",
         "safeguard_rejected": "CPA's safeguard blocked the request because its format did not match a supported client. Nothing was sent to the provider.",
+        "policy_denied": "CPA blocked the request because of a local key or endpoint policy. Nothing was sent to the provider.",
         "key_limit_reached": "The API key reached the usage limit set for it in CPA."
       },
       "cpa": {
@@ -275,6 +282,7 @@
         "timeout": "The provider took too long to answer.",
         "connection": "The connection to the provider was lost.",
         "model_unavailable": "The provider does not offer this model to the account.",
+        "service_denied": "The provider denied service to this account, organization, plan or region.",
         "other": "The provider failed for a reason CPA does not recognize."
       },
       "cached": {
@@ -282,6 +290,10 @@
         "overloaded": "CPA did not contact the provider because it was recently overloaded.",
         "rate_limited": "CPA did not contact the provider because it had recently limited the request rate.",
         "auth_rejected": "CPA did not contact the provider because it had recently refused the credential.",
+        "service_denied": "CPA did not contact the provider because it had recently denied service to the account or organization.",
+        "unavailable": "CPA did not contact the provider because it had recently returned a server error.",
+        "timeout": "CPA did not contact the provider because recent requests to it timed out.",
+        "model_unavailable": "CPA did not contact the provider because the model was recently reported unavailable.",
         "credential_unavailable": "CPA did not contact the provider because every matching credential was still paused.",
         "other": "CPA did not contact the provider because of a recent failure."
       }

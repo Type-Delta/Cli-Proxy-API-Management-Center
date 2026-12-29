@@ -215,6 +215,7 @@
         "content_policy": "內容政策",
         "not_found": "找不到",
         "safeguard_rejected": "安全措施拒絕",
+        "policy_denied": "原則拒絕",
         "key_limit_reached": "達到金鑰限制"
       },
       "cpa": {
@@ -234,6 +235,7 @@
         "timeout": "逾時",
         "connection": "連線失敗",
         "model_unavailable": "模型無法使用",
+        "service_denied": "服務遭拒",
         "other": "其他"
       },
       "cached": {
@@ -241,6 +243,10 @@
         "overloaded": "過載",
         "rate_limited": "受到速率限制",
         "auth_rejected": "驗證遭拒",
+        "service_denied": "服務遭拒",
+        "unavailable": "無法使用",
+        "timeout": "逾時",
+        "model_unavailable": "模型無法使用",
         "credential_unavailable": "沒有可用憑證",
         "other": "其他"
       }
@@ -256,6 +262,7 @@
         "content_policy": "內容遭安全或內容政策拒絕。",
         "not_found": "用戶端請求的內容不存在。",
         "safeguard_rejected": "請求格式與受支援的用戶端不符，遭 CPA 的安全措施攔截，未向供應商傳送任何內容。",
+        "policy_denied": "由於本機金鑰或端點原則，CPA 攔截了此請求，未向供應商傳送任何內容。",
         "key_limit_reached": "此 API 金鑰已達到在 CPA 中設定的用量限制。"
       },
       "cpa": {
@@ -275,6 +282,7 @@
         "timeout": "供應商回應時間過長。",
         "connection": "與供應商的連線已中斷。",
         "model_unavailable": "供應商未向此帳號提供此模型。",
+        "service_denied": "供應商拒絕向此帳號、組織、方案或地區提供服務。",
         "other": "供應商因 CPA 無法辨識的原因失敗。"
       },
       "cached": {
@@ -282,6 +290,10 @@
         "overloaded": "由於供應商近期過載，CPA 未聯絡供應商。",
         "rate_limited": "由於供應商近期限制了請求速率，CPA 未聯絡供應商。",
         "auth_rejected": "由於供應商近期拒絕了此憑證，CPA 未聯絡供應商。",
+        "service_denied": "由於供應商近期拒絕向此帳號或組織提供服務，CPA 未聯絡供應商。",
+        "unavailable": "由於供應商近期傳回伺服器錯誤，CPA 未聯絡供應商。",
+        "timeout": "由於近期傳送給此供應商的請求逾時，CPA 未聯絡供應商。",
+        "model_unavailable": "由於此模型近期回報無法使用，CPA 未聯絡供應商。",
         "credential_unavailable": "由於所有符合的憑證仍處於暫停狀態，CPA 未聯絡供應商。",
         "other": "由於近期發生過失敗，CPA 未聯絡供應商。"
       }

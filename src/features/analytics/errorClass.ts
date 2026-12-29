@@ -27,6 +27,8 @@ const EXPLANATIONS: Record<string, string> = {
   'client.not_found': 'The client asked for something that does not exist.',
   'client.safeguard_rejected':
     "CPA's safeguard blocked the request because its format did not match a supported client. Nothing was sent to the provider.",
+  'client.policy_denied':
+    'CPA blocked the request because of a local key or endpoint policy. Nothing was sent to the provider.',
   'client.key_limit_reached': 'The API key reached the usage limit set for it in CPA.',
   'cpa.safeguard_failed':
     "CPA's safeguard could not check the request, usually because its reference capture is missing. Nothing was sent to the provider.",
@@ -40,6 +42,8 @@ const EXPLANATIONS: Record<string, string> = {
   'provider.rate_limited': 'The account sent requests faster than the provider allows.',
   'provider.auth_rejected':
     'The provider refused the credential. It may be expired, revoked or not allowed.',
+  'provider.service_denied':
+    'The provider denied service to this account, organization, plan or region.',
   'provider.unavailable': 'The provider had a server error.',
   'provider.timeout': 'The provider took too long to answer.',
   'provider.connection': 'The connection to the provider was lost.',
@@ -52,6 +56,14 @@ const EXPLANATIONS: Record<string, string> = {
     'CPA did not contact the provider because it had recently limited the request rate.',
   'cached.auth_rejected':
     'CPA did not contact the provider because it had recently refused the credential.',
+  'cached.service_denied':
+    'CPA did not contact the provider because it had recently denied service to the account or organization.',
+  'cached.unavailable':
+    'CPA did not contact the provider because it had recently returned a server error.',
+  'cached.timeout':
+    'CPA did not contact the provider because recent requests to it timed out.',
+  'cached.model_unavailable':
+    'CPA did not contact the provider because the model was recently reported unavailable.',
   'cached.credential_unavailable':
     'CPA did not contact the provider because every matching credential was still paused.',
   'cached.other': 'CPA did not contact the provider because of a recent failure.',

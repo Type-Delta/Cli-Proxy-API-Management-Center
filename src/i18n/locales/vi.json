@@ -215,6 +215,7 @@
         "content_policy": "Chính sách nội dung",
         "not_found": "Không tìm thấy",
         "safeguard_rejected": "Bị biện pháp bảo vệ từ chối",
+        "policy_denied": "Bị từ chối bởi chính sách",
         "key_limit_reached": "Đã đạt giới hạn key"
       },
       "cpa": {
@@ -234,6 +235,7 @@
         "timeout": "Hết thời gian",
         "connection": "Kết nối",
         "model_unavailable": "Mô hình không khả dụng",
+        "service_denied": "Dịch vụ bị từ chối",
         "other": "Khác"
       },
       "cached": {
@@ -241,6 +243,10 @@
         "overloaded": "Quá tải",
         "rate_limited": "Bị giới hạn tốc độ",
         "auth_rejected": "Xác thực bị từ chối",
+        "service_denied": "Dịch vụ bị từ chối",
+        "unavailable": "Không khả dụng",
+        "timeout": "Hết thời gian",
+        "model_unavailable": "Mô hình không khả dụng",
         "credential_unavailable": "Không có thông tin xác thực",
         "other": "Khác"
       }
@@ -256,6 +262,7 @@
         "content_policy": "Nội dung bị từ chối bởi chính sách an toàn hoặc nội dung.",
         "not_found": "Máy khách yêu cầu một thứ không tồn tại.",
         "safeguard_rejected": "Biện pháp bảo vệ của CPA đã chặn yêu cầu vì định dạng không khớp với máy khách được hỗ trợ. Không có gì được gửi đến nhà cung cấp.",
+        "policy_denied": "CPA đã chặn yêu cầu do chính sách khóa hoặc điểm cuối cục bộ. Không có gì được gửi tới nhà cung cấp.",
         "key_limit_reached": "API key đã đạt giới hạn sử dụng được đặt trong CPA."
       },
       "cpa": {
@@ -275,6 +282,7 @@
         "timeout": "Nhà cung cấp mất quá nhiều thời gian để trả lời.",
         "connection": "Kết nối với nhà cung cấp bị mất.",
         "model_unavailable": "Nhà cung cấp không cung cấp mô hình này cho tài khoản.",
+        "service_denied": "Nhà cung cấp đã từ chối dịch vụ cho tài khoản, tổ chức, gói hoặc khu vực này.",
         "other": "Nhà cung cấp gặp lỗi vì lý do CPA không nhận ra."
       },
       "cached": {
@@ -282,6 +290,10 @@
         "overloaded": "CPA không liên hệ nhà cung cấp vì nhà cung cấp vừa bị quá tải gần đây.",
         "rate_limited": "CPA không liên hệ nhà cung cấp vì gần đây nhà cung cấp đã giới hạn tốc độ yêu cầu.",
         "auth_rejected": "CPA không liên hệ nhà cung cấp vì gần đây nhà cung cấp đã từ chối thông tin xác thực.",
+        "service_denied": "CPA không liên hệ nhà cung cấp vì gần đây nhà cung cấp đã từ chối dịch vụ cho tài khoản hoặc tổ chức.",
+        "unavailable": "CPA không liên hệ nhà cung cấp vì gần đây nhà cung cấp đã trả về lỗi máy chủ.",
+        "timeout": "CPA không liên hệ nhà cung cấp vì các yêu cầu gần đây tới nhà cung cấp bị hết thời gian.",
+        "model_unavailable": "CPA không liên hệ nhà cung cấp vì mô hình gần đây được báo không khả dụng.",
         "credential_unavailable": "CPA không liên hệ nhà cung cấp vì mọi thông tin xác thực phù hợp vẫn đang tạm dừng.",
         "other": "CPA không liên hệ nhà cung cấp vì một lỗi gần đây."
       }

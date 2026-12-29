@@ -16,6 +16,7 @@ export const HEALTH_CLASSES = [
   'provider.timeout',
   'provider.connection',
   'provider.model_unavailable',
+  'provider.service_denied',
   'provider.other',
 ] as const;
 

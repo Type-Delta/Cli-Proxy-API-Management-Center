@@ -215,6 +215,7 @@
         "content_policy": "İçerik politikası",
         "not_found": "Bulunamadı",
         "safeguard_rejected": "Güvenlik reddi",
+        "policy_denied": "İlke reddi",
         "key_limit_reached": "Anahtar sınırına ulaşıldı"
       },
       "cpa": {
@@ -234,6 +235,7 @@
         "timeout": "Zaman aşımı",
         "connection": "Bağlantı",
         "model_unavailable": "Model kullanılamıyor",
+        "service_denied": "Hizmet reddedildi",
         "other": "Diğer"
       },
       "cached": {
@@ -241,6 +243,10 @@
         "overloaded": "Aşırı yüklü",
         "rate_limited": "Hız sınırlandı",
         "auth_rejected": "Kimlik doğrulama reddedildi",
+        "service_denied": "Hizmet reddedildi",
+        "unavailable": "Kullanılamıyor",
+        "timeout": "Zaman aşımı",
+        "model_unavailable": "Model kullanılamıyor",
         "credential_unavailable": "Kullanılabilir kimlik bilgisi yok",
         "other": "Diğer"
       }
@@ -256,6 +262,7 @@
         "content_policy": "İçerik, güvenlik veya içerik politikası nedeniyle reddedildi.",
         "not_found": "İstemci, var olmayan bir şey istedi.",
         "safeguard_rejected": "İsteğin biçimi desteklenen bir istemciyle eşleşmediği için CPA'nın koruması isteği engelledi. Sağlayıcıya hiçbir şey gönderilmedi.",
+        "policy_denied": "Yerel anahtar veya uç nokta ilkesi nedeniyle CPA isteği engelledi. Sağlayıcıya hiçbir şey gönderilmedi.",
         "key_limit_reached": "API anahtarı, CPA'da kendisi için belirlenen kullanım sınırına ulaştı."
       },
       "cpa": {
@@ -275,6 +282,7 @@
         "timeout": "Sağlayıcının yanıt vermesi çok uzun sürdü.",
         "connection": "Sağlayıcıyla bağlantı kesildi.",
         "model_unavailable": "Sağlayıcı bu modeli bu hesaba sunmuyor.",
+        "service_denied": "Sağlayıcı bu hesap, kuruluş, plan veya bölge için hizmeti reddetti.",
         "other": "Sağlayıcı, CPA'nın tanımadığı bir nedenle başarısız oldu."
       },
       "cached": {
@@ -282,6 +290,10 @@
         "overloaded": "Sağlayıcı yakın zamanda aşırı yüklendiği için CPA bağlanmadı.",
         "rate_limited": "Sağlayıcı yakın zamanda istek hızını sınırladığı için CPA bağlanmadı.",
         "auth_rejected": "Sağlayıcı yakın zamanda kimlik bilgisini reddettiği için CPA bağlanmadı.",
+        "service_denied": "Sağlayıcı yakın zamanda hesap veya kuruluş için hizmeti reddettiğinden CPA bağlanmadı.",
+        "unavailable": "Sağlayıcı yakın zamanda sunucu hatası döndürdüğünden CPA bağlanmadı.",
+        "timeout": "Bu sağlayıcıya yapılan son istekler zaman aşımına uğradığından CPA bağlanmadı.",
+        "model_unavailable": "Model yakın zamanda kullanılamıyor olarak bildirildiğinden CPA sağlayıcıya bağlanmadı.",
         "credential_unavailable": "Eşleşen tüm kimlik bilgileri hâlâ duraklatıldığı için CPA sağlayıcıya bağlanmadı.",
         "other": "Yakın zamandaki bir hata nedeniyle CPA sağlayıcıya bağlanmadı."
       }
