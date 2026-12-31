@@ -132,7 +132,8 @@
     "analytics_management": "Analytics Management",
     "analytics_leaderboard": "Bảng xếp hạng mô hình",
     "analytics_benchmarks": "Đo chuẩn",
-    "analytics_timeline": "Dòng thời gian"
+    "analytics_timeline": "Dòng thời gian",
+    "models": "Models"
   },
   "nav_groups": {
     "operate": "Vận hành",
@@ -162,7 +163,8 @@
     "analytics_leaderboard": "Mô hình hàng đầu theo mức dùng và tốc độ",
     "analytics_model-leaderboard": "Các mô hình hàng đầu trong khoảng thời gian đã chọn, trên mọi nhà cung cấp và thông tin xác thực.",
     "analytics_benchmarks": "Điểm của các mô hình theo thời gian",
-    "analytics_timeline": "Sự kiện theo thời gian"
+    "analytics_timeline": "Sự kiện theo thời gian",
+    "models": "Model visibility, aliases, and catalog rules"
   },
   "analytics": {
     "request_health": {
@@ -3726,7 +3728,8 @@
           "antigravity_oauth_safeguard_capture_desc": "Thao tác này là một phần của Bảo vệ Antigravity OAuth. Chạy lại quá trình chụp tham chiếu riêng tư khi tham chiếu bị thiếu, cũ hoặc một môi trường thực thi đang bị từ chối.",
           "antigravity_oauth_safeguard_capture_button": "Chạy lại chụp bảo vệ",
           "antigravity_oauth_safeguard_capture_complete": "Đã hoàn tất chụp bảo vệ",
-          "antigravity_oauth_safeguard_capture_failed": "Chụp bảo vệ thất bại"
+          "antigravity_oauth_safeguard_capture_failed": "Chụp bảo vệ thất bại",
+          "codex_prompt": "Codex prompt source"
         },
         "server": {
           "github_token": "Token GitHub toàn cục",
@@ -4506,7 +4509,8 @@
           "general": "Danh mục chung",
           "codex": "Danh mục Codex",
           "devin": "Danh mục Devin",
-          "placeholder": "Mặc định"
+          "placeholder": "Mặc định",
+          "codex_prompt": "Codex prompt source"
         }
       },
       "payload_replace": {
@@ -5969,5 +5973,54 @@
       "sessions": "Nút phiên",
       "sessions_hint": "Một cột giữa khóa và mô hình cho biết mỗi yêu cầu thuộc phiên máy khách nào"
     }
+  },
+  "models": {
+    "title": "Models management",
+    "search": "Search models, credentials, aliases, and providers",
+    "inventory": "Model inventory",
+    "catalog_sources": "Catalog sources",
+    "update_catalog": "Update catalog",
+    "credentials": "Credentials by channel",
+    "catalog": "CPA catalog /v1/models",
+    "prompts": "System prompt modifiers",
+    "routes": "Tuyến và loại trừ",
+    "metadata": "Siêu dữ liệu và khả năng",
+    "server_prompts": "Server-side system prompt modifiers",
+    "prompts_rules": "Prompt hệ thống và quy tắc",
+    "filter_all": "Tất cả",
+    "filter_advertised": "Đang công bố",
+    "filter_disabled": "Có tắt",
+    "filter_multi_provider": "Đa nhà cung cấp",
+    "filter_edited": "Đã chỉnh sửa",
+    "filter_oauth": "OAuth",
+    "filter_apikey": "API Key",
+    "advertised_short": "đang công bố",
+    "creds_short": "thông tin",
+    "view_canvas": "Khung vẽ",
+    "view_list": "Danh sách",
+    "legend_direct": "Trực tiếp",
+    "legend_alias": "Bí danh / Nhánh",
+    "legend_multi": "Đa nhà cung cấp",
+    "legend_excluded": "Đã loại trừ",
+    "fit_view": "Vừa khung",
+    "channel_defaults": "Mặc định kênh",
+    "save_channel_defaults": "Lưu mặc định kênh",
+    "default_catalog_placeholder": "Mặc định (tích hợp / danh mục chính thức)",
+    "catalog_sources_hint": "Để trống để kế thừa mặc định của CPA hoặc nhập URL http(s) hay đường dẫn tuyệt đối. Các ghi đè models.overrides vẫn được giữ nguyên khi cập nhật danh mục.",
+    "save_and_update_catalog": "Lưu & Cập nhật danh mục",
+    "duplicate_prompt_error": "Đã tồn tại quy tắc prompt hệ thống với ID hoặc tên này.",
+    "remove_rule": "Gỡ quy tắc \"{{rule}}\"",
+    "remove_credential_exclusion": "Gỡ loại trừ trên thông tin xác thực",
+    "exclude_on_credential": "Loại trừ trên thông tin xác thực này",
+    "reset_inherit_channel": "Đặt lại về kế thừa kênh",
+    "channel_exclusions": "Loại trừ theo kênh",
+    "unexclude_in_channel": "Bỏ loại trừ trong kênh",
+    "exclude_in_channel": "Loại trừ trong kênh",
+    "clear_search": "Xóa tìm kiếm",
+    "filters": "Bộ lọc và chế độ xem",
+    "more_actions": "Thao tác danh mục",
+    "view_mode": "Chế độ xem",
+    "filter_label": "Lọc mô hình",
+    "clear_filters": "Xóa"
   }
 }

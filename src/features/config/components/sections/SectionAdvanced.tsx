@@ -85,6 +85,16 @@ export function SectionAdvanced({
           error={getValidationMessage(t, validationErrors?.codexModelCatalog)}
         />
         <TextSetting
+          fieldId="codexModelPrompt"
+          size="lg"
+          label={t('config_management.visual.additions.modelCatalogs.codex_prompt')}
+          placeholder={t('config_management.visual.additions.modelCatalogs.placeholder')}
+          value={values.codexModelPrompt}
+          onChange={(codexModelPrompt) => onChange({ codexModelPrompt })}
+          disabled={disabled}
+          error={getValidationMessage(t, validationErrors?.codexModelPrompt)}
+        />
+        <TextSetting
           fieldId="devinModelCatalog"
           size="lg"
           label={t('config_management.visual.additions.modelCatalogs.devin')}

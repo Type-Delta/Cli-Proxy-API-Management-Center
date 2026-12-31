@@ -34,6 +34,7 @@ export const ADDITION_FIELDS = [
   },
   { key: 'modelCatalog', path: 'models.catalog'.split('.'), kind: 'string' },
   { key: 'codexModelCatalog', path: 'models.codex-catalog'.split('.'), kind: 'string' },
+  { key: 'codexModelPrompt', path: 'models.codex-prompt'.split('.'), kind: 'string' },
   { key: 'devinModelCatalog', path: 'models.devin-catalog'.split('.'), kind: 'string' },
   {
     key: 'sendKeepaliveBeforeFt',
@@ -181,7 +182,12 @@ export const ICE_KEY = 'codexLiveMediaRelayICEServers';
 export const ICE_PATH = ['oauth', 'providers', 'codex', 'live-media-relay', 'ice-servers'];
 // JSON PATCH cannot represent the full integer range accepted by the Go backend.
 const wideIntegerFields = new Set<string>(['maxRequestBodyBytes', 'tlsHandshakeTimeoutSeconds']);
-const catalogFields = ['modelCatalog', 'codexModelCatalog', 'devinModelCatalog'] as const;
+const catalogFields = [
+  'modelCatalog',
+  'codexModelCatalog',
+  'codexModelPrompt',
+  'devinModelCatalog',
+] as const;
 const guardedScalar = (key: string) =>
   wideIntegerFields.has(key) ||
   key.startsWith('googleUltraClient') ||
@@ -397,6 +403,7 @@ export function validateVisualAdditions(
   const errors: VisualConfigValidationErrors = {
     modelCatalog: undefined,
     codexModelCatalog: undefined,
+    codexModelPrompt: undefined,
     devinModelCatalog: undefined,
     maxRequestBodyBytes: undefined,
     tlsHandshakeTimeoutSeconds: undefined,

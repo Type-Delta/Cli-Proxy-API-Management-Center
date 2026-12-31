@@ -2727,6 +2727,35 @@ The page also ran against a real CPA and runner at 1440 and 390 pixels during a 
 
 **Last updated:** 2026-12-31
 
+### DL108 — Unified Models Management canvas
+
+CPAMC adds `/models`, a full-screen inventory workbench for credential routes, public catalog models,
+aliases, exclusions, metadata overrides, Codex catalog instructions, catalog sources, and server-side
+system prompt modifiers. It uses the v8 `/models/inventory` contract and atomic v8 read-modify-write
+updates for `models` catalog sources, `oauth` channel defaults (`excluded-models`, `model-alias`,
+`settings` preserving `openapi` and sibling channels), `models.overrides`, and
+`requests.payload.system-prompts` (preserving full `PayloadModelRule` selectors). Read-only sessions
+can inspect the page while mutation controls remain disabled. The page includes a pan-and-zoom canvas
+with dynamic `ResizeObserver` Bezier route tracing, a searchable flat catalog view, and a portaled
+slide-out Inspector drawer.
+
+**Implementation evidence:** `src/features/models/` (including `ModelStatusIcon.tsx`), `src/services/api/models.ts`,
+`src/router/MainRoutes.tsx`, `src/router/sessionAccess.ts`, `src/components/layout/MainLayout.tsx`,
+`src/features/config/visualConfigAdditions.ts`, `src/types/visualConfig.ts`, and all seven locale
+files; tests: `tests/modelsWorkbench.test.ts`, `tests/localeParity.test.ts`.
+
+**Recorded validation:** On 2026-12-31, `bun run test` (including `tests/modelsWorkbench.test.ts` and
+`tests/localeParity.test.ts`), changed-file ESLint (0 errors, 0 warnings), TypeScript (`tsc`), and
+the single-file Vite production build passed (the full-repo `bun run lint` still reports only the
+pre-existing `TimelinePage.tsx` ref-access error). An isolated headless Chrome CDP run against a live
+local CPA server exercised `/models` at 1440×900 across `light`, `dark`, and `white` themes
+(compact floating search bar with Filters & view popover, three-dots catalog actions menu,
+`useHeaderRefresh` global refresh hook, theme-aware colored status icons, Bezier hover route tracing,
+and portaled Inspector with unobstructed close control) and at 390×844 (mobile list view with zero
+horizontal overflow), with zero console or page errors.
+
+**Last updated:** 2026-12-31
+
 ### DL107 — Timeline page and events on charts
 
 Analytics gains a Timeline page for CPA's record of launches, benchmark runs, outages and changes (CPA DL101). The navigation item and route appear only when capabilities report `timeline_v1`, and shared viewers never see them.

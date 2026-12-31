@@ -13,6 +13,7 @@ const READ_ONLY_PATHS = new Set<string>([
   '/dashboard',
   '/logs',
   '/live-handle',
+  '/models',
   '/system',
   '/quota',
   '/routing/dry-run',

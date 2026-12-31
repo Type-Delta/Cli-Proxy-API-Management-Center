@@ -132,7 +132,8 @@
     "analytics_management": "분석 관리",
     "analytics_leaderboard": "모델 리더보드",
     "analytics_benchmarks": "벤치마크",
-    "analytics_timeline": "타임라인"
+    "analytics_timeline": "타임라인",
+    "models": "Models"
   },
   "nav_groups": {
     "operate": "운영",
@@ -162,7 +163,8 @@
     "analytics_leaderboard": "사용량과 속도별 최고 모델",
     "analytics_model-leaderboard": "선택한 기간의 모든 제공자와 자격 증명에 걸친 최고 모델입니다.",
     "analytics_benchmarks": "시간에 따른 모델 점수",
-    "analytics_timeline": "무슨 일이 언제 있었는지 확인"
+    "analytics_timeline": "무슨 일이 언제 있었는지 확인",
+    "models": "Model visibility, aliases, and catalog rules"
   },
   "analytics": {
     "request_health": {
@@ -3875,7 +3877,8 @@
           "general": "일반 카탈로그",
           "codex": "Codex 카탈로그",
           "devin": "Devin 카탈로그",
-          "placeholder": "기본값"
+          "placeholder": "기본값",
+          "codex_prompt": "Codex prompt source"
         }
       },
       "search": {
@@ -3996,7 +3999,8 @@
           "antigravity_oauth_safeguard_capture_desc": "이 작업은 Antigravity OAuth 보호 기능의 일부입니다. 참조가 없거나 오래되었거나 하네스가 거부될 때 전용 참조 캡처를 다시 실행하세요.",
           "antigravity_oauth_safeguard_capture_button": "보호 기능 캡처 다시 실행",
           "antigravity_oauth_safeguard_capture_complete": "보호 기능 캡처 완료",
-          "antigravity_oauth_safeguard_capture_failed": "보호 기능 캡처 실패"
+          "antigravity_oauth_safeguard_capture_failed": "보호 기능 캡처 실패",
+          "codex_prompt": "Codex prompt source"
         },
         "server": {
           "github_token": "전역 GitHub 토큰",
@@ -5969,5 +5973,54 @@
       "sessions": "세션 노드",
       "sessions_hint": "키와 모델 사이에 각 요청이 속한 클라이언트 세션을 보여 주는 열"
     }
+  },
+  "models": {
+    "title": "Models management",
+    "search": "Search models, credentials, aliases, and providers",
+    "inventory": "Model inventory",
+    "catalog_sources": "Catalog sources",
+    "update_catalog": "Update catalog",
+    "credentials": "Credentials by channel",
+    "catalog": "CPA catalog /v1/models",
+    "prompts": "System prompt modifiers",
+    "routes": "라우트 및 제외",
+    "metadata": "메타데이터 및 기능",
+    "server_prompts": "Server-side system prompt modifiers",
+    "prompts_rules": "시스템 프롬프트 및 규칙",
+    "filter_all": "전체",
+    "filter_advertised": "노출됨",
+    "filter_disabled": "비활성 포함",
+    "filter_multi_provider": "다중 공급자",
+    "filter_edited": "편집됨",
+    "filter_oauth": "OAuth",
+    "filter_apikey": "API 키",
+    "advertised_short": "노출",
+    "creds_short": "자격증명",
+    "view_canvas": "캔버스",
+    "view_list": "목록",
+    "legend_direct": "직접",
+    "legend_alias": "별칭 / 포크",
+    "legend_multi": "다중 공급자",
+    "legend_excluded": "제외됨",
+    "fit_view": "맞춤",
+    "channel_defaults": "채널 기본값",
+    "save_channel_defaults": "채널 기본값 저장",
+    "default_catalog_placeholder": "기본값 (내장 / 공식 원격 카탈로그)",
+    "catalog_sources_hint": "비워 두면 CPA 내장/공식 기본값을 상속하며, http(s) URL 또는 절대 경로를 입력할 수 있습니다. 카탈로그 업데이트 시 models.overrides가 계속 적용됩니다.",
+    "save_and_update_catalog": "저장 및 카탈로그 업데이트",
+    "duplicate_prompt_error": "동일한 ID 또는 이름의 시스템 프롬프트 규칙이 이미 존재합니다.",
+    "remove_rule": "규칙 \"{{rule}}\" 제거",
+    "remove_credential_exclusion": "자격증명 제외 제거",
+    "exclude_on_credential": "이 자격증명에서 제외",
+    "reset_inherit_channel": "채널 상속으로 초기화",
+    "channel_exclusions": "채널 전체 제외",
+    "unexclude_in_channel": "채널 제외 해제",
+    "exclude_in_channel": "채널에서 제외",
+    "clear_search": "검색 지우기",
+    "filters": "필터 및 보기",
+    "more_actions": "카탈로그 작업",
+    "view_mode": "보기 모드",
+    "filter_label": "모델 필터",
+    "clear_filters": "초기화"
   }
 }

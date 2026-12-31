@@ -132,7 +132,8 @@
     "analytics_management": "分析管理",
     "analytics_leaderboard": "模型排行榜",
     "analytics_benchmarks": "基準測試",
-    "analytics_timeline": "時間軸"
+    "analytics_timeline": "時間軸",
+    "models": "Models"
   },
   "nav_groups": {
     "operate": "運行",
@@ -162,7 +163,8 @@
     "analytics_leaderboard": "依用量和速度排名的最佳模型",
     "analytics_model-leaderboard": "所選時段內，所有供應商和憑證中的最佳模型。",
     "analytics_benchmarks": "你的模型隨時間變化的得分",
-    "analytics_timeline": "何時發生了什麼"
+    "analytics_timeline": "何時發生了什麼",
+    "models": "Model visibility, aliases, and catalog rules"
   },
   "analytics": {
     "request_health": {
@@ -3875,7 +3877,8 @@
           "general": "通用目錄",
           "codex": "Codex 目錄",
           "devin": "Devin 目錄",
-          "placeholder": "預設"
+          "placeholder": "預設",
+          "codex_prompt": "Codex prompt source"
         }
       },
       "search": {
@@ -3996,7 +3999,8 @@
           "antigravity_oauth_safeguard_capture_desc": "此操作屬於 Antigravity OAuth 保護功能。當參考缺失、過期或執行環境被拒絕時，請重新執行專用參考擷取。",
           "antigravity_oauth_safeguard_capture_button": "重新執行保護擷取",
           "antigravity_oauth_safeguard_capture_complete": "保護擷取已完成",
-          "antigravity_oauth_safeguard_capture_failed": "保護擷取失敗"
+          "antigravity_oauth_safeguard_capture_failed": "保護擷取失敗",
+          "codex_prompt": "Codex prompt source"
         },
         "server": {
           "github_token": "全域 GitHub 權杖",
@@ -5969,5 +5973,54 @@
       "sessions": "工作階段節點",
       "sessions_hint": "在金鑰與模型之間新增一欄，顯示每個請求所屬的用戶端工作階段"
     }
+  },
+  "models": {
+    "title": "Models management",
+    "search": "Search models, credentials, aliases, and providers",
+    "inventory": "Model inventory",
+    "catalog_sources": "Catalog sources",
+    "update_catalog": "Update catalog",
+    "credentials": "Credentials by channel",
+    "catalog": "CPA catalog /v1/models",
+    "prompts": "System prompt modifiers",
+    "routes": "路由與排除",
+    "metadata": "中繼資料與能力",
+    "server_prompts": "Server-side system prompt modifiers",
+    "prompts_rules": "系統提示詞與規則",
+    "filter_all": "全部",
+    "filter_advertised": "已發佈",
+    "filter_disabled": "含停用",
+    "filter_multi_provider": "多供應商",
+    "filter_edited": "已編輯",
+    "filter_oauth": "OAuth",
+    "filter_apikey": "API 金鑰",
+    "advertised_short": "已發佈",
+    "creds_short": "憑證",
+    "view_canvas": "畫布",
+    "view_list": "清單",
+    "legend_direct": "直連",
+    "legend_alias": "別名 / 分叉",
+    "legend_multi": "多供應商",
+    "legend_excluded": "已排除",
+    "fit_view": "符合視窗",
+    "channel_defaults": "頻道預設設定",
+    "save_channel_defaults": "儲存頻道預設設定",
+    "default_catalog_placeholder": "預設（內建 / 官方遠端目錄）",
+    "catalog_sources_hint": "留空以繼承 CPA 內建或官方預設目錄，或輸入 http(s) URL 或絕對檔案路徑。更新目錄時，稀疏 models.overrides 會持續套用。",
+    "save_and_update_catalog": "儲存並更新目錄",
+    "duplicate_prompt_error": "已存在相同 ID 或名稱的系統提示詞規則。",
+    "remove_rule": "移除規則 \"{{rule}}\"",
+    "remove_credential_exclusion": "移除憑證排除",
+    "exclude_on_credential": "在此憑證上排除",
+    "reset_inherit_channel": "重設為繼承頻道",
+    "channel_exclusions": "頻道級排除",
+    "unexclude_in_channel": "在頻道中取消排除",
+    "exclude_in_channel": "在頻道中排除",
+    "clear_search": "清除搜尋",
+    "filters": "篩選與檢視",
+    "more_actions": "目錄操作",
+    "view_mode": "檢視模式",
+    "filter_label": "篩選模型",
+    "clear_filters": "清除"
   }
 }

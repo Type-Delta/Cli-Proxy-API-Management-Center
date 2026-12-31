@@ -131,6 +131,7 @@ export const SECTION_VALIDATION_FIELDS: Record<VisualSectionId, readonly VisualC
     advanced: [
       'modelCatalog',
       'codexModelCatalog',
+      'codexModelPrompt',
       'devinModelCatalog',
       'claudeHeaderTimezone',
       'codexStreamBootstrapTimeout',
@@ -158,6 +159,7 @@ export const FIELD_VALUE_KEYS: Record<string, readonly string[]> = {
   sendKeepaliveBeforeFt: ['sendKeepaliveBeforeFt'],
   modelCatalog: ['modelCatalog'],
   codexModelCatalog: ['codexModelCatalog'],
+  codexModelPrompt: ['codexModelPrompt'],
   googleUltraClientId: ['googleUltraClientId'],
   googleUltraClientSecret: ['googleUltraClientSecret'],
   googleUltraClientVersion: ['googleUltraClientVersion'],

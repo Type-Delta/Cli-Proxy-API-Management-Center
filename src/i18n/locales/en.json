@@ -132,7 +132,8 @@
     "analytics_management": "Analytics Management",
     "analytics_leaderboard": "Model Leaderboard",
     "analytics_benchmarks": "Benchmarks",
-    "analytics_timeline": "Timeline"
+    "analytics_timeline": "Timeline",
+    "models": "Models"
   },
   "nav_groups": {
     "operate": "Operate",
@@ -162,7 +163,8 @@
     "analytics_leaderboard": "Top models by usage and speed",
     "analytics_model-leaderboard": "Top models for the selected period, across every provider and credential.",
     "analytics_benchmarks": "Scores of your models over time",
-    "analytics_timeline": "What happened, and when"
+    "analytics_timeline": "What happened, and when",
+    "models": "Model visibility, aliases, and catalog rules"
   },
   "analytics": {
     "request_health": {
@@ -3875,7 +3877,8 @@
           "general": "General catalog",
           "codex": "Codex catalog",
           "devin": "Devin catalog",
-          "placeholder": "Default"
+          "placeholder": "Default",
+          "codex_prompt": "Codex prompt source"
         }
       },
       "search": {
@@ -3996,7 +3999,8 @@
           "antigravity_oauth_safeguard_capture_complete": "Safeguard capture completed",
           "antigravity_oauth_safeguard_capture_failed": "Safeguard capture failed",
           "devin_title": "Devin",
-          "signature_title": "Signature Validation"
+          "signature_title": "Signature Validation",
+          "codex_prompt": "Codex prompt source"
         },
         "server": {
           "github_token": "Global GitHub Token",
@@ -5969,5 +5973,54 @@
       "sessions": "Session nodes",
       "sessions_hint": "A column between keys and models showing which client session each request belongs to"
     }
+  },
+  "models": {
+    "title": "Models management",
+    "search": "Search models, credentials, aliases, and providers",
+    "inventory": "Model inventory",
+    "catalog_sources": "Catalog sources",
+    "update_catalog": "Update catalog",
+    "credentials": "Credentials by channel",
+    "catalog": "CPA catalog /v1/models",
+    "prompts": "System prompt modifiers",
+    "routes": "Routes & Exclusions",
+    "metadata": "Metadata & Capabilities",
+    "server_prompts": "Server-side system prompt modifiers",
+    "prompts_rules": "System Prompts & Rules",
+    "filter_all": "All",
+    "filter_advertised": "Advertised",
+    "filter_disabled": "Has Disabled",
+    "filter_multi_provider": "Multi-Provider",
+    "filter_edited": "Edited",
+    "filter_oauth": "OAuth",
+    "filter_apikey": "API Keys",
+    "advertised_short": "advertised",
+    "creds_short": "creds",
+    "view_canvas": "Canvas",
+    "view_list": "List",
+    "legend_direct": "Direct",
+    "legend_alias": "Alias / Fork",
+    "legend_multi": "Multi-provider",
+    "legend_excluded": "Excluded",
+    "fit_view": "Fit",
+    "channel_defaults": "Channel defaults",
+    "save_channel_defaults": "Save channel defaults",
+    "default_catalog_placeholder": "Default (embedded / official remote)",
+    "catalog_sources_hint": "Leave a field empty to inherit CPA's bundled/official default, or enter an http(s) URL or absolute file path. Sparse models.overrides stay layered on top when catalogs update.",
+    "save_and_update_catalog": "Save & Update Catalog",
+    "duplicate_prompt_error": "A system prompt rule with this ID or name already exists.",
+    "remove_rule": "Remove rule \"{{rule}}\"",
+    "remove_credential_exclusion": "Remove credential exclusion",
+    "exclude_on_credential": "Exclude on this credential",
+    "reset_inherit_channel": "Reset to inherit channel",
+    "channel_exclusions": "Channel-wide exclusions",
+    "unexclude_in_channel": "Unexclude in channel",
+    "exclude_in_channel": "Exclude in channel",
+    "clear_search": "Clear search",
+    "filters": "Filters & view",
+    "more_actions": "Catalog actions",
+    "view_mode": "View mode",
+    "filter_label": "Filter models",
+    "clear_filters": "Clear"
   }
 }

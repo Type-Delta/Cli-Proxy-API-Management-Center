@@ -40,6 +40,7 @@ import {
   IconSidebarQuickStart,
   IconSidebarQuota,
   IconSidebarRouting,
+  IconLayers,
   IconSidebarSystem,
   IconFlaskConical,
   IconMilestone,
@@ -88,6 +89,7 @@ const sidebarIcons: Record<string, ReactNode> = {
   oauth: <IconSidebarOauth size={18} />,
   quota: <IconSidebarQuota size={18} />,
   routing: <IconSidebarRouting size={18} />,
+  models: <IconLayers size={18} />,
   plugins: <IconSidebarPlugins size={18} />,
   config: <IconSidebarConfig size={18} />,
   logs: <IconSidebarLogs size={18} />,
@@ -360,7 +362,9 @@ export function MainLayout() {
   const isPluginResourcePage = location.pathname.startsWith('/plugin-pages');
   // Pages that fill the whole content area with a canvas.
   const isCanvasPage =
-    location.pathname === '/live-handle' || location.pathname === '/analytics/timeline';
+    location.pathname === '/live-handle' ||
+    location.pathname === '/models' ||
+    location.pathname === '/analytics/timeline';
   const showSidebarLabels = !sidebarCollapsed || sidebarOpen;
 
   // Keep floating header height available to sticky mobile elements and overlays.
@@ -743,6 +747,12 @@ export function MainLayout() {
           labelKey: 'nav.routing',
           metaKey: 'nav_meta.routing',
           icon: sidebarIcons.routing,
+        },
+        {
+          path: '/models',
+          labelKey: 'nav.models',
+          metaKey: 'nav_meta.models',
+          icon: sidebarIcons.models,
         },
         ...(isApiKeyFunConfigured ? [quickStartNavItem] : []),
       ],

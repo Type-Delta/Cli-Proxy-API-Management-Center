@@ -132,7 +132,8 @@
     "analytics_management": "Управление аналитикой",
     "analytics_leaderboard": "Рейтинг моделей",
     "analytics_benchmarks": "Бенчмарки",
-    "analytics_timeline": "Хронология"
+    "analytics_timeline": "Хронология",
+    "models": "Models"
   },
   "nav_groups": {
     "operate": "Работа",
@@ -162,7 +163,8 @@
     "analytics_leaderboard": "Лучшие модели по использованию и скорости",
     "analytics_model-leaderboard": "Лучшие модели за выбранный период по всем провайдерам и учётным данным.",
     "analytics_benchmarks": "Оценки ваших моделей с течением времени",
-    "analytics_timeline": "Что и когда произошло"
+    "analytics_timeline": "Что и когда произошло",
+    "models": "Model visibility, aliases, and catalog rules"
   },
   "analytics": {
     "request_health": {
@@ -3875,7 +3877,8 @@
           "general": "Общий каталог",
           "codex": "Каталог Codex",
           "devin": "Каталог Devin",
-          "placeholder": "По умолчанию"
+          "placeholder": "По умолчанию",
+          "codex_prompt": "Codex prompt source"
         }
       },
       "search": {
@@ -3996,7 +3999,8 @@
           "antigravity_oauth_safeguard_capture_desc": "Это действие является частью защиты Antigravity OAuth. Повторно запустите захват закрытого эталона, если эталон отсутствует, устарел или среда выполнения отклоняется.",
           "antigravity_oauth_safeguard_capture_button": "Повторно запустить захват защиты",
           "antigravity_oauth_safeguard_capture_complete": "Захват защиты завершён",
-          "antigravity_oauth_safeguard_capture_failed": "Не удалось выполнить захват защиты"
+          "antigravity_oauth_safeguard_capture_failed": "Не удалось выполнить захват защиты",
+          "codex_prompt": "Codex prompt source"
         },
         "server": {
           "github_token": "Глобальный токен GitHub",
@@ -5969,5 +5973,54 @@
       "sessions": "Узлы сессий",
       "sessions_hint": "Столбец между ключами и моделями: к какой клиентской сессии относится каждый запрос"
     }
+  },
+  "models": {
+    "title": "Models management",
+    "search": "Search models, credentials, aliases, and providers",
+    "inventory": "Model inventory",
+    "catalog_sources": "Catalog sources",
+    "update_catalog": "Update catalog",
+    "credentials": "Credentials by channel",
+    "catalog": "CPA catalog /v1/models",
+    "prompts": "System prompt modifiers",
+    "routes": "Маршруты и исключения",
+    "metadata": "Метаданные и возможности",
+    "server_prompts": "Server-side system prompt modifiers",
+    "prompts_rules": "Системные промпты и правила",
+    "filter_all": "Все",
+    "filter_advertised": "Доступные",
+    "filter_disabled": "С отключениями",
+    "filter_multi_provider": "Несколько провайдеров",
+    "filter_edited": "Изменённые",
+    "filter_oauth": "OAuth",
+    "filter_apikey": "API-ключи",
+    "advertised_short": "доступно",
+    "creds_short": "учётн.",
+    "view_canvas": "Холст",
+    "view_list": "Список",
+    "legend_direct": "Прямой",
+    "legend_alias": "Псевдоним / Форк",
+    "legend_multi": "Мульти-провайдер",
+    "legend_excluded": "Исключён",
+    "fit_view": "Вписать",
+    "channel_defaults": "Настройки канала по умолчанию",
+    "save_channel_defaults": "Сохранить настройки канала",
+    "default_catalog_placeholder": "По умолчанию (встроенный / официальный)",
+    "catalog_sources_hint": "Оставьте поле пустым для значения по умолчанию CPA или укажите http(s) URL либо абсолютный путь. Переопределения models.overrides сохраняются при обновлении каталогов.",
+    "save_and_update_catalog": "Сохранить и обновить каталог",
+    "duplicate_prompt_error": "Правило системного промпта с таким ID или именем уже существует.",
+    "remove_rule": "Удалить правило \"{{rule}}\"",
+    "remove_credential_exclusion": "Убрать исключение учётной записи",
+    "exclude_on_credential": "Исключить для этой учётной записи",
+    "reset_inherit_channel": "Сбросить к наследованию канала",
+    "channel_exclusions": "Исключения канала",
+    "unexclude_in_channel": "Вернуть в канале",
+    "exclude_in_channel": "Исключить в канале",
+    "clear_search": "Очистить поиск",
+    "filters": "Фильтры и вид",
+    "more_actions": "Действия каталога",
+    "view_mode": "Режим просмотра",
+    "filter_label": "Фильтр моделей",
+    "clear_filters": "Сбросить"
   }
 }

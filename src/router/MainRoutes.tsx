@@ -16,6 +16,7 @@ import { PLUGINS_STORE_PATH } from '@/features/plugins/pluginsView';
 import { ConfigPage } from '@/features/config/ConfigPage';
 import { LogsPage } from '@/features/logs/LogsPage';
 import { LiveHandlePage } from '@/features/liveHandle/LiveHandlePage';
+import { ModelsPage } from '@/features/models/ModelsPage';
 import { SystemPage } from '@/pages/SystemPage';
 import { ManagementKeysPage } from '@/features/managementKeys/ManagementKeysPage';
 import { useAuthStore } from '@/stores';
@@ -95,6 +96,7 @@ const createMainRoutes = (supportsPlugin: boolean) => [
   { path: '/routing/dry-run', element: <DryRunPage /> },
   { path: '/quota', element: <QuotaPage /> },
   { path: '/live-handle', element: <LiveHandlePage /> },
+  { path: '/models', element: <ModelsPage /> },
   { path: '/analytics', element: <AnalyticsPageRedirect page="usage" /> },
   {
     path: '/analytics/usage',

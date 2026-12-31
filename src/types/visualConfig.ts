@@ -24,6 +24,7 @@ export type VisualConfigFieldPath =
   | 'tlsHandshakeTimeoutSeconds'
   | 'modelCatalog'
   | 'codexModelCatalog'
+  | 'codexModelPrompt'
   | 'devinModelCatalog'
   | 'serverId'
   | 'oauthErrorRules'
@@ -198,6 +199,7 @@ export type VisualConfigValues = {
   sendKeepaliveBeforeFt: boolean;
   modelCatalog: string;
   codexModelCatalog: string;
+  codexModelPrompt: string;
   googleUltraClientId: string;
   googleUltraClientSecret: string;
   googleUltraClientVersion: string;
@@ -352,6 +354,7 @@ export const DEFAULT_VISUAL_VALUES: VisualConfigValues = {
   sendKeepaliveBeforeFt: false,
   modelCatalog: '',
   codexModelCatalog: '',
+  codexModelPrompt: '',
   googleUltraClientId: '',
   googleUltraClientSecret: '',
   googleUltraClientVersion: '',

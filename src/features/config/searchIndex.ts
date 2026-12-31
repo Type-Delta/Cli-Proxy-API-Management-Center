@@ -755,6 +755,15 @@ export const CONFIG_FIELD_SEARCH_INDEX: ConfigFieldSearchEntry[] = [
     keywords: ['catalog', 'codex', 'url'],
   },
   {
+    fieldId: 'codexModelPrompt',
+    sectionId: 'advanced',
+    labelKey: L('sections.advanced.codex_prompt'),
+    qualifierKey: L('additions.modelCatalogs.title'),
+    hintKey: L('additions.modelCatalogs.hint'),
+    yamlKeys: ['models', 'codex-prompt'],
+    keywords: ['catalog', 'codex', 'prompt', 'url'],
+  },
+  {
     fieldId: 'devinModelCatalog',
     sectionId: 'advanced',
     labelKey: L('additions.modelCatalogs.devin'),

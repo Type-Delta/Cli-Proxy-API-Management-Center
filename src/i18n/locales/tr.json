@@ -132,7 +132,8 @@
     "analytics_management": "Analitik Yönetimi",
     "analytics_leaderboard": "Model Skor Tablosu",
     "analytics_benchmarks": "Kıyaslamalar",
-    "analytics_timeline": "Zaman çizelgesi"
+    "analytics_timeline": "Zaman çizelgesi",
+    "models": "Models"
   },
   "nav_groups": {
     "operate": "İşlet",
@@ -162,7 +163,8 @@
     "analytics_leaderboard": "Kullanım ve hıza göre öne çıkan modeller",
     "analytics_model-leaderboard": "Seçilen dönemde tüm sağlayıcılar ve kimlik bilgileri genelinde öne çıkan modeller.",
     "analytics_benchmarks": "Modellerinizin zaman içindeki puanları",
-    "analytics_timeline": "Ne oldu, ne zaman oldu?"
+    "analytics_timeline": "Ne oldu, ne zaman oldu?",
+    "models": "Model visibility, aliases, and catalog rules"
   },
   "analytics": {
     "request_health": {
@@ -3875,7 +3877,8 @@
           "general": "Genel Katalog",
           "codex": "Codex Kataloğu",
           "devin": "Devin Kataloğu",
-          "placeholder": "Varsayılan"
+          "placeholder": "Varsayılan",
+          "codex_prompt": "Codex prompt source"
         }
       },
       "search": {
@@ -3996,7 +3999,8 @@
           "antigravity_oauth_safeguard_capture_desc": "Bu işlem Antigravity OAuth Korumasının bir parçasıdır. Referans eksik, eski veya bir çalıştırma ortamı reddediliyorsa özel referans yakalamayı yeniden çalıştırın.",
           "antigravity_oauth_safeguard_capture_button": "Koruma yakalamayı yeniden çalıştır",
           "antigravity_oauth_safeguard_capture_complete": "Koruma yakalaması tamamlandı",
-          "antigravity_oauth_safeguard_capture_failed": "Koruma yakalaması başarısız"
+          "antigravity_oauth_safeguard_capture_failed": "Koruma yakalaması başarısız",
+          "codex_prompt": "Codex prompt source"
         },
         "server": {
           "github_token": "Genel GitHub Belirteci",
@@ -5969,5 +5973,54 @@
       "sessions": "Oturum düğümleri",
       "sessions_hint": "Anahtarlarla modeller arasında, her isteğin hangi istemci oturumuna ait olduğunu gösteren bir sütun"
     }
+  },
+  "models": {
+    "title": "Models management",
+    "search": "Search models, credentials, aliases, and providers",
+    "inventory": "Model inventory",
+    "catalog_sources": "Catalog sources",
+    "update_catalog": "Update catalog",
+    "credentials": "Credentials by channel",
+    "catalog": "CPA catalog /v1/models",
+    "prompts": "System prompt modifiers",
+    "routes": "Rotalar ve Hariç Tutmalar",
+    "metadata": "Meta Veriler ve Yetenekler",
+    "server_prompts": "Server-side system prompt modifiers",
+    "prompts_rules": "Sistem İstemleri ve Kurallar",
+    "filter_all": "Tümü",
+    "filter_advertised": "Yayınlanan",
+    "filter_disabled": "Devre Dışı Olan",
+    "filter_multi_provider": "Çoklu Sağlayıcı",
+    "filter_edited": "Düzenlenen",
+    "filter_oauth": "OAuth",
+    "filter_apikey": "API Anahtarları",
+    "advertised_short": "yayınlanan",
+    "creds_short": "kimlik",
+    "view_canvas": "Tuval",
+    "view_list": "Liste",
+    "legend_direct": "Doğrudan",
+    "legend_alias": "Takma Ad / Çatal",
+    "legend_multi": "Çoklu sağlayıcı",
+    "legend_excluded": "Hariç tutuldu",
+    "fit_view": "Sığdır",
+    "channel_defaults": "Kanal varsayılanları",
+    "save_channel_defaults": "Kanal varsayılanlarını kaydet",
+    "default_catalog_placeholder": "Varsayılan (gömülü / resmi uzak katalog)",
+    "catalog_sources_hint": "CPA varsayılanını devralmak için boş bırakın veya http(s) URL ya da mutlak dosya yolu girin. Kataloglar güncellendiğinde models.overrides üstte kalır.",
+    "save_and_update_catalog": "Kaydet ve Kataloğu Güncelle",
+    "duplicate_prompt_error": "Bu kimlik veya ada sahip bir sistem istemi kuralı zaten var.",
+    "remove_rule": "\"{{rule}}\" kuralını kaldır",
+    "remove_credential_exclusion": "Kimlik hariç tutmasını kaldır",
+    "exclude_on_credential": "Bu kimlikte hariç tut",
+    "reset_inherit_channel": "Kanal mirasına sıfırla",
+    "channel_exclusions": "Kanal geneli hariç tutmalar",
+    "unexclude_in_channel": "Kanalda hariç tutmayı kaldır",
+    "exclude_in_channel": "Kanalda hariç tut",
+    "clear_search": "Aramayı temizle",
+    "filters": "Filtreler ve görünüm",
+    "more_actions": "Katalog işlemleri",
+    "view_mode": "Görünüm modu",
+    "filter_label": "Modelleri filtrele",
+    "clear_filters": "Temizle"
   }
 }
