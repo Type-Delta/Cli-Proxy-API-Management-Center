@@ -19,6 +19,7 @@ import {
 import {
   AxisPointerComponent,
   CalendarComponent,
+  DataZoomComponent,
   GridComponent,
   LegendComponent,
   MarkAreaComponent,
@@ -65,6 +66,7 @@ echarts.use([
   CalendarComponent,
   VisualMapComponent,
   AxisPointerComponent,
+  DataZoomComponent,
   MarkAreaComponent,
   MarkLineComponent,
   RadarComponent,
@@ -84,9 +86,15 @@ export type AnalyticsChartProps = {
   ariaLabel: string;
   /** Visually-hidden text alternative — the numbers behind the picture. */
   description?: ReactNode;
+  /** Controls drawn over the top-right of the plot, outside the chart image role. */
+  overlay?: ReactNode;
+  /** Distance from the chart top to the overlay controls. */
+  overlayTop?: number;
   children?: ReactNode;
   eventMarkers?: ChartEventMarkers;
   onEvents?: Record<string, (params: unknown) => void>;
+  /** Receives the live ECharts instance, or null when the chart is disposed. */
+  onChartReady?: (chart: EChartsType | null) => void;
   className?: string;
   /** Overlays a spinner over the last frame; the chart itself is not torn down. */
   loading?: boolean;
@@ -186,9 +194,12 @@ export function AnalyticsChart({
   height,
   ariaLabel,
   description,
+  overlay,
+  overlayTop,
   children,
   eventMarkers,
   onEvents,
+  onChartReady,
   className,
   loading = false,
   empty,
@@ -202,6 +213,7 @@ export function AnalyticsChart({
   const optionRef = useRef(option);
   const animationKeyRef = useRef(animationKey);
   const eventsRef = useRef(onEvents);
+  const readyRef = useRef(onChartReady);
   const appliedRef = useRef<EChartsCoreOption | null>(null);
   const renderedRef = useRef(false);
   const wasVisibleRef = useRef(isVisible);
@@ -243,6 +255,7 @@ export function AnalyticsChart({
   useLayoutEffect(() => {
     optionRef.current = option;
     eventsRef.current = onEvents;
+    readyRef.current = onChartReady;
   });
 
   useLayoutEffect(() => {
@@ -276,10 +289,14 @@ export function AnalyticsChart({
       for (const [event, handler] of Object.entries(eventsRef.current ?? {})) {
         chart.on(event, handler);
       }
+      // Event handles sit outside ECharts, so follow a pan or zoom as the plot moves.
+      chart.on('datazoom', syncMarkers);
       chartRef.current = chart;
       if (visibleRef.current) apply(chart);
+      readyRef.current?.(chart);
     };
     const destroy = () => {
+      readyRef.current?.(null);
       chartRef.current?.dispose();
       chartRef.current = null;
       renderedRef.current = false;
@@ -391,9 +408,10 @@ export function AnalyticsChart({
     />
   );
   const layout = eventMarkers?.events.length ? markerLayout : null;
+  const framed = hasMarkerFrame || Boolean(overlay);
   return (
     <div className={[styles.host, className].filter(Boolean).join(' ')} style={style}>
-      {hasMarkerFrame ? (
+      {framed ? (
         <div className={styles.markerFrame}>
           {layout && <ChartMarkerLines layout={layout} />}
           {canvas}
@@ -404,6 +422,14 @@ export function AnalyticsChart({
               labelClearance={eventMarkers?.labelClearance}
               onEnter={hideAxisTooltip}
             />
+          )}
+          {overlay && (
+            <div
+              className={styles.overlay}
+              style={overlayTop === undefined ? undefined : { top: overlayTop }}
+            >
+              {overlay}
+            </div>
           )}
         </div>
       ) : (

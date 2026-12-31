@@ -1,6 +1,6 @@
 import type { EChartsCoreOption } from 'echarts/core';
 import type { TFunction } from 'i18next';
-import type { BenchmarkResourceSample, BenchmarkStatus } from '@/types';
+import type { BenchmarkResourceSample, BenchmarkSet, BenchmarkStatus } from '@/types';
 import {
   formatCompactTokens,
   formatCost,
@@ -11,6 +11,8 @@ import {
   snapAxisPointer,
   type AnalyticsPalette,
 } from '../../components/chartTheme';
+import { chartZoomOption } from '../../components/chartZoom';
+import type { ChartEventAxis } from '../../timeline/chartMarkers';
 import { tooltipPanel, type TooltipRow } from '../analysis/analysisModel';
 import {
   buildModelRanges,
@@ -56,9 +58,14 @@ type ChartContext = {
   palette: AnalyticsPalette | null;
   /** Phone width: points carry their effort inside, so labels need no room beside them. */
   compact?: boolean;
+  /** Model under a hovered or keyboard-focused card; every other model fades. */
+  highlightedModel?: string | null;
 };
 
-type AxisExtent = { min: number; max: number };
+const DIM_OPACITY = 0.2;
+const modelOpacity = (target: TargetSeries['target'], highlightedModel?: string | null) =>
+  !highlightedModel || modelKey(target) === highlightedModel ? 1 : DIM_OPACITY;
+
 const axisPadding = (min: number, max: number) => Math.max((max - min) * 0.08, 43_200_000);
 
 /** The time the date axis covers for these series; both are 0 without a run. */
@@ -73,34 +80,164 @@ export function dateRange(series: TargetSeries[]) {
   return { start: Math.floor(min - padding), end: Math.ceil(max + padding) };
 }
 
+const DAY_MS = 86_400_000;
+const calendarDay = (time: number) => {
+  const date = new Date(time);
+  return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY_MS;
+};
+
 /** Above the plot: the setup names, then the handles of timeline events. */
 export const SETUP_NAME_ROOM = 16;
 export const EVENT_ROOM = 24;
+export const HISTORY_CHART_TOP = 24;
 
+/** Keeps the overlay inside the plot, below the event/setup band when one exists. */
+export const historyOverlayTop = (hasEvents: boolean) =>
+  (hasEvents ? SETUP_NAME_ROOM + EVENT_ROOM : HISTORY_CHART_TOP) + 4;
 /** Makes room above the plot for the handles of timeline events. */
 export const withEventRoom = (option: EChartsCoreOption): EChartsCoreOption => ({
   ...option,
   grid: { ...(option.grid as object), top: SETUP_NAME_ROOM + EVENT_ROOM },
 });
 
-// A plain value axis spaces its labels evenly; the time axis also labels each month start, which
-// collides with a nearby week label.
-const dateAxis = (locale?: string) => ({
+export type BenchmarkHistoryAxis = {
+  /** Set IDs in run order. Each one is a category, so skipped days take no space. */
+  categories: string[];
+  /** Real timestamps matching the categories. */
+  times: number[];
+  labels: string[];
+  indexOf: (set: BenchmarkSet) => number;
+  markerAxis: Extract<ChartEventAxis, { type: 'ordered' }>;
+};
+
+/** Evenly spaced run positions with the real dates kept for labels, tooltips and events. */
+export function benchmarkRunAxis(series: TargetSeries[], locale?: string): BenchmarkHistoryAxis {
+  const sets = new Map<string, BenchmarkSet>();
+  for (const { points } of series) {
+    for (const { set } of points) {
+      if (Number.isFinite(Date.parse(set.started_at))) sets.set(set.id, set);
+    }
+  }
+  const ordered = [...sets.values()].sort(
+    (a, b) => Date.parse(a.started_at) - Date.parse(b.started_at) || a.id.localeCompare(b.id)
+  );
+  const categories = ordered.map(({ id }) => id);
+  const times = ordered.map(({ started_at }) => Date.parse(started_at));
+  const indexBySet = new Map(categories.map((id, index) => [id, index]));
+  const years = new Set(times.map((time) => new Date(time).getFullYear()));
+  const format = new Intl.DateTimeFormat(locale, {
+    month: 'short',
+    day: 'numeric',
+    ...(years.size > 1 ? { year: 'numeric' as const } : {}),
+  });
+  const labels = times.map((time) => format.format(time));
+  return {
+    categories,
+    times,
+    labels,
+    indexOf: (set) => indexBySet.get(set.id) ?? -1,
+    markerAxis: {
+      type: 'ordered',
+      categories: categories.map((_, index) => ({ value: index + 1, time: times[index] })),
+    },
+  };
+}
+
+/** Left category index for every gap that skipped at least one calendar day. */
+export function benchmarkAxisBreaks(axis: BenchmarkHistoryAxis): number[] {
+  return axis.times.flatMap((time, index) => {
+    if (index === 0) return [];
+    const days = calendarDay(time) - calendarDay(axis.times[index - 1]);
+    return days > 1 ? [index - 1] : [];
+  });
+}
+
+const historyAxis = (axis: BenchmarkHistoryAxis) => ({
+  // A value axis keeps panning continuous. A category axis rounds dataZoom bounds to category
+  // indices, which makes every drag and wheel step snap.
   type: 'value',
-  // Room for the marks at both ends.
-  min: ({ min, max }: AxisExtent) => min - axisPadding(min, max),
-  max: ({ min, max }: AxisExtent) => max + axisPadding(min, max),
-  minInterval: 86_400_000,
-  splitNumber: 5,
+  min: 0,
+  max: axis.categories.length + 1,
+  interval: 1,
   axisLabel: {
     hideOverlap: true,
     showMinLabel: false,
     showMaxLabel: false,
-    formatter: (value: number) =>
-      new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(value),
+    formatter: (value: number) => {
+      const index = Math.round(value) - 1;
+      return Number.isInteger(value) && index >= 0 && index < axis.labels.length
+        ? axis.labels[index]
+        : '';
+    },
   },
   splitLine: { show: false },
 });
+
+/** Replaces each collapsed-day span with a zigzag drawn in the x-axis line style. */
+const historyAxisBreaks = (
+  axis: BenchmarkHistoryAxis,
+  { palette }: ChartContext
+): Array<Record<string, unknown>> => {
+  const breaks = benchmarkAxisBreaks(axis);
+  if (breaks.length === 0) return [];
+  // Match the ECharts axis line: theme border colour and one-pixel stroke.
+  const breakColor = palette?.border ?? '#888';
+  const maskColor = palette?.card ?? 'transparent';
+  return [
+    {
+      id: 'axis-breaks',
+      type: 'custom',
+      silent: true,
+      z: 20,
+      clip: false,
+      encode: { x: 0, y: [] },
+      renderItem: ({ dataIndex, coordSys }: RangeParams, api: RangeApi) => {
+        const boundary = breaks[dataIndex];
+        const left = api.coord([boundary + 1, 0])[0];
+        const right = api.coord([boundary + 2, 0])[0];
+        if (!Number.isFinite(left) || !Number.isFinite(right)) return null;
+        const x = (left + right) / 2;
+        if (x < coordSys.x - 4 || x > coordSys.x + coordSys.width + 4) return null;
+        const half = Math.max(3, Math.min(15, Math.abs(right - left) * 0.27));
+        const amplitude = Math.max(2.5, Math.min(6.5, half * 0.42));
+        const y = coordSys.y + coordSys.height;
+        const width = half * 2;
+        const start = x - half;
+        const points = [
+          [start, y],
+          [start + width * 0.25, y - amplitude],
+          [start + width * 0.5, y + amplitude],
+          [start + width * 0.75, y - amplitude],
+          [x + half, y],
+        ];
+        return {
+          type: 'group',
+          children: [
+            {
+              type: 'line',
+              silent: true,
+              shape: { x1: start, y1: y, x2: x + half, y2: y },
+              style: { stroke: maskColor, lineWidth: 2.5, lineCap: 'butt' },
+            },
+            {
+              type: 'polyline',
+              silent: true,
+              shape: { points },
+              style: {
+                stroke: breakColor,
+                lineWidth: 1,
+                fill: 'none',
+                lineCap: 'round',
+                lineJoin: 'round',
+              },
+            },
+          ],
+        };
+      },
+      data: breaks.map((boundary) => ({ value: [boundary + 1] })),
+    },
+  ];
+};
 
 /** Phone width: the plot fills the card, with the vertical axis labels on its grid lines. */
 export function edgeToEdge(
@@ -159,7 +296,7 @@ type PlotArea = { x: number; y: number; width: number; height: number };
 type RangeParams = { dataIndex: number; coordSys: PlotArea };
 type RangeApi = {
   value: (dimension: number) => number;
-  coord: (point: [number, number]) => [number, number];
+  coord: (point: [string | number, number]) => [number, number];
 };
 
 const DOT = 4.5;
@@ -182,7 +319,8 @@ const effortMeter = (
   square: number,
   index: number,
   color: string,
-  backdrop?: string
+  backdrop?: string,
+  strength = 1
 ) => {
   const top = y - square / 2;
   const box = (x: number, width: number, margin: number) => ({
@@ -197,13 +335,16 @@ const effortMeter = (
       type: 'rect',
       z2: modelLayer(index, LAYER.backdrop),
       shape: box(left, (square + 1) * EFFORT_ORDER.length - 1, 1),
-      style: { fill: backdrop ?? 'transparent' },
+      style: { fill: backdrop ?? 'transparent', opacity: strength === 1 ? 1 : 0 },
     },
     ...EFFORT_ORDER.map((_, step) => ({
       type: 'rect',
       z2: modelLayer(index, LAYER.meter),
       shape: { ...box(left + step * (square + 1), square, 0), r: 0.5 },
-      style: { fill: color, opacity: step <= EFFORT_ORDER.indexOf(effort) ? 1 : 0.25 },
+      style: {
+        fill: color,
+        opacity: (step <= EFFORT_ORDER.indexOf(effort) ? 1 : 0.25) * strength,
+      },
     })),
   ];
 };
@@ -234,30 +375,28 @@ function rangeSeries(
   ranges: ModelRange[],
   format: (value: number) => string,
   details: (mark: EffortMark) => TooltipRow[],
-  { t, locale, palette }: ChartContext,
+  { t, locale, palette, highlightedModel }: ChartContext,
+  history: BenchmarkHistoryAxis,
   /** Named under the tooltip title when the values don't explain themselves. */
   unit?: string
 ) {
-  const startOf = ({ set }: ModelRange['points'][number]) => Date.parse(set.started_at);
-  const starts = [...new Set(ranges.flatMap(({ points }) => points.map(startOf)))].sort(
-    (a, b) => a - b
-  );
   /** Where one model's mark sits in a run. Models share the room up to the neighboring runs. */
   const slot = (index: number, dataIndex: number, plotWidth: number, api: RangeApi) => {
     const point = ranges[index].points[dataIndex];
-    const start = startOf(point);
-    const at = (time: number) => api.coord([time, 0])[0];
-    const run = starts.indexOf(start);
+    const run = history.indexOf(point.set);
+    const at = (runIndex: number) => api.coord([runIndex + 1, 0])[0];
     const room = Math.min(
       plotWidth,
-      ...[starts[run - 1], starts[run + 1]].flatMap((time) =>
-        time === undefined ? [] : [Math.abs(at(time) - at(start))]
+      ...[run - 1, run + 1].flatMap((neighbor) =>
+        neighbor < 0 || neighbor >= history.categories.length
+          ? []
+          : [Math.abs(at(neighbor) - at(run))]
       )
     );
     const { square, width } = meterSize(room);
     const mark = width + DOT * 2 + 2.5;
     const models = ranges.flatMap(({ points }, other) =>
-      points.some((entry) => startOf(entry) === start) ? [other] : []
+      points.some((entry) => history.indexOf(entry.set) === run) ? [other] : []
     );
     const dodge = Math.min(
       mark + 3.5,
@@ -266,7 +405,7 @@ function rangeSeries(
     const single = point.marks.length === 1;
     // The meters sit right of the line, so the line moves left to keep the mark centered.
     const x =
-      at(start) +
+      at(run) +
       (models.indexOf(index) - (models.length - 1) / 2) * dodge -
       (single ? 0 : (width + 2.5) / 2);
     return { x, square, width, single };
@@ -274,11 +413,14 @@ function rangeSeries(
   return ranges.map((range, index) => {
     const color = seriesColor(palette, range.colorIndex);
     const name = modelDisplayName(range.target.model);
+    const strength = modelOpacity(range.target, highlightedModel);
+    const emphasized = Boolean(highlightedModel && strength === 1);
     return {
       id: range.key,
       name,
       type: 'custom',
-      z: 3,
+      clip: true,
+      z: emphasized ? 10 : 3,
       encode: { x: 0, y: [1, 2, 3] },
       renderItem: (params: RangeParams, api: RangeApi) => {
         const point = range.points[params.dataIndex];
@@ -288,7 +430,8 @@ function rangeSeries(
           params.coordSys.width,
           api
         );
-        const height = (value: number) => api.coord([startOf(point), value])[1];
+        const position = history.indexOf(point.set) + 1;
+        const height = (value: number) => api.coord([position, value])[1];
         const middle = height(point.middle);
         const meters = spreadApart(
           point.marks.map(({ value, target }) => ({
@@ -318,7 +461,7 @@ function rangeSeries(
                       x2: x,
                       y2: middle,
                     },
-                    style: { ...stroke, opacity: 0.75 },
+                    style: { ...stroke, opacity: 0.75 * strength },
                   },
                 ]
               : []),
@@ -334,12 +477,12 @@ function rangeSeries(
                         meters.map(({ y }) => y)
                       ),
                     },
-                    style: { fill: color, opacity: 0.4 },
+                    style: { fill: color, opacity: 0.4 * strength },
                   },
                 ]
               : []),
             ...meters.flatMap(({ y, effort }) =>
-              effortMeter(left, y, effort, square, index, color, palette?.card)
+              effortMeter(left, y, effort, square, index, color, palette?.card, strength)
             ),
             ...(!single
               ? [
@@ -347,7 +490,12 @@ function rangeSeries(
                     type: 'circle',
                     z2: modelLayer(index, LAYER.dot),
                     shape: { cx: x, cy: middle, r: DOT },
-                    style: { fill: color, stroke: palette?.card, lineWidth: 1.5 },
+                    style: {
+                      fill: color,
+                      stroke: palette?.card,
+                      lineWidth: 1.5,
+                      opacity: strength,
+                    },
                   },
                 ]
               : []),
@@ -368,7 +516,7 @@ function rangeSeries(
       data: range.points.map(({ set, middle, marks }) => {
         const values = marks.map(({ value }) => value);
         return {
-          value: [Date.parse(set.started_at), middle, Math.min(...values), Math.max(...values)],
+          value: [history.indexOf(set) + 1, middle, Math.min(...values), Math.max(...values)],
           tooltip: tooltipPanel(`${name} · ${dateLabel(set.started_at, locale)}`, [
             ...(unit ? [{ name: unit, text: '' }] : []),
             ...marks.flatMap((mark) => [
@@ -413,7 +561,7 @@ const officialLabel = ({ target, official }: TargetSeries, compact = false) =>
  */
 function officialLines(
   series: TargetSeries[],
-  { t, locale, palette, compact }: ChartContext,
+  { t, locale, palette, compact, highlightedModel }: ChartContext,
   /** The end with the fewest points. */
   side: 'left' | 'right'
 ): Array<Record<string, unknown>> {
@@ -435,11 +583,13 @@ function officialLines(
       id: 'official',
       name: t('analytics.benchmarks.official'),
       type: 'custom',
+      clip: true,
       z: 2,
       encode: { x: [], y: 0 },
       renderItem: ({ dataIndex, coordSys }: RangeParams, api: RangeApi) => {
         const { entry } = lines[dataIndex];
         const color = seriesColor(palette, entry.colorIndex);
+        const strength = modelOpacity(entry.target, highlightedModel);
         const heights = lines.map(({ rate }, index) => ({ index, y: api.coord([0, rate])[1] }));
         const y = heights[dataIndex].y;
         const labelY =
@@ -455,7 +605,7 @@ function officialLines(
           stroke: color,
           lineWidth: 1.5,
           lineDash: [5, 4],
-          opacity: 0.55,
+          opacity: 0.55 * strength,
           fill: 'none',
         };
         return {
@@ -485,6 +635,7 @@ function officialLines(
                 lineWidth: 3,
                 fontSize: OFFICIAL_LABEL_FONT,
                 fontWeight: 600,
+                opacity: strength,
               },
             },
             // A thin line is hard to point at.
@@ -540,7 +691,8 @@ function officialLines(
 /** A dotted line where the tasks or grading changed, named after the setup that starts there. */
 function setupLines(
   series: TargetSeries[],
-  { t, locale, palette, compact }: ChartContext
+  { t, locale, palette, compact }: ChartContext,
+  history: BenchmarkHistoryAxis
 ): Array<Record<string, unknown>> {
   const spans = setupSpans(series);
   if (spans.length < 2) return [];
@@ -555,12 +707,13 @@ function setupLines(
       z: 1,
       encode: { x: 0, y: [] },
       renderItem: ({ dataIndex, coordSys }: RangeParams, api: RangeApi) => {
-        const at = (index: number) =>
-          index === 0
-            ? coordSys.x
-            : index < spans.length
-              ? Math.round(api.coord([spans[index].start, 0])[0])
-              : coordSys.x + coordSys.width;
+        const at = (index: number) => {
+          if (index <= 0) return coordSys.x;
+          if (index >= spans.length) return coordSys.x + coordSys.width;
+          const run = history.indexOf(spans[index].set);
+          if (run <= 0 || run >= history.categories.length) return coordSys.x;
+          return Math.round((api.coord([run, 0])[0] + api.coord([run + 1, 0])[0]) / 2);
+        };
         const x = at(dataIndex);
         const room = at(dataIndex + 1) - x;
         // An update of the same tasks needs no second name.
@@ -609,8 +762,8 @@ function setupLines(
           ],
         };
       },
-      data: spans.map(({ start, set }, index) => ({
-        value: [start],
+      data: spans.map(({ set }, index) => ({
+        value: [history.indexOf(set) + 1],
         tooltip: tooltipPanel(index > 0 ? t('analytics.benchmarks.setup_changed') : names[0], [
           ...(index > 0
             ? [
@@ -643,19 +796,21 @@ const officialRates = (series: TargetSeries[]) =>
 export function scoreHistoryOption(
   series: TargetSeries[],
   showPublic: boolean,
-  context: ChartContext
+  context: ChartContext,
+  history = benchmarkRunAxis(series, context.locale)
 ): EChartsCoreOption {
   const { t, locale } = context;
   return {
     grid: {
       left: 8,
       right: 16,
-      top: 24,
+      top: HISTORY_CHART_TOP,
       bottom: 8,
       containLabel: true,
     },
     tooltip: pointTooltip,
-    xAxis: dateAxis(locale),
+    dataZoom: chartZoomOption(),
+    xAxis: historyAxis(history),
     yAxis: scoreAxis([
       ...series.flatMap(({ points }) => points.map(({ result }) => passRate(result) ?? 0)),
       ...(showPublic ? officialRates(series) : []),
@@ -671,9 +826,11 @@ export function scoreHistoryOption(
             text: formatMetric(metric, metricValue(result, metric), locale),
           })),
         ],
-        context
+        context,
+        history
       ),
-      ...setupLines(series, context),
+      ...historyAxisBreaks(history, context),
+      ...setupLines(series, context, history),
       ...(showPublic ? officialLines(series, context, 'left') : []),
     ],
   };
@@ -692,7 +849,7 @@ export function tradeoffOption(
   showPublic: boolean,
   context: ChartContext
 ): EChartsCoreOption {
-  const { t, locale, palette, compact } = context;
+  const { t, locale, palette, compact, highlightedModel } = context;
   const points = series.flatMap((entry) => {
     const summary = summarizeSeries(currentPoints(entry));
     const x = summary.metrics[metric];
@@ -750,54 +907,63 @@ export function tradeoffOption(
     },
     yAxis: scoreAxis([...points.map(({ y }) => y), ...(showPublic ? officialRates(series) : [])]),
     series: [
-      ...[...byModel.values()].map((group, index) => ({
-        type: 'line',
-        symbol: 'circle',
-        symbolSize: compact ? 20 : 12,
-        lineStyle: { color: seriesColor(palette, group[0].entry.colorIndex), width: 2 },
-        // A layer per model, and labels on alternate sides, keep close models apart.
-        z: 3 + index,
-        ...(compact ? {} : { labelLayout: { hideOverlap: true, moveOverlap: 'shiftY' } }),
-        data: [...group]
-          .sort((a, b) => a.x - b.x)
-          .map(({ entry, summary, x, y }) => {
-            const color = seriesColor(palette, entry.colorIndex);
-            return {
-              value: [x, y],
-              itemStyle: { color },
-              label: compact
-                ? {
-                    show: true,
-                    position: 'inside',
-                    color: palette?.card,
-                    fontSize: 10,
-                    fontWeight: 700,
-                    formatter: effortInitials(entry.target.effort),
-                  }
-                : {
-                    show: true,
-                    position: index % 2 === 0 ? 'right' : 'left',
-                    color: palette?.textPrimary,
-                    textBorderColor: palette?.card,
-                    textBorderWidth: 3,
-                    fontSize: 12,
-                    formatter: `${modelDisplayName(entry.target.model)} ${entry.target.effort}`,
+      ...[...byModel.values()].map((group, index) => {
+        const target = group[0].entry.target;
+        const color = seriesColor(palette, group[0].entry.colorIndex);
+        const strength = modelOpacity(target, highlightedModel);
+        const emphasized = Boolean(highlightedModel && strength === 1);
+        return {
+          id: `tradeoff:${modelKey(target)}`,
+          type: 'line',
+          symbol: 'circle',
+          symbolSize: compact ? 20 : 12,
+          lineStyle: { color, width: 2, opacity: strength },
+          // A layer per model, and labels on alternate sides, keep close models apart.
+          z: emphasized ? 20 : 3 + index,
+          ...(compact ? {} : { labelLayout: { hideOverlap: true, moveOverlap: 'shiftY' } }),
+          data: [...group]
+            .sort((a, b) => a.x - b.x)
+            .map(({ entry, summary, x, y }) => {
+              const pointColor = seriesColor(palette, entry.colorIndex);
+              return {
+                value: [x, y],
+                itemStyle: { color: pointColor, opacity: strength },
+                label: compact
+                  ? {
+                      show: true,
+                      position: 'inside',
+                      color: palette?.card,
+                      fontSize: 10,
+                      fontWeight: 700,
+                      opacity: strength,
+                      formatter: effortInitials(entry.target.effort),
+                    }
+                  : {
+                      show: true,
+                      position: index % 2 === 0 ? 'right' : 'left',
+                      color: palette?.textPrimary,
+                      textBorderColor: palette?.card,
+                      textBorderWidth: 3,
+                      fontSize: 12,
+                      opacity: strength,
+                      formatter: `${modelDisplayName(entry.target.model)} ${entry.target.effort}`,
+                    },
+                tooltip: tooltipPanel(targetName(entry.target), [
+                  { name: t('analytics.benchmarks.score'), text: formatRate(y), color: pointColor },
+                  {
+                    name: t('analytics.benchmarks.passed'),
+                    text: `${summary.passed} / ${summary.graded}`,
+                    detail: true,
                   },
-              tooltip: tooltipPanel(targetName(entry.target), [
-                { name: t('analytics.benchmarks.score'), text: formatRate(y), color },
-                {
-                  name: t('analytics.benchmarks.passed'),
-                  text: `${summary.passed} / ${summary.graded}`,
-                  detail: true,
-                },
-                {
-                  name: t(`analytics.benchmarks.metric_${metric}`),
-                  text: formatMetric(metric, x, locale),
-                },
-              ]),
-            };
-          }),
-      })),
+                  {
+                    name: t(`analytics.benchmarks.metric_${metric}`),
+                    text: formatMetric(metric, x, locale),
+                  },
+                ]),
+              };
+            }),
+        };
+      }),
       ...(showPublic ? officialLines(series, context, 'right') : []),
       ...(showPareto
         ? [
@@ -818,13 +984,15 @@ export function tradeoffOption(
 export function metricHistoryOption(
   series: TargetSeries[],
   metric: TargetMetric,
-  context: ChartContext
+  context: ChartContext,
+  history = benchmarkRunAxis(series, context.locale)
 ): EChartsCoreOption {
   const { t, locale } = context;
   return {
-    grid: { left: 8, right: 16, top: 24, bottom: 8, containLabel: true },
+    grid: { left: 8, right: 16, top: HISTORY_CHART_TOP, bottom: 8, containLabel: true },
     tooltip: pointTooltip,
-    xAxis: dateAxis(locale),
+    dataZoom: chartZoomOption(),
+    xAxis: historyAxis(history),
     yAxis: {
       type: 'value',
       min: 0,
@@ -837,9 +1005,11 @@ export function metricHistoryOption(
         (value) => formatMetric(metric, value, locale),
         () => [],
         context,
+        history,
         t(`analytics.benchmarks.metric_${metric}`)
       ),
-      ...setupLines(series, context),
+      ...historyAxisBreaks(history, context),
+      ...setupLines(series, context, history),
     ],
   };
 }

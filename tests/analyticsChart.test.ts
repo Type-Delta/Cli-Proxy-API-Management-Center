@@ -57,6 +57,21 @@ describe('AnalyticsChart', () => {
     expect(markup).not.toContain('aria-hidden="true"><p');
   });
 
+  test('renders overlay controls above the chart, outside the image role', () => {
+    const markup = renderToStaticMarkup(
+      createElement(AnalyticsChart, {
+        option,
+        height: 180,
+        ariaLabel: 'Requests over time',
+        overlay: createElement('button', null, 'Zoom in'),
+        overlayTop: 44,
+      })
+    );
+    expect(markup).toContain('Zoom in');
+    expect(markup.indexOf('Zoom in')).toBeGreaterThan(markup.indexOf('role="img"'));
+    expect(markup).toContain('top:44px');
+  });
+
   test('renders the shared empty state in place of a chart', () => {
     const markup = renderToStaticMarkup(
       createElement(AnalyticsChart, {

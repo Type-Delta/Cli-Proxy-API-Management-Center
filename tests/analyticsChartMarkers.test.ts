@@ -70,6 +70,33 @@ describe('chart event markers', () => {
     expect(clusters.map(({ x }) => x)).toEqual([20, 120, 180]);
   });
 
+  test('maps events between evenly spaced runs by their real times', () => {
+    const projection = {
+      type: 'ordered',
+      times: [100, 500, 900],
+      centers: [100, 200, 300],
+      start: 100,
+      end: 900,
+    } as const;
+    const { clusters } = chartMarkers(
+      [event(50), event(300), event(700), event(950)],
+      projection,
+      0,
+      400
+    );
+    expect(clusters.map(({ x }) => x)).toEqual([150, 250]);
+  });
+
+  test('keeps one benchmark run marker at the category center', () => {
+    const { clusters } = chartMarkers(
+      [event(100)],
+      { type: 'ordered', times: [100], centers: [120], start: 100, end: 100 },
+      0,
+      240
+    );
+    expect(clusters.map(({ x }) => x)).toEqual([120]);
+  });
+
   test('clips ongoing category bands to the visible window', () => {
     const ongoing = event(30, { ongoing: true });
     const result = chartMarkers(

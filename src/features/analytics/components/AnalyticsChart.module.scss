@@ -17,10 +17,38 @@
   }
 }
 
+.overlay {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  z-index: 3;
+  max-width: calc(100% - 12px);
+}
+
 .canvas {
   width: 100%;
   height: var(--analytics-chart-height);
   margin: auto 0;
+
+  &[data-chart-zoom] {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+
+    // ECharts writes `cursor: default` on its inner frame while dragging.
+    > * {
+      cursor: inherit !important;
+    }
+
+    :global(svg),
+    :global(svg *) {
+      cursor: inherit !important;
+    }
+  }
+
+  &[data-chart-zoom][data-chart-dragging='true'] {
+    cursor: grabbing;
+  }
 
   &:focus-visible {
     outline: 2px solid var(--primary-color);

@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'bun:test';
-import { dateRange, withEventRoom } from '@/features/analytics/views/benchmarks/benchmarkCharts';
+import {
+  dateRange,
+  historyOverlayTop,
+  withEventRoom,
+} from '@/features/analytics/views/benchmarks/benchmarkCharts';
 import type { TargetSeries } from '@/features/analytics/views/benchmarks/benchmarkModel';
 
 const DAY = 86_400_000;
@@ -24,5 +28,10 @@ describe('timeline events on the benchmark charts', () => {
       grid: { left: 8, top: 40 },
       series: [],
     });
+  });
+
+  test('places controls inside the plot below the event and setup band', () => {
+    expect(historyOverlayTop(true)).toBe(44);
+    expect(historyOverlayTop(false)).toBe(28);
   });
 });

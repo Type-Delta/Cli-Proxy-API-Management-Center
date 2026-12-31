@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState, type CSSProperties } from 'react';
+import type { EChartsType } from 'echarts/core';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
@@ -11,6 +12,7 @@ import { benchmarksApi } from '@/services/api';
 import { useThemeStore } from '@/stores';
 import { AnalyticsCard } from '../../components/AnalyticsCard';
 import { AnalyticsChart } from '../../components/AnalyticsChart';
+import { ChartZoomControls } from '../../components/ChartZoomControls';
 import { AnalyticsFilterSheet } from '../../components/AnalyticsFilterSheet';
 import { AsyncState } from '../../components/AnalyticsShared';
 import { formatDateTime } from '../../components/analyticsFormatting';
@@ -25,10 +27,12 @@ import {
   writeBenchmarkResultsState,
 } from './benchmarkStorage';
 import {
+  benchmarkRunAxis,
   dateRange,
   edgeToEdge,
   formatMetric,
   formatRate,
+  historyOverlayTop,
   metricHistoryOption,
   scoreHistoryOption,
   seriesColor,
@@ -64,8 +68,6 @@ const METRICS: readonly TargetMetric[] = ['cost', 'time', 'output', 'tokens'];
 const BENCHMARK_EVENTS = ['benchmark.config_changed', 'benchmark.suite_changed'];
 const MODEL_EVENTS = ['market.model_launched', 'market.model_updated', 'market.model_retired'];
 
-const EVENT_AXIS = { axis: { type: 'time' }, labelClearance: SETUP_NAME_ROOM } as const;
-
 const formatChange = (points: number | null, locale?: string) =>
   points === null
     ? '—'
@@ -91,6 +93,10 @@ export function BenchmarkResults() {
   const [logScale, setLogScale] = useState(initialState.logScale);
   const [pareto, setPareto] = useState(initialState.pareto);
   const [trend, setTrend] = useState<TargetMetric>(initialState.trend);
+  const [hoveredModel, setHoveredModel] = useState<string | null>(null);
+  const [focusedModel, setFocusedModel] = useState<string | null>(null);
+  const [historyChart, setHistoryChart] = useState<EChartsType | null>(null);
+  const [trendChart, setTrendChart] = useState<EChartsType | null>(null);
   const [matrixView, setMatrixView] = useState<MatrixView>(initialState.matrixView);
   const [matrixTarget, setMatrixTarget] = useState(initialState.matrixTarget);
   const [matrixRun, setMatrixRun] = useState(initialState.matrixRun);
@@ -143,6 +149,10 @@ export function BenchmarkResults() {
     [series, efforts]
   );
   const summaries = useMemo(() => summarizeModels(listed, data?.sets ?? []), [data, listed]);
+  const highlightedModel = useMemo(() => {
+    const candidate = hoveredModel ?? focusedModel;
+    return candidate && summaries.some(({ key }) => key === candidate) ? candidate : null;
+  }, [focusedModel, hoveredModel, summaries]);
   const visible = useMemo(() => {
     const chosen = listed.filter(({ target }) => selected.has(modelKey(target)));
     return chosen.length > 0 ? chosen : listed;
@@ -150,6 +160,7 @@ export function BenchmarkResults() {
   const filtered = summaries.some(({ key }) => selected.has(key));
   // What may explain a step in the charts: a change to the benchmark or to a model shown.
   const span = useMemo(() => dateRange(visible), [visible]);
+  const historyAxis = useMemo(() => benchmarkRunAxis(visible, locale), [visible, locale]);
   const models = [...new Set(visible.map(({ target }) => target.model))];
   const benchmarkEvents = { kinds: BENCHMARK_EVENTS };
   const historyEvents = useChartEvents({
@@ -175,6 +186,7 @@ export function BenchmarkResults() {
       locale,
       palette: theme ? currentAnalyticsPalette() : null,
       compact: isMobile,
+      highlightedModel,
     };
     const fit = (option: ReturnType<typeof edgeToEdge>) =>
       isMobile ? edgeToEdge(option, context.palette) : option;
@@ -183,9 +195,9 @@ export function BenchmarkResults() {
       room ? withEventRoom(fit(option)) : fit(option);
     return {
       palette: context.palette,
-      history: dated(scoreHistoryOption(visible, showPublic, context), historyRoom),
+      history: dated(scoreHistoryOption(visible, showPublic, context, historyAxis), historyRoom),
       tradeoff: fit(tradeoffOption(visible, tradeoff, logScale, pareto, showPublic, context)),
-      trend: dated(metricHistoryOption(visible, trend, context), trendRoom),
+      trend: dated(metricHistoryOption(visible, trend, context, historyAxis), trendRoom),
     };
   }, [
     isMobile,
@@ -195,6 +207,8 @@ export function BenchmarkResults() {
     logScale,
     pareto,
     trend,
+    highlightedModel,
+    historyAxis,
     historyRoom,
     trendRoom,
     t,
@@ -318,6 +332,16 @@ export function BenchmarkResults() {
                 selected={selected.has(summary.key)}
                 compact={isMobile}
                 onToggle={() => toggle(summary.key)}
+                onHoverChange={(active) =>
+                  setHoveredModel((current) =>
+                    active ? summary.key : current === summary.key ? null : current
+                  )
+                }
+                onFocusChange={(active) =>
+                  setFocusedModel((current) =>
+                    active ? summary.key : current === summary.key ? null : current
+                  )
+                }
               />
             ))}
           </div>
@@ -336,9 +360,17 @@ export function BenchmarkResults() {
           >
             <AnalyticsChart
               option={charts.history}
-              eventMarkers={{ ...EVENT_AXIS, events: historyEvents.events }}
+              eventMarkers={{
+                axis: historyAxis.markerAxis,
+                labelClearance: SETUP_NAME_ROOM,
+                events: historyEvents.events,
+              }}
               height={340}
+              mergeUpdates
+              overlay={<ChartZoomControls chart={historyChart} />}
+              overlayTop={historyOverlayTop(historyRoom)}
               ariaLabel={t('analytics.benchmarks.score_history')}
+              onChartReady={setHistoryChart}
               empty={hasPoints || (showPublic && sources.length > 0) ? undefined : empty}
               description={<ScoreTable series={visible} showPublic={showPublic} />}
             />
@@ -412,9 +444,17 @@ export function BenchmarkResults() {
           >
             <AnalyticsChart
               option={charts.trend}
-              eventMarkers={{ ...EVENT_AXIS, events: trendEvents.events }}
+              eventMarkers={{
+                axis: historyAxis.markerAxis,
+                labelClearance: SETUP_NAME_ROOM,
+                events: trendEvents.events,
+              }}
               height={320}
+              mergeUpdates
+              overlay={<ChartZoomControls chart={trendChart} />}
+              overlayTop={historyOverlayTop(trendRoom)}
               ariaLabel={t('analytics.benchmarks.trend')}
+              onChartReady={setTrendChart}
               empty={hasMetric(trend) ? undefined : empty}
             />
           </AnalyticsCard>
@@ -448,6 +488,8 @@ function ModelCard({
   selected,
   compact,
   onToggle,
+  onHoverChange,
+  onFocusChange,
 }: {
   summary: ModelSummary;
   color: string;
@@ -455,6 +497,8 @@ function ModelCard({
   /** Phone width: the status takes the place of the task count. */
   compact: boolean;
   onToggle: () => void;
+  onHoverChange: (active: boolean) => void;
+  onFocusChange: (active: boolean) => void;
 }) {
   const { t, i18n } = useTranslation();
   const { target, current, usual, usualRange, change, official } = summary;
@@ -466,6 +510,16 @@ function ModelCard({
       style={{ '--model-color': color } as CSSProperties}
       aria-pressed={selected}
       onClick={onToggle}
+      onPointerEnter={(event) => {
+        if (event.pointerType !== 'touch') onHoverChange(true);
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType !== 'touch') onHoverChange(false);
+      }}
+      onFocus={(event) => {
+        if (event.currentTarget.matches(':focus-visible')) onFocusChange(true);
+      }}
+      onBlur={() => onFocusChange(false)}
     >
       <span className={styles.modelHead}>
         <ModelLogo model={target.model} />

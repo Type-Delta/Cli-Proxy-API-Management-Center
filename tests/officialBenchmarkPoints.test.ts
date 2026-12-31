@@ -81,19 +81,23 @@ type Shape = {
 };
 type ChartSeries = {
   id?: string;
-  data: Array<{ value: number[]; tooltip: string }>;
+  data: Array<{ value: Array<string | number>; tooltip: string }>;
   renderItem: (params: object, api: object) => { children: Shape[] };
 };
 const find = (option: unknown, id: string) =>
   (option as { series: ChartSeries[] }).series.find((entry) => entry.id === id);
-/** Draws one item on a 400 x 200 plot where a point is 2px high and a day is 10px wide. */
+/** Draws one item on a 400 x 200 plot where a point is 2px high and runs use fixed x positions. */
+const runX: Record<number, number> = {
+  1: 50,
+  2: 110,
+};
 const draw = (chart: ChartSeries | undefined, dataIndex = 0) =>
   chart?.renderItem(
     { dataIndex, coordSys: { x: 40, y: 20, width: 400, height: 200 } },
     {
       value: () => 0,
-      coord: ([x, y]: [number, number]) => [
-        40 + (x - Date.parse('2026-12-01T00:00:00Z')) / 8_640_000,
+      coord: ([x, y]: [string | number, number]) => [
+        typeof x === 'number' ? (runX[x] ?? 40) : 40,
         220 - y * 2,
       ],
     }
@@ -152,10 +156,7 @@ test('runs of earlier tasks stay in the chart behind a mark, with no line across
   expect(model.data).toHaveLength(2);
   expect(draw(model, 1).some(({ type }) => type === 'line')).toBe(false);
   const marks = find(option, 'setups');
-  expect(marks?.data.map(({ value }) => value[0])).toEqual([
-    Date.parse('2026-12-25T00:00:00Z'),
-    Date.parse('2026-12-26T00:00:00Z'),
-  ]);
+  expect(marks?.data.map(({ value }) => value[0])).toEqual([1, 2]);
   expect(draw(marks, 1).some(({ type }) => type === 'line')).toBe(true);
   // Costs and scores of different tasks are not averaged together.
   const compared = tradeoffOption(
@@ -181,7 +182,7 @@ test('marks of a run stay between its neighbors, however many models ran', () =>
   }));
   const charts = (
     scoreHistoryOption(models, false, context) as unknown as { series: ChartSeries[] }
-  ).series;
+  ).series.filter((entry) => entry.id !== 'axis-breaks');
   const start = (chart: ChartSeries, run: number) => {
     const hit = draw(chart, run).slice(-1)[0].shape as unknown as { x: number; width: number };
     return [hit.x, hit.x + hit.width];
