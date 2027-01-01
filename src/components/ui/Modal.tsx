@@ -10,6 +10,7 @@ import {
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { IconX } from './icons';
+import { portalRoot } from './portalRoot';
 import { FOCUSABLE_SELECTOR, lockScroll, unlockScroll } from './scrollLock';
 
 interface ModalProps {
@@ -216,5 +217,5 @@ export function Modal({
     return modalContent;
   }
 
-  return createPortal(modalContent, document.body);
+  return createPortal(modalContent, portalRoot());
 }

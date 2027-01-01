@@ -2729,32 +2729,54 @@ The page also ran against a real CPA and runner at 1440 and 390 pixels during a 
 
 ### DL108 — Unified Models Management canvas
 
-CPAMC adds `/models`, a full-screen inventory workbench for credential routes, public catalog models,
-aliases, exclusions, metadata overrides, Codex catalog instructions, catalog sources, and server-side
-system prompt modifiers. It uses the v8 `/models/inventory` contract and atomic v8 read-modify-write
-updates for `models` catalog sources, `oauth` channel defaults (`excluded-models`, `model-alias`,
-`settings` preserving `openapi` and sibling channels), `models.overrides`, and
+CPAMC adds `/models`, a full-screen canvas for credential routes, public catalog models, aliases,
+exclusions, metadata overrides, Codex catalog instructions, catalog sources, and server-side system
+prompt rules. It uses the v8 `/models/inventory` contract and atomic v8 read-modify-write updates for
+`models` catalog sources, `oauth` channel defaults (`excluded-models`, `model-alias`, `settings`
+preserving `openapi` and sibling channels), `models.overrides`, and
 `requests.payload.system-prompts` (preserving full `PayloadModelRule` selectors). Read-only sessions
-can inspect the page while mutation controls remain disabled. The page includes a pan-and-zoom canvas
-with dynamic `ResizeObserver` Bezier route tracing, a searchable flat catalog view, and a portaled
-slide-out Inspector drawer.
+can inspect the page while mutation controls remain disabled.
 
-**Implementation evidence:** `src/features/models/` (including `ModelStatusIcon.tsx`), `src/services/api/models.ts`,
-`src/router/MainRoutes.tsx`, `src/router/sessionAccess.ts`, `src/components/layout/MainLayout.tsx`,
+- **Merged credentials.** A channel shows one row per model for all of its credentials. When enabled
+  credentials differ, including one that does not offer the model, the row turns amber and its tooltip
+  groups the credentials by answer. Opening the channel shows each credential. Unserved models and
+  disabled credentials stay folded.
+- **Route colors.** A line has the color of its own route status, from the same table as the icons. It
+  never depends on what else serves the model.
+- **Filters** combine: conditions on the model narrow each other, and OAuth with API keys means either.
+- **Aliases** belong to a channel or credential, so one dialog creates them. The inspector lists and
+  removes them. Exclusions name the upstream model, because CPA applies them before aliases.
+- **Second opinions.** The inspector reads `metadata_sources` (CPA DL102). Fields mark sources that
+  disagree, a picker shows one source's answers, and "Use for all" turns an answer into an override.
+  Defaults are editable text, the full Codex instructions included. An override that repeats the
+  default is kept only where sources disagree or only some of them answer.
+- **Credentials** open the sheet of the Auth Files page through `useCredentialSheet`. Keys from the
+  configuration open their provider instead. That sheet has tabs and keeps drafts of hidden tabs.
+- **Canvas chrome** is shared with the Timeline page: `CanvasControls` at the top left and
+  `HeaderSearch`, an icon in the page header that grows into the search field. Overlays follow the
+  full-screen element through `portalRoot`.
+
+CPA confirms a save before it has registered changed routes, so the page reloads once more shortly
+after saving.
+
+**Implementation evidence:** `src/features/models/`, `src/services/api/models.ts`,
+`src/features/authFiles/hooks/useCredentialSheet.tsx`,
+`src/features/authFiles/components/AuthFileDetailsSheet.tsx`, `src/components/layout/HeaderSearch.tsx`,
+`src/components/ui/{CanvasControls.tsx,portalRoot.ts,Sheet/Sheet.tsx}`,
+`src/features/providers/ProvidersWorkbenchPage.tsx`, `src/router/MainRoutes.tsx`,
+`src/router/sessionAccess.ts`, `src/components/layout/MainLayout.tsx`,
 `src/features/config/visualConfigAdditions.ts`, `src/types/visualConfig.ts`, and all seven locale
 files; tests: `tests/modelsWorkbench.test.ts`, `tests/localeParity.test.ts`.
 
-**Recorded validation:** On 2026-12-31, `bun run test` (including `tests/modelsWorkbench.test.ts` and
-`tests/localeParity.test.ts`), changed-file ESLint (0 errors, 0 warnings), TypeScript (`tsc`), and
-the single-file Vite production build passed (the full-repo `bun run lint` still reports only the
-pre-existing `TimelinePage.tsx` ref-access error). An isolated headless Chrome CDP run against a live
-local CPA server exercised `/models` at 1440×900 across `light`, `dark`, and `white` themes
-(compact floating search bar with Filters & view popover, three-dots catalog actions menu,
-`useHeaderRefresh` global refresh hook, theme-aware colored status icons, Bezier hover route tracing,
-and portaled Inspector with unobstructed close control) and at 390×844 (mobile list view with zero
-horizontal overflow), with zero console or page errors.
+**Recorded validation:** On 2027-01-01, the full test suite, ESLint, TypeScript and the production
+build passed. Headless Chrome drove the built panel against a local CPA with real writes: an override,
+an alias on two credentials, an exclusion that took the alias off one of them, alias removal, and a
+credential edit, each confirmed in the inventory afterwards. Against a read-only copy of a live
+inventory (22 credentials, 113 models) it checked combined filters, sources that disagree, full screen
+and the jump to a provider at 1440×900, and both canvas pages at 390×844, without page errors or
+horizontal overflow.
 
-**Last updated:** 2026-12-31
+**Last updated:** 2027-01-01
 
 ### DL107 — Timeline page and events on charts
 
@@ -2762,7 +2784,7 @@ Analytics gains a Timeline page for CPA's record of launches, benchmark runs, ou
 
 The page is a canvas over the full content area. Stretches without events shrink to a marked gap that names their length. Cards slide along their stems and take the lowest free row, at most three on each side of the trunk or four on tall screens, so neighbors interleave instead of climbing. Events without room for their own card merge into one with a count and class icons. The layout depends on the zoom level only, so cards stay in place while panning. Phones use a vertical trunk. Dashed lines show from when each source has data, because an empty stretch before that only means nothing was recorded.
 
-Search floats over the canvas and never blocks it. Search text, type, severity, provider and model filter the canvas, the list, the overview strip and the counts from one index response, and stay in the URL. The list is also the text equivalent of the canvas for screen readers. Event details and the contents of a merged card open in the same panel, and every jump places its target beside the panel instead of behind it. Full-access keys can add, edit and delete their own events.
+Search is an icon in the page header that grows into a field (`HeaderSearch`, DL108); its panel floats over the canvas and never blocks it. On phones a tap on the field brings back a list that was put away, without a button of its own. Search text, type, severity, provider and model filter the canvas, the list, the overview strip and the counts from one index response, and stay in the URL. The list is also the text equivalent of the canvas for screen readers. Event details and the contents of a merged card open in the same panel, and every jump places its target beside the panel instead of behind it. Full-access keys can add, edit and delete their own events.
 
 `useChartEvents` and the `eventMarkers` prop of `AnalyticsChart` put the same events on time charts, as points or bands filtered to what the chart shows. Close events merge into at most twelve handles, each linking to its event. Event markers are always shown on Token Usage, Top Models, Provider error, the model cost dialog, Quota History and the benchmark Results charts. Sparklines, heatmaps and the runner's live charts do not show them, because markers would cover them or have nothing to explain.
 
@@ -2770,4 +2792,4 @@ Search floats over the canvas and never blocks it. Search text, type, severity, 
 
 **Recorded validation:** `bun run verify` passes: 4,106 tests, 9 skipped tests, ESLint, TypeScript and the production build. Against a real CPA with ClickHouse, headless Chrome exercised search, filters, merged cards, details, and adding, editing and deleting an event, at 1440 and 390 pixels in light and dark themes. Firefox and WebKit ran the timeline and the Results charts at both sizes without page errors or horizontal overflow. An exact event at midnight UTC kept its clock time in two time zones, and the page also worked without a ClickHouse DSN and with analytics storage unavailable. With 25,000 events, panning had a median frame of 16.7 ms and zooming out a 95th percentile of 35.5 ms. Physical phones, iOS Safari and screen readers were not tested.
 
-**Last updated:** 2026-12-28
+**Last updated:** 2027-01-01

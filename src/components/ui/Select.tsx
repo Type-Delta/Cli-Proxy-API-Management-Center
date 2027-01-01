@@ -14,6 +14,7 @@ import {
 import { createPortal } from 'react-dom';
 import { Skeleton } from './Skeleton';
 import { IconCheck, IconChevronDown, IconSearch } from './icons';
+import { portalRoot } from './portalRoot';
 import styles from './Select.module.scss';
 
 export interface SelectOption {
@@ -517,7 +518,7 @@ export function Select(props: SelectProps) {
         </button>
       </div>
       {dropdown &&
-        (typeof document === 'undefined' ? dropdown : createPortal(dropdown, document.body))}
+        (typeof document === 'undefined' ? dropdown : createPortal(dropdown, portalRoot()))}
     </>
   );
 }

@@ -1,0 +1,103 @@
+@use '../../styles/mixins' as *;
+
+.controls {
+  position: absolute;
+  top: var(--shell-gutter);
+  left: 16px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid color-mix(in srgb, var(--border-color) 68%, transparent);
+  border-radius: 16px;
+  background: var(--floating-surface);
+  box-shadow: var(--floating-shadow);
+}
+
+.control {
+  @include button-reset;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-width: var(--floating-control-size);
+  height: var(--floating-control-size);
+  border-radius: 11px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    color var(--dur-hover) ease,
+    background-color var(--dur-hover) ease;
+
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: -2px;
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  &[aria-expanded='true'] {
+    background: color-mix(in srgb, var(--text-primary) 10%, transparent);
+    color: var(--text-primary);
+  }
+
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--text-primary) 8%, transparent);
+      color: var(--text-primary);
+    }
+  }
+}
+
+.icon {
+  position: relative;
+  display: inline-flex;
+
+  &[data-dot]::after {
+    content: '';
+    position: absolute;
+    top: -3px;
+    right: -4px;
+    width: 8px;
+    height: 8px;
+    border: 1.5px solid var(--bg-primary);
+    border-radius: 50%;
+    background: var(--viz-cat-1);
+  }
+}
+
+@media (max-width: 768px) {
+  .controls {
+    top: 6px;
+    right: 12px;
+    left: 12px;
+    justify-content: space-between;
+    padding: 4px;
+    border-radius: 14px;
+  }
+
+  // The header pill is the scarce one on a phone; here there is room for a full touch target.
+  .controls .control {
+    min-width: 40px;
+    height: 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .control:active:not(:disabled) {
+    transform: none;
+  }
+}

@@ -1,35 +1,65 @@
+import type { TFunction } from 'i18next';
 import type {
   InventoryCatalogModel,
   InventoryCredential,
   InventoryCredentialModel,
+  InventoryMetadata,
+  InventoryMetadataSource,
   InventorySystemPrompt,
-  ModelInactiveReason,
   ModelOverride,
-  ModelRouteKind,
   ModelsInventory,
+  PayloadModelRule,
 } from '@/services/api/models';
 
 export type ModelsFilter =
-  | 'all'
-  | 'advertised'
-  | 'disabled'
-  | 'multi_provider'
-  | 'edited'
-  | 'oauth'
-  | 'apikey';
+  'advertised' | 'disabled' | 'multi_provider' | 'edited' | 'oauth' | 'apikey';
+
+export type ModelStatusVisualKind =
+  'direct' | 'alias' | 'multi_provider' | 'cooldown' | 'excluded' | 'missing' | 'mixed';
+
+/** Icons and canvas lines take their colors from here, so that they always agree. */
+export const STATUS_COLORS: Record<ModelStatusVisualKind, string> = {
+  direct: 'var(--viz-success)',
+  alias: 'var(--viz-neutral)',
+  cooldown: 'var(--amber-color)',
+  excluded: 'var(--viz-failure)',
+  missing: 'var(--text-tertiary)',
+  mixed: 'var(--amber-color)',
+  multi_provider: 'var(--viz-cat-3)',
+};
+
+/** What one credential makes of a model; `model` is null when it does not list it. */
+export interface RouteOpinion {
+  credential: InventoryCredential;
+  model: InventoryCredentialModel | null;
+  kind: ModelStatusVisualKind;
+}
+
+/** A model as a whole channel sees it: one row, however many credentials there are. */
+export interface ChannelRoute {
+  key: string;
+  publicId: string;
+  upstreamId: string;
+  /** `mixed` when the credentials do not agree. */
+  kind: ModelStatusVisualKind;
+  /** No credential serves it. */
+  idle: boolean;
+  opinions: RouteOpinion[];
+}
+
+export interface ChannelGroup {
+  channel: string;
+  enabled: InventoryCredential[];
+  disabled: InventoryCredential[];
+  routes: ChannelRoute[];
+}
 
 export interface CanvasEdge {
+  /** Also the key of the row that it starts from. */
   id: string;
-  sourceKey: string;
-  targetKey: string;
-  credentialId: string;
-  channel: string;
-  upstreamId: string;
   publicId: string;
-  routeKind: ModelRouteKind;
-  active: boolean;
-  inactiveReason: ModelInactiveReason;
-  isMultiProvider: boolean;
+  credentialIds: string[];
+  kind: ModelStatusVisualKind;
 }
 
 const emptyInventory: ModelsInventory = {
@@ -70,157 +100,67 @@ export function promptMatchesModel(
 ): boolean {
   const key = promptRuleKey(rule);
   return (
-    model.matching_system_prompts.includes(key) ||
-    model.matching_system_prompts.includes(rule.name)
+    model.matching_system_prompts.includes(key) || model.matching_system_prompts.includes(rule.name)
   );
 }
 
-export function matchesModelsFilter(
-  model: InventoryCatalogModel,
-  filter: ModelsFilter,
-  credentialsByModel?: Map<string, InventoryCredential[]>
-): boolean {
-  switch (filter) {
-    case 'advertised':
-      return model.backing_count > 0;
-    case 'disabled':
-      return model.excluded_count > 0 || model.status === 'unadvertised';
-    case 'multi_provider':
-      return model.status === 'multi_provider' || model.providers.length > 1;
-    case 'edited':
-      return model.edited_fields.length > 0;
-    case 'oauth': {
-      const creds = credentialsByModel?.get(model.id);
-      return creds ? creds.some((cred) => cred.auth_kind === 'oauth') : true;
+/** Keeps what a selector says beyond its name and protocol when only those are edited. */
+export function applyPatterns(
+  rule: InventorySystemPrompt,
+  names: readonly string[],
+  protocol: string
+): PayloadModelRule[] {
+  const rest = [...rule.models];
+  const protocolChanged = protocol !== (rule.models[0]?.protocol ?? '');
+  return names.map((name) => {
+    const at = rest.findIndex(
+      (entry) => entry.name.trim().toLowerCase() === name.trim().toLowerCase()
+    );
+    if (at < 0) return protocol ? { name, protocol } : { name };
+    const entry: PayloadModelRule = { ...rest.splice(at, 1)[0], name };
+    if (protocolChanged) {
+      if (protocol) entry.protocol = protocol;
+      else delete entry.protocol;
     }
-    case 'apikey': {
-      const creds = credentialsByModel?.get(model.id);
-      return creds ? creds.some((cred) => cred.auth_kind !== 'oauth') : true;
-    }
-    default:
-      return true;
-  }
-}
-
-function buildCredentialsByModelMap(
-  credentials: InventoryCredential[]
-): Map<string, InventoryCredential[]> {
-  const map = new Map<string, InventoryCredential[]>();
-  for (const cred of credentials) {
-    for (const model of cred.models) {
-      const list = map.get(model.public_id);
-      if (list) {
-        if (!list.includes(cred)) list.push(cred);
-      } else {
-        map.set(model.public_id, [cred]);
-      }
-    }
-  }
-  return map;
-}
-
-export function filterCatalogModels(
-  inventory: ModelsInventory,
-  search: string,
-  filter: ModelsFilter
-): InventoryCatalogModel[] {
-  const needle = search.trim().toLowerCase();
-  const credsByModel =
-    filter === 'oauth' || filter === 'apikey'
-      ? buildCredentialsByModelMap(inventory.credentials)
-      : undefined;
-
-  return inventory.catalog_models.filter((model) => {
-    if (!matchesModelsFilter(model, filter, credsByModel)) return false;
-    if (!needle) return true;
-    const text = [
-      model.id,
-      model.metadata_model_id,
-      model.effective?.display_name,
-      model.defaults?.display_name,
-      ...model.providers,
-      ...model.matching_system_prompts,
-      ...model.edited_fields,
-    ]
-      .filter(Boolean)
-      .join(' ')
-      .toLowerCase();
-    return text.includes(needle);
+    return entry;
   });
 }
 
-export function filterCredentials(
-  credentials: InventoryCredential[],
-  search: string,
-  filter: ModelsFilter,
-  visibleCatalogIds?: Set<string>
-): InventoryCredential[] {
-  const needle = search.trim().toLowerCase();
-  return credentials
-    .filter((credential) => {
-      if (filter === 'oauth' && credential.auth_kind !== 'oauth') return false;
-      if (filter === 'apikey' && credential.auth_kind === 'oauth') return false;
-      return true;
-    })
-    .map((credential) => {
-      const credMatchesSearch =
-        !needle ||
-        [
-          credential.name,
-          credential.label,
-          credential.display_name,
-          credential.provider,
-          credential.channel,
-        ]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase()
-          .includes(needle);
+const isOAuth = (credential: InventoryCredential) => credential.auth_kind === 'oauth';
 
-      const filteredModels = credential.models.filter((model) => {
-        if (filter === 'disabled' && model.active && !model.inactive_reason) return false;
-        if (filter === 'advertised' && !model.active) return false;
-        if (
-          (filter === 'multi_provider' || filter === 'edited') &&
-          visibleCatalogIds &&
-          !visibleCatalogIds.has(model.public_id)
-        ) {
-          return false;
-        }
-        if (!needle || credMatchesSearch) return true;
-        return [
-          model.upstream_id,
-          model.public_id,
-          model.display_name,
-          model.matched_rule,
-          ...credential.custom_aliases.flatMap((alias) => [alias.name, alias.alias]),
-        ]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase()
-          .includes(needle);
-      });
-
-      return {
-        ...credential,
-        models: filteredModels,
-      };
-    })
-    .filter((credential) => {
-      if (credential.models.length > 0) return true;
-      if (!needle && filter === 'all') return true;
-      if (!needle && (filter === 'oauth' || filter === 'apikey')) return true;
-      if (filter === 'disabled' && credential.disabled) return true;
-      return false;
-    });
+/** OAuth and API key together mean either of them, which is no restriction at all. */
+function matchesCredentialType(credential: InventoryCredential, filters: readonly ModelsFilter[]) {
+  const oauth = filters.includes('oauth');
+  const apikey = filters.includes('apikey');
+  return oauth === apikey || (isOAuth(credential) ? oauth : apikey);
 }
 
-export type ModelStatusVisualKind =
-  | 'direct'
-  | 'alias'
-  | 'multi_provider'
-  | 'cooldown'
-  | 'excluded';
+/** Filters about the model narrow each other down: "advertised" and "edited" shows both at once. */
+function matchesModelFilters(model: InventoryCatalogModel, filters: readonly ModelsFilter[]) {
+  return filters.every((filter) => {
+    switch (filter) {
+      case 'advertised':
+        return model.backing_count > 0;
+      case 'disabled':
+        return model.excluded_count > 0 || model.status === 'unadvertised';
+      case 'multi_provider':
+        return model.status === 'multi_provider' || model.providers.length > 1;
+      case 'edited':
+        return model.edited_fields.length > 0;
+      default:
+        return true;
+    }
+  });
+}
+
+export function toggleModelsFilter(filters: readonly ModelsFilter[], filter: ModelsFilter) {
+  return filters.includes(filter)
+    ? filters.filter((item) => item !== filter)
+    : [...filters, filter];
+}
+
+const textMatches = (needle: string, parts: Array<string | undefined>) =>
+  parts.some((part) => part?.toLowerCase().includes(needle));
 
 export function credentialRowVisualKind(model: {
   active: boolean;
@@ -249,56 +189,257 @@ export function catalogStatusVisualKind(
   }
 }
 
-export function credentialRowKey(
-  credentialId: string,
-  upstreamId: string,
-  publicId: string
-): string {
-  return `${credentialId}::${upstreamId}::${publicId}`;
+export const credentialName = (credential: InventoryCredential) =>
+  credential.display_name || credential.name || credential.id;
+
+export function credentialRowKey(credentialId: string, model: InventoryCredentialModel): string {
+  return `${credentialId}::${model.upstream_id}::${model.public_id}`;
 }
 
-export function buildCanvasEdges(
-  credentials: InventoryCredential[],
-  catalogModels: InventoryCatalogModel[]
-): CanvasEdge[] {
-  const catalogById = new Map<string, InventoryCatalogModel>();
-  for (const model of catalogModels) {
-    catalogById.set(model.id, model);
-  }
-  const edges: CanvasEdge[] = [];
-  for (const credential of credentials) {
+function channelRoutes(channel: string, enabled: InventoryCredential[]): ChannelRoute[] {
+  // A credential without any models has not registered yet; it has no opinion on them either.
+  const voters = enabled.filter((credential) => credential.models.length > 0);
+  const byId = new Map<string, Map<InventoryCredential, InventoryCredentialModel>>();
+  for (const credential of voters)
     for (const model of credential.models) {
-      const target = catalogById.get(model.public_id);
-      if (!target) continue;
-      const sourceKey = credentialRowKey(credential.id, model.upstream_id, model.public_id);
-      edges.push({
-        id: `${sourceKey}->${target.id}`,
-        sourceKey,
-        targetKey: target.id,
-        credentialId: credential.id,
-        channel: credential.channel,
-        upstreamId: model.upstream_id,
-        publicId: model.public_id,
-        routeKind: model.route_kind,
-        active: model.active,
-        inactiveReason: model.inactive_reason,
-        isMultiProvider: target.status === 'multi_provider' || target.providers.length > 1,
-      });
+      const known = byId.get(model.public_id) ?? new Map();
+      if (!known.get(credential)?.active) known.set(credential, model);
+      byId.set(model.public_id, known);
     }
-  }
-  return edges;
+  return [...byId]
+    .map(([publicId, models]): ChannelRoute => {
+      const opinions = voters.map((credential): RouteOpinion => {
+        const model = models.get(credential) ?? null;
+        return { credential, model, kind: model ? credentialRowVisualKind(model) : 'missing' };
+      });
+      const kinds = new Set(opinions.map((opinion) => opinion.kind));
+      const listed = [...models.values()];
+      return {
+        key: `${channel}::${publicId}`,
+        publicId,
+        upstreamId: (listed.find((model) => model.active) ?? listed[0]).upstream_id,
+        kind: kinds.size === 1 ? opinions[0].kind : 'mixed',
+        idle: !listed.some((model) => model.active),
+        opinions,
+      };
+    })
+    .sort((left, right) => left.publicId.localeCompare(right.publicId));
 }
 
+/**
+ * The catalog and the credential groups for a search and filters. The search finds models by
+ * their own text or through a credential; a group that is found by name shows only the
+ * credentials with that name.
+ */
+export function selectInventory(
+  inventory: ModelsInventory,
+  search: string,
+  filters: readonly ModelsFilter[]
+): { models: InventoryCatalogModel[]; groups: ChannelGroup[] } {
+  const needle = search.trim().toLowerCase();
+  const credentials = inventory.credentials.filter((item) => matchesCredentialType(item, filters));
+  const found = new Set(
+    credentials.filter(
+      (item) =>
+        needle !== '' &&
+        textMatches(needle, [item.name, item.label, item.display_name, item.provider, item.channel])
+    )
+  );
+
+  const backing = new Map<string, { upstream: string[]; found: boolean }>();
+  for (const credential of credentials)
+    for (const model of credential.models) {
+      const entry = backing.get(model.public_id) ?? { upstream: [], found: false };
+      entry.upstream.push(model.upstream_id);
+      entry.found ||= found.has(credential);
+      backing.set(model.public_id, entry);
+    }
+
+  const typed = filters.includes('oauth') !== filters.includes('apikey');
+  const foundByText = new Set<string>();
+  const models = inventory.catalog_models.filter((model) => {
+    const entry = backing.get(model.id);
+    if ((typed && !entry) || !matchesModelFilters(model, filters)) return false;
+    if (!needle) return true;
+    const byText = textMatches(needle, [
+      model.id,
+      model.metadata_model_id,
+      model.effective?.display_name,
+      model.defaults?.display_name,
+      ...(entry?.upstream ?? []),
+      ...model.matching_system_prompts,
+      ...model.edited_fields,
+    ]);
+    if (byText) foundByText.add(model.id);
+    return byText || entry?.found === true;
+  });
+  const visible = new Set(models.map((model) => model.id));
+
+  const byChannel = new Map<string, InventoryCredential[]>();
+  for (const credential of credentials)
+    byChannel.set(credential.channel, [...(byChannel.get(credential.channel) ?? []), credential]);
+  const groups = [...byChannel].flatMap(([channel, members]): ChannelGroup[] => {
+    const named = members.filter((item) => found.has(item));
+    const shown = named.length > 0 ? named : members;
+    const enabled = shown.filter((item) => !item.disabled);
+    const routes = channelRoutes(channel, enabled).filter(
+      (route) =>
+        visible.has(route.publicId) &&
+        (!needle || named.length > 0 || foundByText.has(route.publicId))
+    );
+    if (routes.length === 0 && named.length === 0 && (needle || filters.length > 0)) return [];
+    return [{ channel, enabled, disabled: shown.filter((item) => item.disabled), routes }];
+  });
+  return { models, groups };
+}
+
+/** One line for each row that is on the canvas: a channel's, or a credential's when it is open. */
+export function buildCanvasEdges(
+  groups: readonly ChannelGroup[],
+  expanded: ReadonlySet<string>
+): CanvasEdge[] {
+  return groups.flatMap((group) =>
+    group.routes.flatMap((route): CanvasEdge[] =>
+      expanded.has(group.channel)
+        ? route.opinions.flatMap(({ credential, model, kind }) =>
+            model
+              ? [
+                  {
+                    id: credentialRowKey(credential.id, model),
+                    publicId: route.publicId,
+                    credentialIds: [credential.id],
+                    kind,
+                  },
+                ]
+              : []
+          )
+        : [
+            {
+              id: route.key,
+              publicId: route.publicId,
+              credentialIds: route.opinions.flatMap(({ credential, model }) =>
+                model ? [credential.id] : []
+              ),
+              kind: route.kind,
+            },
+          ]
+    )
+  );
+}
+
+/** Opinions that are the same, with everyone who holds them; the most common one comes first. */
+export function groupOpinions(opinions: readonly RouteOpinion[]) {
+  const groups = new Map<string, { opinion: RouteOpinion; names: string[] }>();
+  for (const opinion of opinions) {
+    const { kind, model } = opinion;
+    const key = [kind, model?.inactive_reason, model?.matched_rule, model?.upstream_id].join('|');
+    const group = groups.get(key) ?? { opinion, names: [] };
+    group.names.push(credentialName(opinion.credential));
+    groups.set(key, group);
+  }
+  return [...groups.values()].sort((left, right) => right.names.length - left.names.length);
+}
+
+const SHOWN_NAMES = 4;
+
+/** "A, B and 6 more" */
+export function summarizeNames(t: TFunction, names: readonly string[], shown = SHOWN_NAMES) {
+  // Cutting off a single name would not save anything.
+  if (names.length <= shown + 1) return names.join(', ');
+  return t('models.names_more', {
+    names: names.slice(0, shown).join(', '),
+    count: names.length - shown,
+  });
+}
+
+export function opinionLabel(t: TFunction, { kind, model }: RouteOpinion): string {
+  const rule = model?.matched_rule ?? '';
+  if (kind === 'excluded') {
+    const reason = model?.inactive_reason || 'filtered';
+    return t(`models.reason_${reason}`, { rule });
+  }
+  if (kind === 'alias') return t('models.status_alias_of', { model: model?.upstream_id });
+  return t(`models.status_${kind}`);
+}
+
+// ---------- Metadata that channels report ----------
+
+export type MetadataField = Exclude<
+  keyof InventoryMetadata,
+  'codex_instructions' | 'codex_instructions_source'
+>;
+
+export interface FieldReport {
+  /** Undefined for sources that do not say. */
+  value: unknown;
+  sources: InventoryMetadataSource[];
+}
+
+/** The order and the case of lists carry no meaning, so they are not a second opinion. */
+const comparable = (value: unknown): string =>
+  JSON.stringify(value, (_, item: unknown) =>
+    Array.isArray(item)
+      ? item.map((entry) => (typeof entry === 'string' ? entry.toLowerCase() : entry)).sort()
+      : item
+  ) ?? '';
+
+const isUnset = (value: unknown) =>
+  value === undefined || value === null || value === '' || (Array.isArray(value) && !value.length);
+
+/**
+ * The value that stands for all sources together, and what each of them says. The catalog default
+ * wins; a field that it leaves open takes the first answer of a source (`borrowed`).
+ */
+export function readField(model: InventoryCatalogModel, field: MetadataField) {
+  const reports: FieldReport[] = [];
+  for (const source of model.metadata_sources ?? []) {
+    const raw = source.metadata[field];
+    const value = isUnset(raw) ? undefined : raw;
+    const known = reports.find((report) => comparable(report.value) === comparable(value));
+    if (known) known.sources.push(source);
+    else reports.push({ value, sources: [source] });
+  }
+  const own = model.defaults?.[field];
+  const answers = reports.filter((report) => report.value !== undefined);
+  const borrowed = isUnset(own) && answers.length > 0;
+  const value = borrowed ? answers[0].value : isUnset(own) ? undefined : own;
+  return {
+    value,
+    reports,
+    borrowed,
+    conflict: answers.some((report) => comparable(report.value) !== comparable(value)),
+  };
+}
+
+/** Sources that offer a list option which the shown value leaves out, or the other way round. */
+export function optionDissenters(
+  reports: readonly FieldReport[],
+  shown: readonly string[],
+  option: string,
+  read: (value: unknown) => readonly string[] = (value) => (value as string[] | undefined) ?? []
+): InventoryMetadataSource[] {
+  const has = (list: readonly string[]) => list.some((item) => item.toLowerCase() === option);
+  const active = has(shown);
+  return reports
+    .filter((report) => report.value !== undefined && has(read(report.value)) !== active)
+    .flatMap((report) => report.sources);
+}
+
+/** Overrides that only repeat the default are dropped, unless `keep` says that they settle one. */
 export function sparseOverrideDiff(
   draft: ModelOverride,
-  defaults: Record<string, unknown> = {}
+  defaults: Record<string, unknown> = {},
+  keep: (field: keyof ModelOverride) => boolean = () => false
 ): ModelOverride {
   const result: ModelOverride = {};
   for (const [key, value] of Object.entries(draft)) {
     if (value === undefined || value === null) continue;
     if (typeof value === 'string' && value === '') continue;
     const defaultValue = defaults[key.replace(/-/g, '_')] ?? defaults[key];
-    if (JSON.stringify(value) !== JSON.stringify(defaultValue)) {
+    if (
+      JSON.stringify(value) !== JSON.stringify(defaultValue) ||
+      keep(key as keyof ModelOverride)
+    ) {
       (result as Record<string, unknown>)[key] = value;
     }
   }
@@ -309,26 +450,4 @@ export function resetOverrideField(override: ModelOverride | null, field: keyof 
   const next = { ...(override ?? {}) };
   delete next[field];
   return next;
-}
-
-export function credentialModelIsExcluded(model: InventoryCredentialModel): boolean {
-  return !model.active || Boolean(model.inactive_reason);
-}
-
-export function exclusionPolicyLabel(policy: InventoryCredential['exclusion_policy']): string {
-  switch (policy) {
-    case 'custom_override':
-      return 'Custom override';
-    case 'provider_config':
-      return 'Provider config';
-    default:
-      return 'Inherits channel';
-  }
-}
-
-export function groupCredentialsByChannel(credentials: InventoryCredential[]) {
-  return credentials.reduce<Record<string, InventoryCredential[]>>((groups, credential) => {
-    (groups[credential.channel] ??= []).push(credential);
-    return groups;
-  }, {});
 }

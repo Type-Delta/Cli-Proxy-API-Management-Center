@@ -1,12 +1,25 @@
+import type { ComponentType } from 'react';
 import {
   IconBan,
   IconCheckCircle2,
+  IconCircleDashed,
   IconLayers,
   IconRoute,
+  IconSplit,
   IconTimer,
 } from '@/components/ui/icons';
-import type { ModelStatusVisualKind } from './modelsWorkbenchModel';
+import { STATUS_COLORS, type ModelStatusVisualKind } from './modelsWorkbenchModel';
 import styles from './ModelsPage.module.scss';
+
+const ICONS: Record<ModelStatusVisualKind, ComponentType<{ size?: number }>> = {
+  direct: IconCheckCircle2,
+  alias: IconRoute,
+  cooldown: IconTimer,
+  excluded: IconBan,
+  missing: IconCircleDashed,
+  mixed: IconSplit,
+  multi_provider: IconLayers,
+};
 
 export function ModelStatusIcon({
   kind,
@@ -15,36 +28,10 @@ export function ModelStatusIcon({
   kind: ModelStatusVisualKind;
   size?: number;
 }) {
-  switch (kind) {
-    case 'excluded':
-      return (
-        <span className={`${styles.statusIcon} ${styles.statusIconInactive}`} aria-hidden="true">
-          <IconBan size={size} />
-        </span>
-      );
-    case 'alias':
-      return (
-        <span className={`${styles.statusIcon} ${styles.statusIconAlias}`} aria-hidden="true">
-          <IconRoute size={size} />
-        </span>
-      );
-    case 'multi_provider':
-      return (
-        <span className={`${styles.statusIcon} ${styles.statusIconQuota}`} aria-hidden="true">
-          <IconLayers size={size} />
-        </span>
-      );
-    case 'cooldown':
-      return (
-        <span className={`${styles.statusIcon} ${styles.statusIconQuota}`} aria-hidden="true">
-          <IconTimer size={size} />
-        </span>
-      );
-    default:
-      return (
-        <span className={`${styles.statusIcon} ${styles.statusIconDirect}`} aria-hidden="true">
-          <IconCheckCircle2 size={size} />
-        </span>
-      );
-  }
+  const Icon = ICONS[kind];
+  return (
+    <span className={styles.statusIcon} style={{ color: STATUS_COLORS[kind] }} aria-hidden="true">
+      <Icon size={size} />
+    </span>
+  );
 }

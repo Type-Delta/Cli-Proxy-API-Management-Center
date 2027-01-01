@@ -84,6 +84,7 @@ import {
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { IconInfo } from '../icons';
+import { portalRoot } from '../portalRoot';
 import { claimTooltip, hasActiveTooltip, releaseTooltip } from './activeTooltip';
 import { resolveTooltipPosition, type TooltipPosition } from './tooltipPosition';
 import styles from './Tooltip.module.scss';
@@ -298,7 +299,7 @@ function useTooltipController(content: ReactNode, delay: number) {
   ) : null;
 
   const portal =
-    bubble && (typeof document === 'undefined' ? bubble : createPortal(bubble, document.body));
+    bubble && (typeof document === 'undefined' ? bubble : createPortal(bubble, portalRoot()));
 
   return { open, tooltipId, triggerRef, reasonRef, triggerHandlers, show, close, portal };
 }

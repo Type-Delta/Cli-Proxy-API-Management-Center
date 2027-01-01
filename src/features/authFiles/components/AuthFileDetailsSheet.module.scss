@@ -1,4 +1,4 @@
-/* 凭证详情/编辑抽屉内容区 */
+/* Body of the credential sheet. */
 
 .editor {
   display: flex;
@@ -34,12 +34,9 @@
 }
 
 .label {
-  font-family: $font-mono;
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-tertiary);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .textarea {
@@ -82,10 +79,60 @@
   overflow-wrap: anywhere;
 }
 
-.fields {
+.tabPanel {
   display: flex;
   flex-direction: column;
+  gap: 16px;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
+  align-items: start;
+
+  @media (max-width: 560px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 4px;
+}
+
+.pill {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.fileName {
+  font-family: $font-mono;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+/* A mistake on a tab that is not open would otherwise only show as a dead save button. */
+.tabLabel[data-problem]::after {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--danger-color);
+  vertical-align: 1px;
 }
 
 .settingsLink {

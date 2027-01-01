@@ -11,6 +11,7 @@ import {
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { IconX } from '../icons';
+import { portalRoot } from '../portalRoot';
 import { FOCUSABLE_SELECTOR, lockScroll, unlockScroll } from '../scrollLock';
 import styles from './Sheet.module.scss';
 
@@ -23,6 +24,8 @@ interface SheetProps {
   eyebrow?: ReactNode;
   title?: ReactNode;
   description?: ReactNode;
+  /** Stays in place between the header and the body, e.g. tabs. */
+  toolbar?: ReactNode;
   footer?: ReactNode;
   closeDisabled?: boolean;
   className?: string;
@@ -35,6 +38,27 @@ interface SheetProps {
    * (or a Promise that resolves to false) to keep the sheet open.
    */
   confirmClose?: () => boolean | Promise<boolean>;
+}
+
+/** A titled group of fields inside a sheet. */
+export function SheetSection({
+  title,
+  hint,
+  action,
+  children,
+}: PropsWithChildren<{ title: ReactNode; hint?: ReactNode; action?: ReactNode }>) {
+  return (
+    <section className={styles.section}>
+      <header className={styles.sectionHead}>
+        <div>
+          <h3 className={styles.sectionTitle}>{title}</h3>
+          {hint ? <p className={styles.sectionHint}>{hint}</p> : null}
+        </div>
+        {action}
+      </header>
+      {children}
+    </section>
+  );
 }
 
 const CLOSE_ANIMATION_DURATION = 280;
@@ -51,6 +75,7 @@ export function Sheet({
   eyebrow,
   title,
   description,
+  toolbar,
   footer,
   closeDisabled = false,
   className,
@@ -246,12 +271,13 @@ export function Sheet({
               </h2>
             ) : null}
             {description ? (
-              <p id={descId} className={styles.description}>
+              <div id={descId} className={styles.description}>
                 {description}
-              </p>
+              </div>
             ) : null}
           </div>
         )}
+        {toolbar ? <div className={styles.toolbar}>{toolbar}</div> : null}
         <div ref={bodyRef} className={styles.body}>
           {children}
         </div>
@@ -261,5 +287,5 @@ export function Sheet({
   );
 
   if (typeof document === 'undefined') return content;
-  return createPortal(content, document.body);
+  return createPortal(content, portalRoot());
 }

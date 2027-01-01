@@ -94,6 +94,13 @@ export type InventoryCredential = {
   custom_aliases: OAuthModelAlias[];
   models: InventoryCredentialModel[];
 };
+/** What credentials of one channel report for a model before overrides; channels can disagree. */
+export type InventoryMetadataSource = {
+  channel: string;
+  upstream_id: string;
+  credential_ids: string[];
+  metadata: InventoryMetadata;
+};
 export type InventoryCatalogModel = {
   id: string;
   metadata_model_id?: string;
@@ -103,6 +110,8 @@ export type InventoryCatalogModel = {
   excluded_count: number;
   providers: string[];
   defaults?: InventoryMetadata;
+  /** Missing from a CPA that predates it. */
+  metadata_sources?: InventoryMetadataSource[];
   override: ModelOverride | null;
   effective?: InventoryMetadata;
   edited_fields: string[];

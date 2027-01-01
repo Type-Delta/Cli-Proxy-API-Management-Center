@@ -341,68 +341,19 @@
   color: var(--warning-text);
 }
 
-.controls,
+/* Full screen hides the page header, so what the page has in there moves here. */
 .stageActions {
   position: absolute;
-  top: 16px;
-  z-index: 2;
+  top: var(--shell-gutter);
+  right: var(--shell-gutter);
+  z-index: 4;
   display: flex;
   gap: 4px;
-}
-
-.controls {
-  left: 16px;
-}
-
-.stageActions {
-  right: 16px;
-}
-
-.control {
-  @include button-reset;
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  color: var(--text-secondary);
-  transition:
-    color var(--dur-hover) ease,
-    background-color var(--dur-hover) ease,
-    border-color var(--dur-hover) ease;
-
-  &:focus {
-    outline: none;
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--primary-color);
-    outline-offset: 2px;
-  }
-
-  &:active:not(:disabled) {
-    transform: scale(0.95);
-  }
-
-  &:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
-
-  &[aria-expanded='true'] {
-    border-color: var(--border-color);
-    background: var(--floating-surface);
-    color: var(--text-primary);
-  }
-
-  @media (hover: hover) {
-    &:hover:not(:disabled) {
-      border-color: var(--border-color);
-      background: var(--floating-surface);
-      color: var(--text-primary);
-    }
-  }
+  padding: 6px;
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  background: var(--floating-surface);
+  box-shadow: var(--floating-shadow);
 }
 
 .jump {
@@ -411,7 +362,7 @@
 
 .jumpForm {
   position: absolute;
-  top: 42px;
+  top: calc(100% + 12px);
   left: 0;
   display: flex;
   align-items: center;
@@ -424,24 +375,6 @@
 
   :global(.form-group) {
     margin: 0;
-  }
-}
-
-/* The dot says that filters are on, in the header where there is no room for a number. */
-.toolIcon {
-  position: relative;
-  display: inline-flex;
-
-  &[data-active]::after {
-    content: '';
-    position: absolute;
-    top: -3px;
-    right: -4px;
-    width: 8px;
-    height: 8px;
-    border: 1.5px solid var(--bg-primary);
-    border-radius: 50%;
-    background: var(--viz-cat-1);
   }
 }
 
@@ -604,6 +537,13 @@
 
 /* ---------- Search, results and details ---------- */
 
+// In the page header, where a phone needs the room for the field.
+.listButton {
+  @media (max-width: 768px) {
+    display: none;
+  }
+}
+
 .search {
   position: absolute;
   top: 84px;
@@ -619,65 +559,16 @@
   pointer-events: none;
 }
 
-.searchBar,
-.panel {
-  border: 1px solid var(--border-color);
-  border-radius: 14px;
-  background: var(--floating-surface);
-  box-shadow: var(--floating-shadow);
-  pointer-events: auto;
-}
-
-.searchBar {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 2px;
-  height: 46px;
-  padding: 0 5px 0 13px;
-  color: var(--text-tertiary);
-
-  &:focus-within {
-    border-color: var(--border-hover);
-  }
-
-  > svg {
-    flex: none;
-  }
-
-  input {
-    flex: 1;
-    min-width: 0;
-    height: 100%;
-    padding: 0 8px 0 10px;
-    border: none;
-    background: none;
-    box-shadow: none;
-    color: var(--text-primary);
-    font: inherit;
-    font-size: 14px;
-    outline: none;
-
-    &::placeholder {
-      color: var(--text-tertiary);
-    }
-
-    // The field has a clear button of its own.
-    &::-webkit-search-cancel-button {
-      display: none;
-    }
-  }
-
-  .control {
-    flex: none;
-  }
-}
-
 .panel {
   display: flex;
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  background: var(--floating-surface);
+  box-shadow: var(--floating-shadow);
+  pointer-events: auto;
   animation: appear var(--dur-hover) var(--ease-out-strong);
 
   &:empty {
@@ -1156,28 +1047,24 @@
 /* Below this the date no longer fits between the controls and the page header. */
 @container (max-width: 1180px) {
   .host {
-    --stage-top: 122px;
+    --stage-top: 148px;
   }
 
   .hud {
-    top: 58px;
+    top: 84px;
     left: 24px;
     align-items: flex-start;
     transform: none;
   }
 
   .status {
-    top: 104px;
+    top: 130px;
     left: 24px;
     transform: none;
   }
 
-  .search {
-    width: 340px;
-  }
-
   .hint {
-    top: 126px;
+    top: 152px;
     left: 24px;
     transform: none;
   }
@@ -1189,20 +1076,12 @@
     --stage-vertical: 1;
     --stage-top: 0px;
     --stage-bottom: 0px;
-    inset: calc(var(--below-header) + 164px) 0 116px;
+    inset: calc(var(--below-header) + 118px) 0 116px;
     border-block: 1px solid var(--border-color);
   }
 
   .controls {
-    top: calc(var(--below-header) + 58px);
-    right: 8px;
-    left: 8px;
-    justify-content: space-between;
-  }
-
-  .control {
-    width: 40px;
-    height: 40px;
+    top: calc(var(--below-header) + 6px);
   }
 
   .jumpForm {
@@ -1211,7 +1090,7 @@
   }
 
   .hud {
-    top: calc(var(--below-header) + 100px);
+    top: calc(var(--below-header) + 58px);
     left: 50%;
     align-items: center;
     transform: translateX(-50%);
@@ -1227,7 +1106,7 @@
   }
 
   .status {
-    top: calc(var(--below-header) + 145px);
+    top: calc(var(--below-header) + 102px);
     left: 50%;
     z-index: 1;
     transform: translateX(-50%);
@@ -1257,24 +1136,9 @@
     text-decoration: line-through;
   }
 
-  // The field sits above the canvas and the results come up from the bottom, up to half the
-  // height that a keyboard leaves.
+  // The results come up from the bottom, up to half the height that a keyboard leaves.
   .search {
     display: contents;
-  }
-
-  .searchBar {
-    position: absolute;
-    top: calc(var(--below-header) + 6px);
-    right: 12px;
-    left: 12px;
-    z-index: 3;
-    box-shadow: none;
-
-    // Below this size iOS zooms the page in on focus.
-    input {
-      font-size: 16px;
-    }
   }
 
   .panel {
@@ -1288,14 +1152,14 @@
     border-radius: 18px 18px 0 0;
     padding-bottom: env(safe-area-inset-bottom);
 
-    // The list button above brings it back, and the count is in the heading.
+    // A press on the search field brings it back.
     &[data-collapsed] {
       display: none;
     }
   }
 
   .hint {
-    top: calc(var(--below-header) + 176px);
+    top: calc(var(--below-header) + 130px);
     left: 50%;
     transform: translateX(-50%);
   }
@@ -1311,7 +1175,7 @@
 /* A phone while its keyboard is up: the room goes to the results and to the canvas. */
 @mixin typing {
   .host {
-    top: calc(var(--below-header) + 104px);
+    top: calc(var(--below-header) + 58px);
   }
 
   .hud {
@@ -1319,7 +1183,7 @@
   }
 
   .hint {
-    top: calc(var(--below-header) + 112px);
+    top: calc(var(--below-header) + 66px);
   }
 }
 
@@ -1369,16 +1233,6 @@
     display: contents;
   }
 
-  .searchBar {
-    position: absolute;
-    top: 78px;
-    left: 16px;
-    z-index: 3;
-    width: min(320px, 50cqw - 24px);
-    height: 36px;
-    box-shadow: none;
-  }
-
   // Beside the canvas: from the bottom it would hide all of this low view.
   .panel {
     position: absolute;
@@ -1396,7 +1250,8 @@
   }
 
   .controls {
-    gap: 0;
+    top: 8px;
+    padding: 2px;
   }
 
   .overview {
@@ -1409,10 +1264,6 @@
   .loading,
   .panel {
     animation: none;
-  }
-
-  .control:active:not(:disabled) {
-    transform: none;
   }
 }
 

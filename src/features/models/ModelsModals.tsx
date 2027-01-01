@@ -77,7 +77,11 @@ export function ChannelDefaultsModal({
         .filter(Boolean);
       const cleanedAliases: OAuthModelAlias[] = aliases
         .map((item) => {
-          const next: OAuthModelAlias = { ...item, name: item.name.trim(), alias: item.alias.trim() };
+          const next: OAuthModelAlias = {
+            ...item,
+            name: item.name.trim(),
+            alias: item.alias.trim(),
+          };
           if (item.fork) next.fork = true;
           else delete next.fork;
           const displayName = item['display-name']?.trim();
@@ -104,7 +108,9 @@ export function ChannelDefaultsModal({
         .filter(
           (item) =>
             Boolean(item.name) &&
-            (Boolean(item.alias) || Boolean(item['max-context-length']) || item.openapi !== undefined)
+            (Boolean(item.alias) ||
+              Boolean(item['max-context-length']) ||
+              item.openapi !== undefined)
         );
 
       await onSave(channel, {
@@ -234,9 +240,7 @@ export function ChannelDefaultsModal({
                       onChange={(event) =>
                         setAliases((current) =>
                           current.map((item, i) =>
-                            i === index
-                              ? { ...item, 'force-mapping': event.target.checked }
-                              : item
+                            i === index ? { ...item, 'force-mapping': event.target.checked } : item
                           )
                         )
                       }
@@ -248,9 +252,7 @@ export function ChannelDefaultsModal({
                     className={styles.iconButton}
                     aria-label="Remove alias"
                     disabled={readOnly}
-                    onClick={() =>
-                      setAliases((current) => current.filter((_, i) => i !== index))
-                    }
+                    onClick={() => setAliases((current) => current.filter((_, i) => i !== index))}
                   >
                     <IconTrash2 size={14} />
                   </button>
@@ -340,9 +342,7 @@ export function ChannelDefaultsModal({
                     className={styles.iconButton}
                     aria-label="Remove setting"
                     disabled={readOnly}
-                    onClick={() =>
-                      setSettings((current) => current.filter((_, i) => i !== index))
-                    }
+                    onClick={() => setSettings((current) => current.filter((_, i) => i !== index))}
                   >
                     <IconTrash2 size={14} />
                   </button>

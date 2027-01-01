@@ -29,7 +29,7 @@ export function TimelineHoverTooltip({
   event: TimelineEvent | undefined;
   dates: TimelineDates;
   now: number;
-  portalContainer?: HTMLElement | null;
+  portalContainer?: Element | null;
 }) {
   const { t, i18n } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);

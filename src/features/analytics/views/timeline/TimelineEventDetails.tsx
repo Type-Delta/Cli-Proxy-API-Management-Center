@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { CanvasControl } from '@/components/ui/CanvasControls';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -89,24 +90,12 @@ export function TimelineEventDetails({
         </button>
         {event && editable && (
           <span className={styles.headActions}>
-            <button
-              type="button"
-              className={styles.control}
-              aria-label={t('common.edit')}
-              title={t('common.edit')}
-              onClick={() => onEdit(event)}
-            >
+            <CanvasControl label={t('common.edit')} onClick={() => onEdit(event)}>
               <IconPencil size={15} />
-            </button>
-            <button
-              type="button"
-              className={styles.control}
-              aria-label={t('common.delete')}
-              title={t('common.delete')}
-              onClick={() => onDelete(event)}
-            >
+            </CanvasControl>
+            <CanvasControl label={t('common.delete')} onClick={() => onDelete(event)}>
               <IconTrash2 size={15} />
-            </button>
+            </CanvasControl>
           </span>
         )}
       </div>

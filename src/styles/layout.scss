@@ -230,6 +230,17 @@
     display: contents;
   }
 
+  // Canvas content passes right below the pill, where glass would leave both unreadable.
+  .canvas-shell & .header-actions {
+    background: var(--floating-surface);
+  }
+
+  // An open page search (HeaderSearch) takes the place of everything else in the pill.
+  .header-actions:has([data-header-search='open']) > :not(.header-action-slot),
+  .header-action-slot:has([data-header-search='open']) > :not([data-header-search]) {
+    display: none;
+  }
+
   .mobile-sidebar-actions .btn,
   .header-actions .btn {
     width: var(--floating-control-size);

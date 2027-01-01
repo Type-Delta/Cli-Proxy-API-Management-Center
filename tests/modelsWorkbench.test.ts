@@ -6,17 +6,31 @@ import i18n from '@/i18n';
 import { ModelsPage } from '@/features/models/ModelsPage';
 import { ModelInspectorSheet } from '@/features/models/ModelInspectorSheet';
 import {
+  applyPatterns,
   buildCanvasEdges,
-  exclusionPolicyLabel,
-  filterCatalogModels,
-  filterCredentials,
+  groupOpinions,
   normalizeModelsInventory,
+  opinionLabel,
+  optionDissenters,
   promptMatchesModel,
+  readField,
   resetOverrideField,
+  selectInventory,
   sparseOverrideDiff,
+  STATUS_COLORS,
+  summarizeNames,
+  toggleModelsFilter,
+  type ModelsFilter,
+  type ModelStatusVisualKind,
 } from '@/features/models/modelsWorkbenchModel';
 import { isPathAllowedForScope } from '@/router/sessionAccess';
-import type { ModelsInventory } from '@/services/api/models';
+import type {
+  InventoryCatalogModel,
+  InventoryCredential,
+  ModelInactiveReason,
+  ModelsInventory,
+} from '@/services/api/models';
+import { MemoryRouter } from 'react-router-dom';
 
 const inventory: ModelsInventory = {
   observed_at: '2026-12-31T00:00:00Z',
@@ -142,26 +156,171 @@ describe('models workbench logic', () => {
     expect(normalized.catalog_models).toEqual([]);
   });
 
-  test('filters catalog and credential search results across all filter chips', () => {
-    expect(filterCatalogModels(inventory, 'codex', 'all')).toHaveLength(2);
-    expect(filterCatalogModels(inventory, '', 'advertised')).toHaveLength(1);
-    expect(filterCatalogModels(inventory, '', 'multi_provider')).toHaveLength(1);
-    expect(filterCatalogModels(inventory, '', 'disabled')).toHaveLength(1);
-    expect(filterCatalogModels(inventory, '', 'apikey')).toHaveLength(1);
-    expect(filterCredentials(inventory.credentials, 'gpt-upstream', 'oauth')).toHaveLength(1);
-    expect(filterCredentials(inventory.credentials, 'gpt-upstream', 'apikey')).toHaveLength(0);
+  const ids = (search: string, ...filters: ModelsFilter[]) =>
+    selectInventory(inventory, search, filters).models.map((model) => model.id);
+
+  test('filters can be combined and narrow each other down', () => {
+    expect(ids('')).toEqual(['gpt-public', 'gpt-blocked']);
+    expect(ids('', 'advertised')).toEqual(['gpt-public']);
+    expect(ids('', 'disabled')).toEqual(['gpt-blocked']);
+    expect(ids('', 'advertised', 'multi_provider')).toEqual(['gpt-public']);
+    expect(ids('', 'advertised', 'disabled')).toEqual([]);
+    // Either kind of credential is every credential.
+    expect(ids('', 'apikey')).toEqual(['gpt-public']);
+    expect(ids('', 'oauth', 'apikey')).toEqual(ids(''));
+    expect(toggleModelsFilter(toggleModelsFilter([], 'edited'), 'oauth')).toEqual([
+      'edited',
+      'oauth',
+    ]);
+    expect(toggleModelsFilter(['edited', 'oauth'], 'edited')).toEqual(['oauth']);
   });
 
-  test('builds canvas edges linking credential rows to catalog models', () => {
-    const edges = buildCanvasEdges(inventory.credentials, inventory.catalog_models);
-    expect(edges).toHaveLength(3);
-    expect(edges.filter((edge) => edge.publicId === 'gpt-public')).toHaveLength(2);
-    expect(edges.find((edge) => edge.publicId === 'gpt-blocked')?.active).toBe(false);
+  test('search finds models by upstream name and through a credential', () => {
+    expect(ids('gpt-upstream')).toEqual(['gpt-public']);
+    const { models, groups } = selectInventory(inventory, 'ops codex', []);
+    expect(models).toHaveLength(2);
+    expect(groups.map((group) => group.channel)).toEqual(['codex']);
+  });
+
+  const credential = (
+    id: string,
+    models: Array<Partial<InventoryCredential['models'][number]>>,
+    change: Partial<InventoryCredential> = {}
+  ): InventoryCredential => ({
+    ...inventory.credentials[0],
+    id,
+    name: `${id}.json`,
+    display_name: id,
+    models: models.map((model) => ({
+      upstream_id: 'm',
+      public_id: 'm',
+      route_kind: 'direct',
+      active: true,
+      inactive_reason: '',
+      force_mapping: false,
+      ...model,
+    })),
+    ...change,
+  });
+  const catalogOf = (...names: string[]): InventoryCatalogModel[] =>
+    names.map((id) => ({ ...inventory.catalog_models[0], id }));
+  const groupsOf = (credentials: InventoryCredential[], ...names: string[]) =>
+    selectInventory({ ...inventory, credentials, catalog_models: catalogOf(...names) }, '', [])
+      .groups;
+
+  test('merges the credentials of a channel into one row per model', () => {
+    const [group] = groupsOf(
+      [
+        credential('a', [{}, { public_id: 'same', upstream_id: 'same' }]),
+        credential('b', [
+          { active: false, inactive_reason: 'credential_excluded', matched_rule: 'm*' },
+          { public_id: 'same', upstream_id: 'same' },
+        ]),
+        credential('c', [{}, { public_id: 'same', upstream_id: 'same' }]),
+        credential('off', [], { disabled: true }),
+        // Not registered yet, so it cannot disagree with anyone.
+        credential('new', []),
+      ],
+      'm',
+      'same'
+    );
+    expect(group.routes.map((route) => [route.publicId, route.kind])).toEqual([
+      ['m', 'mixed'],
+      ['same', 'direct'],
+    ]);
+    expect(group.disabled.map((item) => item.id)).toEqual(['off']);
+    expect(
+      groupOpinions(group.routes[0].opinions).map(({ opinion, names }) => [opinion.kind, names])
+    ).toEqual([
+      ['direct', ['a', 'c']],
+      ['excluded', ['b']],
+    ]);
+  });
+
+  test('a credential that does not offer the model is a different opinion', () => {
+    const [group] = groupsOf(
+      [credential('a', [{}]), credential('b', [{ public_id: 'x', upstream_id: 'x' }])],
+      'm',
+      'x'
+    );
+    expect(group.routes[0].kind).toBe('mixed');
+    expect(group.routes[0].opinions[1]).toMatchObject({ kind: 'missing', model: null });
+  });
+
+  test('a line has the color of its own route, whatever else serves the model', () => {
+    const groups = groupsOf(
+      [
+        credential('cecilia', [{ quota_exceeded: true }]),
+        credential('layla', [{}]),
+        credential('airi', [{ upstream_id: 'm-1214', route_kind: 'alias' }], {
+          channel: 'opendesign',
+        }),
+      ],
+      'm'
+    );
+    const lines = (...expanded: string[]) =>
+      buildCanvasEdges(groups, new Set(expanded)).map((edge) => [edge.credentialIds, edge.kind]);
+    expect(lines()).toEqual([
+      [['cecilia', 'layla'], 'mixed'],
+      [['airi'], 'alias'],
+    ]);
+    expect(lines('codex')).toEqual([
+      [['cecilia'], 'cooldown'],
+      [['layla'], 'direct'],
+      [['airi'], 'alias'],
+    ]);
+  });
+
+  const reported: InventoryCatalogModel = {
+    ...inventory.catalog_models[0],
+    defaults: { max_context_length: 1_048_576, thinking: { levels: ['low', 'high'] } },
+    metadata_sources: [
+      {
+        channel: 'opencode',
+        upstream_id: 'm',
+        credential_ids: ['a'],
+        metadata: { max_context_length: 1_048_576, thinking: { levels: ['HIGH', 'low'] } },
+      },
+      {
+        channel: 'opendesign',
+        upstream_id: 'm-1214',
+        credential_ids: ['b', 'c'],
+        metadata: { max_context_length: 1_048_000, input_modalities: ['text', 'image'] },
+      },
+    ],
+  };
+
+  test('reads what sources report and where they disagree', () => {
+    expect(readField(reported, 'max_context_length')).toMatchObject({
+      value: 1_048_576,
+      conflict: true,
+      borrowed: false,
+    });
+    // The catalog says nothing, so the one source that does fills the gap.
+    expect(readField(reported, 'input_modalities')).toMatchObject({
+      value: ['text', 'image'],
+      conflict: false,
+      borrowed: true,
+    });
+    // The same levels in another order and case are the same answer.
+    expect(readField(reported, 'thinking')).toMatchObject({ conflict: false, borrowed: false });
+    expect(readField({ ...reported, metadata_sources: undefined }, 'description')).toMatchObject({
+      value: undefined,
+      conflict: false,
+      borrowed: false,
+    });
+    const { reports } = readField(reported, 'input_modalities');
+    expect(optionDissenters(reports, ['text'], 'image').map((item) => item.channel)).toEqual([
+      'opendesign',
+    ]);
+    expect(optionDissenters(reports, ['text'], 'text')).toEqual([]);
   });
 
   test('matches system prompt rules by id or name', () => {
     expect(promptMatchesModel(inventory.system_prompts[0], inventory.catalog_models[0])).toBe(true);
-    expect(promptMatchesModel(inventory.system_prompts[0], inventory.catalog_models[1])).toBe(false);
+    expect(promptMatchesModel(inventory.system_prompts[0], inventory.catalog_models[1])).toBe(
+      false
+    );
   });
 
   test('saves sparse overrides preserving false/zero and resets one field', () => {
@@ -176,112 +335,125 @@ describe('models workbench logic', () => {
     });
   });
 
-  test('explains exclusion policy labels', () => {
-    expect(exclusionPolicyLabel('inherits_channel')).toBe('Inherits channel');
-    expect(exclusionPolicyLabel('custom_override')).toBe('Custom override');
-    expect(exclusionPolicyLabel('provider_config')).toBe('Provider config');
+  test('an override that repeats the default survives where it settles a disagreement', () => {
+    const draft = { 'max-context-length': 2048, 'web-search': true };
+    const defaults = { max_context_length: 2048, web_search: true };
+    expect(sparseOverrideDiff(draft, defaults)).toEqual({});
+    expect(sparseOverrideDiff(draft, defaults, (field) => field === 'web-search')).toEqual({
+      'web-search': true,
+    });
+  });
+
+  test('editing the models of a prompt rule keeps the rest of their selectors', () => {
+    const rule = {
+      name: 'r',
+      mode: 'prepend' as const,
+      content: '',
+      models: [{ name: 'gpt-*', protocol: 'openai', headers: { a: 'b' } }, { name: 'old' }],
+    };
+    expect(applyPatterns(rule, ['GPT-*', 'new'], 'openai')).toEqual([
+      { name: 'GPT-*', protocol: 'openai', headers: { a: 'b' } },
+      { name: 'new', protocol: 'openai' },
+    ]);
+    expect(applyPatterns(rule, ['gpt-*'], '')).toEqual([{ name: 'gpt-*', headers: { a: 'b' } }]);
   });
 
   test('allows read-only sessions to browse models', () => {
     expect(isPathAllowedForScope('/models', 'read-only')).toBe(true);
   });
 
-  test('renders the page and inspector with SSR', () => {
-    const translations = i18n.cloneInstance({ lng: 'en' });
-    const page = renderToStaticMarkup(
-      createElement(I18nextProvider, { i18n: translations }, createElement(ModelsPage))
-    );
-    expect(page).toContain('Models management');
-
-    const inspector = renderToStaticMarkup(
+  const render = (element: ReturnType<typeof createElement>) =>
+    renderToStaticMarkup(
       createElement(
         I18nextProvider,
-        { i18n: translations },
-        createElement(ModelInspectorSheet, {
-          model: inventory.catalog_models[0],
-          initialTab: 'routes',
-          openNewPrompt: false,
-          inventory,
-          readOnly: true,
-          onClose: () => undefined,
-          onSaveOverride: async () => undefined,
-          onSavePrompts: async () => undefined,
-          onToggleCredentialExclusion: async () => undefined,
-          onResetCredentialExclusions: async () => undefined,
-          onToggleChannelExclusion: async () => undefined,
-          onSaveChannelAlias: async () => undefined,
-          onSaveCredentialAlias: async () => undefined,
-        })
+        { i18n: i18n.cloneInstance({ lng: 'en' }) },
+        createElement(MemoryRouter, null, element)
       )
     );
-    expect(inspector).toContain('Routes &amp; Exclusions');
-    expect(inspector).toContain('gpt-public');
+  const inspect = (
+    model: InventoryCatalogModel,
+    initialTab: 'routes' | 'metadata',
+    change: Partial<ModelsInventory> = {}
+  ) =>
+    render(
+      createElement(ModelInspectorSheet, {
+        model,
+        initialTab,
+        inventory: { ...inventory, ...change },
+        readOnly: false,
+        onClose: () => undefined,
+        onSaveOverride: async () => true,
+        onSavePrompts: async () => true,
+        onToggleCredentialExclusion: async () => undefined,
+        onResetCredentialExclusions: async () => undefined,
+        onToggleChannelExclusion: async () => undefined,
+        onAddAlias: () => undefined,
+        onRemoveAlias: async () => undefined,
+        onOpenCredential: () => undefined,
+      })
+    );
 
-    const metadataInspector = renderToStaticMarkup(
-      createElement(
-        I18nextProvider,
-        { i18n: translations },
-        createElement(ModelInspectorSheet, {
-          model: inventory.catalog_models[0],
-          initialTab: 'metadata',
-          openNewPrompt: false,
-          inventory,
-          readOnly: false,
-          onClose: () => undefined,
-          onSaveOverride: async () => undefined,
-          onSavePrompts: async () => undefined,
-          onToggleCredentialExclusion: async () => undefined,
-          onResetCredentialExclusions: async () => undefined,
-          onToggleChannelExclusion: async () => undefined,
-          onSaveChannelAlias: async () => undefined,
-          onSaveCredentialAlias: async () => undefined,
-        })
-      )
-    );
-    expect(metadataInspector).toContain('base_instructions');
-    expect(metadataInspector).toContain('Thinking / Reasoning capabilities');
+  test('renders the page', () => {
+    expect(render(createElement(ModelsPage))).toContain('Credentials by channel');
+  });
 
-    const wildcardInspector = renderToStaticMarkup(
-      createElement(
-        I18nextProvider,
-        { i18n: translations },
-        createElement(ModelInspectorSheet, {
-          model: inventory.catalog_models[1],
-          initialTab: 'routes',
-          openNewPrompt: false,
-          inventory: {
-            ...inventory,
-            credentials: inventory.credentials.map((cred) =>
-              cred.id === 'cred-1'
-                ? {
-                    ...cred,
-                    exclusion_policy: 'custom_override',
-                    excluded_rules: ['gpt-*'],
-                    models: cred.models.map((row) =>
-                      row.public_id === 'gpt-blocked'
-                        ? {
-                            ...row,
-                            inactive_reason: 'credential_excluded',
-                            matched_rule: 'gpt-*',
-                          }
-                        : row
-                    ),
-                  }
-                : cred
-            ),
-          },
-          readOnly: false,
-          onClose: () => undefined,
-          onSaveOverride: async () => undefined,
-          onSavePrompts: async () => undefined,
-          onToggleCredentialExclusion: async () => undefined,
-          onResetCredentialExclusions: async () => undefined,
-          onToggleChannelExclusion: async () => undefined,
-          onSaveChannelAlias: async () => undefined,
-          onSaveCredentialAlias: async () => undefined,
-        })
-      )
+  test('the inspector shows defaults as editable text, the whole prompt included', () => {
+    const prompt = `Start\n${'line\n'.repeat(200)}end of prompt`;
+    const markup = inspect(
+      {
+        ...reported,
+        defaults: { ...reported.defaults, codex_instructions: prompt },
+      },
+      'metadata'
     );
-    expect(wildcardInspector).toContain('Remove rule &quot;gpt-*&quot;');
+    expect(markup).toContain('value="1048576"');
+    expect(markup).toContain('end of prompt</textarea>');
+    expect(markup).toContain('Sources report different values');
+    expect(markup).toMatch(/aria-pressed="true"[^>]*>image</);
+  });
+
+  test('every status and reason has a text', () => {
+    const t = i18n.cloneInstance({ lng: 'en' }).t;
+    const model = { ...inventory.credentials[0].models[0], matched_rule: 'm*' };
+    const label = (kind: ModelStatusVisualKind, reason: ModelInactiveReason = '') =>
+      opinionLabel(t, {
+        credential: inventory.credentials[0],
+        model: { ...model, inactive_reason: reason },
+        kind,
+      });
+    const labels = [
+      ...(Object.keys(STATUS_COLORS) as ModelStatusVisualKind[]).map((kind) => label(kind)),
+      ...(
+        [
+          'channel_excluded',
+          'credential_excluded',
+          'replaced_by_alias',
+          'credential_disabled',
+          'filtered',
+        ] as const
+      ).map((reason) => label('excluded', reason)),
+      summarizeNames(t, ['a', 'b', 'c', 'd'], 2),
+    ];
+    expect(labels.filter((text) => text.startsWith('models.'))).toEqual([]);
+    expect(labels).toContain('Excluded by channel rule m*');
+    expect(labels.at(-1)).toBe('a, b, and 2 more');
+  });
+
+  test('the inspector names the rule that excludes a model', () => {
+    const blocked = {
+      credentials: inventory.credentials.map((item) => ({
+        ...item,
+        exclusion_policy: 'custom_override' as const,
+        excluded_rules: ['gpt-b*'],
+        models: item.models.map((row) =>
+          row.active
+            ? row
+            : { ...row, inactive_reason: 'credential_excluded' as const, matched_rule: 'gpt-b*' }
+        ),
+      })),
+    };
+    expect(inspect(inventory.catalog_models[1], 'routes', blocked)).toContain(
+      'Remove rule &quot;gpt-b*&quot;'
+    );
   });
 });

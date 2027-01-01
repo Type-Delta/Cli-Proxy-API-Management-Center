@@ -1,21 +1,14 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type FocusEvent,
-  type ReactNode,
-  type Ref,
-  type RefObject,
-} from 'react';
+import { useEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
+import { HeaderSearch } from '@/components/layout/HeaderSearch';
 import { Button } from '@/components/ui/Button';
+import { CanvasControl } from '@/components/ui/CanvasControls';
 import { Select } from '@/components/ui/Select';
 import {
   IconChevronDown,
   IconChevronUp,
   IconList,
   IconPlus,
-  IconSearch,
   IconSlidersHorizontal,
   IconX,
 } from '@/components/ui/icons';
@@ -44,12 +37,15 @@ const SEARCH_DELAY_MS = 250;
 /** Names to offer as filters; missing until the first answer. */
 type TimelineNames = Pick<TimelineIndex, 'providers' | 'models'> | undefined;
 
+/** What belongs to the search: its field in the header and its panel on the canvas. */
+export const SEARCH_AREA = '[role="search"], [data-search-panel]';
+
 /**
- * The floating search: a field on the canvas and, below it, the matching events or one event's
- * details. It never blocks the timeline, which shows the same matches.
+ * The search: a field in the page header and, below it on the canvas, the matching events or one
+ * event's details. It never blocks the timeline, which shows the same matches.
  */
 export function TimelineSearch({
-  barRef,
+  target,
   bodyRef,
   inputRef,
   resultsRef,
@@ -74,7 +70,8 @@ export function TimelineSearch({
   onZoom,
   onRetry,
 }: {
-  barRef: Ref<HTMLDivElement>;
+  /** Where the field goes. */
+  target: HTMLElement | null;
   bodyRef: Ref<HTMLDivElement>;
   inputRef: RefObject<HTMLInputElement | null>;
   resultsRef: RefObject<TimelineResultsHandle | null>;
@@ -139,80 +136,61 @@ export function TimelineSearch({
   return (
     <div
       className={styles.search}
-      role="search"
-      aria-label={t('analytics.timeline.search.label')}
-      onFocus={(event: FocusEvent<HTMLDivElement>) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) onEnter(event.relatedTarget);
+      data-search-panel
+      // The field is a child here as well, although it is drawn in the header.
+      onFocus={(event) => {
+        if (!event.relatedTarget?.closest(SEARCH_AREA)) onEnter(event.relatedTarget);
+      }}
+      // A press on the field brings back a list that was put away; phones have no button for it.
+      onClick={(event) => {
+        if (event.target === inputRef.current && listed && collapsed) onPanel({ collapsed: false });
       }}
     >
-      <div ref={barRef} className={styles.searchBar}>
-        <IconSearch size={16} />
-        <input
-          ref={inputRef}
-          type="search"
-          enterKeyHint="search"
-          autoComplete="off"
-          spellCheck={false}
-          value={draft}
-          placeholder={t('analytics.timeline.search.placeholder')}
-          aria-label={t('analytics.timeline.search.placeholder')}
-          aria-keyshortcuts="/"
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'ArrowDown' && resultsRef.current?.focus()) event.preventDefault();
-            // Puts a phone's keyboard away, which leaves room for the results.
-            if (event.key === 'Enter') event.currentTarget.blur();
-          }}
-        />
-        {draft && (
-          <button
-            type="button"
-            className={styles.control}
-            aria-label={t('analytics.timeline.search.clear')}
-            title={t('analytics.timeline.search.clear')}
-            onClick={() => {
-              setDraft('');
-              onFilters({ ...filters, search: '' });
-              inputRef.current?.focus();
-            }}
-          >
-            <IconX size={15} />
-          </button>
-        )}
-        <button
-          type="button"
-          className={styles.control}
+      <HeaderSearch
+        target={target}
+        label={t('analytics.timeline.search.label')}
+        placeholder={t('analytics.timeline.search.placeholder')}
+        value={draft}
+        inputRef={inputRef}
+        onChange={(value) => {
+          setDraft(value);
+          // Clearing does not wait for more typing.
+          if (!value) onFilters({ ...filters, search: '' });
+        }}
+        onInputKeyDown={(event) => {
+          if (event.key === 'ArrowDown' && resultsRef.current?.focus()) event.preventDefault();
+          // Puts a phone's keyboard away, which leaves room for the results.
+          if (event.key === 'Enter') event.currentTarget.blur();
+        }}
+      >
+        <CanvasControl
           aria-expanded={filtersOpen && open}
-          aria-label={
+          label={
             active > 0
               ? t('analytics.timeline.filters_active', { count: active })
               : t('analytics.timeline.filters')
           }
-          title={t('analytics.timeline.filters')}
+          dot={active > 0}
           onClick={() =>
             onPanel({ filtersOpen: !(filtersOpen && open), collapsed: false, eventId: '' })
           }
         >
-          <span className={styles.toolIcon} data-active={active > 0 || undefined}>
-            <IconSlidersHorizontal size={16} />
-          </span>
-        </button>
-        <button
+          <IconSlidersHorizontal size={17} />
+        </CanvasControl>
+        <CanvasControl
           ref={listButtonRef}
-          type="button"
-          className={styles.control}
+          className={styles.listButton}
           aria-expanded={listOpen}
-          aria-label={t('analytics.timeline.search.all')}
-          title={t('analytics.timeline.search.all')}
+          label={t('analytics.timeline.search.all')}
           onClick={() => {
             if (!listOpen) onPanel({ all: panel.all || !listed, collapsed: false, eventId: '' });
             else if (countFilters(filters) > 0) onPanel({ collapsed: true });
             else onPanel({ all: false, span: null });
           }}
         >
-          <IconList size={16} />
-        </button>
-      </div>
+          <IconList size={17} />
+        </CanvasControl>
+      </HeaderSearch>
 
       <p className={styles.srOnly} role="status">
         {listed && settled ? total : ''}
@@ -253,26 +231,15 @@ export function TimelineSearch({
               )}
               <span className={styles.headActions}>
                 {span?.apart && open && (
-                  <button
-                    type="button"
-                    className={styles.control}
-                    aria-label={t('analytics.timeline.zoom_in_here')}
-                    title={t('analytics.timeline.zoom_in_here')}
+                  <CanvasControl
+                    label={t('analytics.timeline.zoom_in_here')}
                     onClick={() => onZoom(span)}
                   >
                     <IconPlus size={15} />
-                  </button>
+                  </CanvasControl>
                 )}
-                <button
-                  type="button"
-                  className={styles.control}
-                  aria-expanded={!collapsed}
-                  aria-label={t(
-                    collapsed
-                      ? 'analytics.timeline.search.expand'
-                      : 'analytics.timeline.search.collapse'
-                  )}
-                  title={t(
+                <CanvasControl
+                  label={t(
                     collapsed
                       ? 'analytics.timeline.search.expand'
                       : 'analytics.timeline.search.collapse'
@@ -284,7 +251,7 @@ export function TimelineSearch({
                   }}
                 >
                   {collapsed ? <IconChevronDown size={16} /> : <IconChevronUp size={16} />}
-                </button>
+                </CanvasControl>
               </span>
             </div>
           )}

@@ -122,6 +122,60 @@
   margin: 0;
 }
 
+.toolbar {
+  flex-shrink: 0;
+  padding: 4px 24px 0;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  font-size: 13px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg-secondary) 45%, var(--bg-primary));
+
+  // The gap of the section spaces the fields.
+  :global(.form-group) {
+    margin-bottom: 0;
+  }
+
+  :global(.form-group) label {
+    font-size: 12.5px;
+  }
+
+  // Below 16px iOS zooms the page in on focus, so phones keep the larger text.
+  @media (min-width: 769px) {
+    :global(.input) {
+      padding: 8px 11px;
+      font-size: 13px;
+    }
+  }
+}
+
+.sectionHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sectionTitle {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
+.sectionHint {
+  margin: 3px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .body {
   flex: 1;
   overflow-y: auto;
@@ -176,6 +230,10 @@
 
   .header {
     padding: 16px 52px 16px 16px;
+  }
+
+  .toolbar {
+    padding: 2px 8px 0;
   }
 
   .body {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { usePageTransitionLayer } from '@/components/common/PageTransitionLayer';
 import { useHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -272,6 +273,30 @@ export function ProvidersWorkbenchPage({ fixedBrand }: ProvidersWorkbenchPagePro
   const openEdit = useCallback((resource: ProviderResource) => {
     setSheetState({ open: true, brand: resource.brand, mode: 'edit', resource });
   }, []);
+
+  // The Models page links here for credentials that live in the configuration.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const focusIndex = (location.state as { providerFocus?: unknown } | null)?.providerFocus;
+  useEffect(() => {
+    if (typeof focusIndex !== 'string' || !focusIndex || allGroups.length === 0) return;
+    const resource = allGroups
+      .flatMap((group) => group.resources)
+      .find((item) => {
+        // A compatible provider has an index for each of its keys.
+        const { apiKeyEntries = [] } = item.raw as { apiKeyEntries?: { authIndex?: string }[] };
+        return (
+          item.authIndex === focusIndex ||
+          apiKeyEntries.some((entry) => entry.authIndex === focusIndex)
+        );
+      });
+    if (resource) {
+      persistUiState((prev) => ({ ...prev, activeBrand: resource.brand }));
+      openEdit(resource);
+    }
+    // Once: coming back to this page later must not open it again.
+    void navigate(location.pathname, { replace: true, state: null });
+  }, [allGroups, focusIndex, location.pathname, navigate, openEdit, persistUiState]);
 
   const closeSheet = useCallback(() => {
     setSheetState((state) => ({ ...state, open: false }));

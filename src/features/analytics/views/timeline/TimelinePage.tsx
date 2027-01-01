@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { useHeaderActionSlot } from '@/components/layout/headerActionSlot';
 import { Button } from '@/components/ui/Button';
+import { CanvasControl, CanvasControls } from '@/components/ui/CanvasControls';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
@@ -46,7 +47,7 @@ import { TimelineEventForm } from './TimelineEventForm';
 import { TimelineEventDetails, type TimelineEventState } from './TimelineEventDetails';
 import { TimelineHoverTooltip } from './TimelineHoverTooltip';
 import type { TimelineResultsHandle } from './TimelineResults';
-import { TimelineSearch } from './TimelineSearch';
+import { SEARCH_AREA, TimelineSearch } from './TimelineSearch';
 import { createEventCache } from './timelineEvents';
 import {
   NO_TIMELINE_FILTERS,
@@ -94,7 +95,9 @@ export function TimelinePage() {
   // ---------- Filters and the focused event live in the URL ----------
 
   const rawSearch = params.toString();
-  const [restoredSearch, setRestoredSearch] = useState(() => (rawSearch ? '' : readTimelineSearch()));
+  const [restoredSearch, setRestoredSearch] = useState(() =>
+    rawSearch ? '' : readTimelineSearch()
+  );
   const effectiveParams = useMemo(
     () => (rawSearch ? params : new URLSearchParams(restoredSearch)),
     [params, rawSearch, restoredSearch]
@@ -186,6 +189,8 @@ export function TimelinePage() {
   const [form, setForm] = useState<{ event: TimelineEvent | null } | null>(null);
   const [jumpOpen, setJumpOpen] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
+  /** Holds what the page header does while full screen hides that. */
+  const [stageActions, setStageActions] = useState<HTMLElement | null>(null);
 
   const stageRef = useRef<HTMLElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
@@ -198,7 +203,6 @@ export function TimelinePage() {
   const zoomInRef = useRef<HTMLButtonElement>(null);
   const zoomOutRef = useRef<HTMLButtonElement>(null);
   const engineRef = useRef<TimelineEngine | null>(null);
-  const barRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<TimelineResultsHandle>(null);
@@ -458,9 +462,7 @@ export function TimelinePage() {
   const listed = showsList(panel, filters);
   const hasBody = listed || panel.filtersOpen || eventId !== '';
   useEffect(() => {
-    engineRef.current?.setCovers(
-      [barRef.current, bodyRef.current].filter((element) => element !== null)
-    );
+    engineRef.current?.setCovers(bodyRef.current ? [bodyRef.current] : []);
   }, [hasBody, searchable]);
 
   // A phone's keyboard covers the bottom of the page without making it smaller.
@@ -496,7 +498,7 @@ export function TimelinePage() {
       return;
     }
     if (event.key !== 'Escape') return;
-    const inside = target.closest('[role="search"]') !== null;
+    const inside = target.closest(SEARCH_AREA) !== null;
     if (!inside && !hasBody) return;
     event.preventDefault();
     if (eventId) {
@@ -579,11 +581,8 @@ export function TimelinePage() {
   const nothing = index !== undefined && marks.length === 0 && !filtered;
 
   const addEvent = !readOnly && index && (
-    <Button
-      variant="ghost"
-      size="sm"
-      title={t('analytics.timeline.add_event')}
-      aria-label={t('analytics.timeline.add_event')}
+    <CanvasControl
+      label={t('analytics.timeline.add_event')}
       aria-haspopup="dialog"
       onClick={() => {
         leaveFullscreen();
@@ -591,7 +590,7 @@ export function TimelinePage() {
       }}
     >
       <IconPlus size={18} />
-    </Button>
+    </CanvasControl>
   );
 
   return (
@@ -628,50 +627,52 @@ export function TimelinePage() {
               : ''}
         </p>
 
-        <div
-          className={styles.controls}
-          role="toolbar"
-          aria-label={t('analytics.timeline.controls')}
-        >
-          <Control
+        <CanvasControls label={t('analytics.timeline.controls')} className={styles.controls}>
+          <CanvasControl
             label={t('analytics.timeline.previous')}
             onClick={() => engineRef.current?.step(-1)}
           >
             <IconChevronLeft size={16} />
-          </Control>
-          <Control label={t('analytics.timeline.next')} onClick={() => engineRef.current?.step(1)}>
+          </CanvasControl>
+          <CanvasControl
+            label={t('analytics.timeline.next')}
+            onClick={() => engineRef.current?.step(1)}
+          >
             <IconChevronRight size={16} />
-          </Control>
-          <Control
+          </CanvasControl>
+          <CanvasControl
             ref={zoomOutRef}
             label={t('analytics.timeline.zoom_out')}
             onClick={() => engineRef.current?.zoomBy(1 / 1.8)}
           >
             <IconMinus size={16} />
-          </Control>
-          <Control
+          </CanvasControl>
+          <CanvasControl
             ref={zoomInRef}
             label={t('analytics.timeline.zoom_in')}
             onClick={() => engineRef.current?.zoomBy(1.8)}
           >
             <IconPlus size={16} />
-          </Control>
-          <Control label={t('analytics.timeline.whole')} onClick={() => engineRef.current?.fit()}>
+          </CanvasControl>
+          <CanvasControl
+            label={t('analytics.timeline.whole')}
+            onClick={() => engineRef.current?.fit()}
+          >
             <IconScan size={16} />
-          </Control>
-          <Control
+          </CanvasControl>
+          <CanvasControl
             label={t('analytics.timeline.go_now')}
             onClick={() => engineRef.current?.goToNow()}
           >
             <IconChevronsRight size={16} />
-          </Control>
+          </CanvasControl>
           <JumpToDate
             open={jumpOpen}
             setOpen={setJumpOpen}
             onJump={(time) => engineRef.current?.goTo(time)}
           />
           {typeof document !== 'undefined' && document.fullscreenEnabled && (
-            <Control
+            <CanvasControl
               label={t(
                 fullscreen
                   ? 'analytics.timeline.exit_full_screen'
@@ -683,10 +684,14 @@ export function TimelinePage() {
               }}
             >
               {fullscreen ? <IconMinimize2 size={15} /> : <IconMaximize2 size={15} />}
-            </Control>
+            </CanvasControl>
           )}
-        </div>
-        {fullscreen && <div className={styles.stageActions}>{addEvent}</div>}
+        </CanvasControls>
+        {fullscreen && (
+          <div ref={setStageActions} className={styles.stageActions}>
+            {addEvent}
+          </div>
+        )}
 
         {index && (
           <div
@@ -746,7 +751,7 @@ export function TimelinePage() {
           )}
         {searchable && (
           <TimelineSearch
-            barRef={barRef}
+            target={fullscreen ? stageActions : headerSlot}
             bodyRef={bodyRef}
             inputRef={inputRef}
             resultsRef={resultsRef}
@@ -856,7 +861,7 @@ export function TimelinePage() {
           event={cache.get(hovered.mark.id)}
           dates={dates}
           now={now || openedAt}
-          portalContainer={fullscreen ? stageRef.current : null}
+          portalContainer={fullscreen ? document.fullscreenElement : null}
         />
       )}
 
@@ -870,18 +875,6 @@ export function TimelinePage() {
         />
       )}
     </>
-  );
-}
-
-function Control({
-  label,
-  children,
-  ...rest
-}: { label: string; children: ReactNode } & React.ComponentProps<'button'>) {
-  return (
-    <button type="button" className={styles.control} aria-label={label} title={label} {...rest}>
-      {children}
-    </button>
   );
 }
 
@@ -913,7 +906,7 @@ function JumpToDate({
   };
   return (
     <div ref={rootRef} className={styles.jump}>
-      <Control
+      <CanvasControl
         ref={buttonRef}
         label={t('analytics.timeline.jump')}
         aria-expanded={open}
@@ -921,7 +914,7 @@ function JumpToDate({
         onClick={() => setOpen(!open)}
       >
         <IconCalendar size={16} />
-      </Control>
+      </CanvasControl>
       {open && (
         <form
           className={styles.jumpForm}

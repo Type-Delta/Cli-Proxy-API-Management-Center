@@ -7,6 +7,7 @@ import {
   type PropsWithChildren,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { portalRoot } from '../portalRoot';
 import { claimTooltip, releaseTooltip } from './activeTooltip';
 import sharedStyles from './Tooltip.module.scss';
 import styles from './TooltipProvider.module.scss';
@@ -345,7 +346,7 @@ export function TooltipProvider({ children }: PropsWithChildren) {
           >
             {active.content}
           </div>,
-          document.body
+          portalRoot()
         )}
     </>
   );
