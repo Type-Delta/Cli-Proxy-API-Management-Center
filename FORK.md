@@ -2746,15 +2746,17 @@ can inspect the page while mutation controls remain disabled.
 - **Filters** combine: conditions on the model narrow each other, and OAuth with API keys means either.
 - **Aliases** belong to a channel or credential, so one dialog creates them. The inspector lists and
   removes them. Exclusions name the upstream model, because CPA applies them before aliases.
-- **Second opinions.** The inspector reads `metadata_sources` (CPA DL102). Fields mark sources that
-  disagree, a picker shows one source's answers, and "Use for all" turns an answer into an override.
-  Defaults are editable text, the full Codex instructions included. An override that repeats the
-  default is kept only where sources disagree or only some of them answer.
+- **Second opinions.** The inspector reads `metadata_sources` (CPA DL102), and fields mark sources
+  that disagree. Defaults are editable text, the full Codex instructions included. An override that
+  repeats the default is kept only where sources disagree or only some of them answer.
+- **Channel overrides.** One picker chooses between all channels and a single one, and the one save
+  button follows it. Each choice keeps its own draft. Name, description and Codex instructions belong
+  to the whole model, so a channel does not show them. A CPA without `inherited` has no picker.
 - **Credentials** open the sheet of the Auth Files page through `useCredentialSheet`. Keys from the
   configuration open their provider instead. That sheet has tabs and keeps drafts of hidden tabs.
-- **Canvas chrome** is shared with the Timeline page: `CanvasControls` at the top left and
-  `HeaderSearch`, an icon in the page header that grows into the search field. Overlays follow the
-  full-screen element through `portalRoot`.
+- **Canvas chrome** is shared with the Timeline page: `CanvasControls`, bare icons at the top left
+  that get a box while in use, and `HeaderSearch`, an icon in the page header that grows into the search field. Overlays follow the
+  full-screen element through `portalRoot`. Models fades its canvas and list out under the icons.
 
 CPA confirms a save before it has registered changed routes, so the page reloads once more shortly
 after saving.
@@ -2771,7 +2773,8 @@ files; tests: `tests/modelsWorkbench.test.ts`, `tests/localeParity.test.ts`.
 **Recorded validation:** On 2027-01-01, the full test suite, ESLint, TypeScript and the production
 build passed. Headless Chrome drove the built panel against a local CPA with real writes: an override,
 an alias on two credentials, an exclusion that took the alias off one of them, alias removal, and a
-credential edit, each confirmed in the inventory afterwards. Against a read-only copy of a live
+credential edit, each confirmed in the inventory afterwards. Channel overrides were saved, combined
+with shared values and removed, and checked in the configuration and in `/v1/models`, as was an override under a prefixed name. Against a read-only copy of a live
 inventory (22 credentials, 113 models) it checked combined filters, sources that disagree, full screen
 and the jump to a provider at 1440×900, and both canvas pages at 390×844, without page errors or
 horizontal overflow.

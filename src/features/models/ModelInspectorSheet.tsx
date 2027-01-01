@@ -18,13 +18,15 @@ import { MetadataEditor } from './MetadataEditor';
 import { ModelStatusIcon } from './ModelStatusIcon';
 import { PromptRules } from './PromptRules';
 import {
+  ALL_CHANNELS,
   catalogStatusVisualKind,
   credentialName,
   credentialRowVisualKind,
   opinionLabel,
-  readField,
-  sparseOverrideDiff,
-  type MetadataField,
+  overrideScopes,
+  readScope,
+  replaceScope,
+  scopeEdits,
 } from './modelsWorkbenchModel';
 import styles from './ModelsPage.module.scss';
 
@@ -72,24 +74,30 @@ export function ModelInspectorSheet({
   const id = useId();
   const showConfirmation = useNotificationStore((state) => state.showConfirmation);
   const [tab, setTab] = useState(initialTab);
-  const [draft, setDraft] = useState<ModelOverride>(model?.override ?? {});
+  const [pickedScope, setScope] = useState(ALL_CHANNELS);
+  // Only scopes that were touched, so that a refresh never undoes what is being typed.
+  const [drafts, setDrafts] = useState<Record<string, ModelOverride>>({});
   const [saving, setSaving] = useState(false);
 
-  // Another model, or the same one after a save, starts from what is stored. Compared as text: a
-  // refresh brings the same override as a new object and must not undo what is being typed.
   const modelId = model?.id;
-  const stored = JSON.stringify(model?.override ?? {});
-  useEffect(() => setDraft(JSON.parse(stored) as ModelOverride), [modelId, stored]);
+  useEffect(() => {
+    setDrafts({});
+    setScope(ALL_CHANNELS);
+  }, [modelId]);
   useEffect(() => setTab(initialTab), [modelId, initialTab]);
 
   if (!model) return null;
 
-  const diff = sparseOverrideDiff(draft, { ...model.defaults }, (field) => {
-    const report = readField(model, field.replace(/-/g, '_') as MetadataField);
-    // Where sources disagree or only one of them answers, repeating the default settles it.
-    return report.conflict || report.borrowed;
-  });
-  const dirty = JSON.stringify(diff) !== stored;
+  const scopes = overrideScopes(model);
+  // A channel that is gone leaves the list together with its last edit.
+  const scope = scopes.includes(pickedScope) ? pickedScope : ALL_CHANNELS;
+  const isUnsaved = (name: string) =>
+    drafts[name] !== undefined &&
+    JSON.stringify(scopeEdits(model, name, drafts[name])) !==
+      JSON.stringify(readScope(model.override, name));
+  const unsaved = Object.keys(drafts).filter(isUnsaved);
+  const dirty = unsaved.length > 0;
+  const draft = drafts[scope] ?? readScope(model.override, scope);
 
   const confirmClose = () =>
     !dirty ||
@@ -106,9 +114,14 @@ export function ModelInspectorSheet({
       })
     );
 
+  /** Saves the shown scope only; drafts of the others stay. */
   const save = async () => {
     setSaving(true);
-    await onSaveOverride(model.id, Object.keys(diff).length > 0 ? diff : null);
+    const edits = scopeEdits(model, scope, draft);
+    if (await onSaveOverride(model.id, replaceScope(model.override, scope, edits)))
+      setDrafts((current) =>
+        Object.fromEntries(Object.entries(current).filter(([name]) => name !== scope))
+      );
     setSaving(false);
   };
 
@@ -159,17 +172,19 @@ export function ModelInspectorSheet({
               className={`${styles.footerButton} ${styles.footerStart}`}
               variant="ghost"
               disabled={readOnly || saving || Object.keys(draft).length === 0}
-              onClick={() => setDraft({})}
+              onClick={() => setDrafts((current) => ({ ...current, [scope]: {} }))}
             >
               {t('models.reset_all')}
             </Button>
             <Button
               className={styles.footerButton}
-              disabled={readOnly || !dirty}
+              disabled={readOnly || !unsaved.includes(scope)}
               loading={saving}
               onClick={() => void save()}
             >
-              {t('common.save')}
+              {scopes.length === 0
+                ? t('common.save')
+                : t(scope === ALL_CHANNELS ? 'models.use_for_all' : 'models.save_for_channel')}
             </Button>
           </>
         ) : undefined
@@ -202,9 +217,18 @@ export function ModelInspectorSheet({
             key={model.id}
             model={model}
             credentials={inventory.credentials}
+            scope={scope}
+            scopes={scopes}
+            unsaved={unsaved}
             draft={draft}
-            readOnly={readOnly}
-            onDraft={setDraft}
+            readOnly={readOnly || saving}
+            onScope={setScope}
+            onDraft={(change) =>
+              setDrafts((current) => ({
+                ...current,
+                [scope]: change(current[scope] ?? readScope(model.override, scope)),
+              }))
+            }
           />
         )}
         {tab === 'prompts' && (

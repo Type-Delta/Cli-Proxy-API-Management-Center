@@ -6,16 +6,21 @@ import i18n from '@/i18n';
 import { ModelsPage } from '@/features/models/ModelsPage';
 import { ModelInspectorSheet } from '@/features/models/ModelInspectorSheet';
 import {
+  ALL_CHANNELS,
   applyPatterns,
   buildCanvasEdges,
   groupOpinions,
   normalizeModelsInventory,
   opinionLabel,
   optionDissenters,
+  overrideScopes,
   promptMatchesModel,
   readField,
+  readScope,
+  replaceScope,
   resetOverrideField,
   selectInventory,
+  scopeEdits,
   sparseOverrideDiff,
   STATUS_COLORS,
   summarizeNames,
@@ -314,6 +319,45 @@ describe('models workbench logic', () => {
       'opendesign',
     ]);
     expect(optionDissenters(reports, ['text'], 'text')).toEqual([]);
+  });
+
+  test('reads, edits and replaces the override of a single channel', () => {
+    const sources = reported.metadata_sources!.map((source) => ({
+      ...source,
+      inherited: { ...source.metadata, max_completion_tokens: 500 },
+    }));
+    const model: InventoryCatalogModel = {
+      ...reported,
+      metadata_sources: [...sources, { ...sources[1], metadata: { max_context_length: 7 } }],
+      override: { 'max-completion-tokens': 500, channels: { gone: { 'web-search': true } } },
+    };
+    // A channel that serves the model no more keeps its edits, so it has to stay reachable.
+    expect(overrideScopes(model)).toEqual(['gone', 'opencode', 'opendesign']);
+    expect(overrideScopes({ ...reported, override: null })).toEqual([]);
+    const single = { ...model, metadata_sources: sources.slice(0, 1) };
+    expect(overrideScopes({ ...single, override: null })).toEqual([]);
+    expect(overrideScopes(single)).toEqual(['gone', 'opencode']);
+
+    expect(readField(model, 'max_completion_tokens', 'opencode')).toMatchObject({
+      value: 500,
+      conflict: false,
+    });
+    // Credentials of one channel can disagree as well.
+    expect(readField(model, 'max_context_length', 'opencode').conflict).toBe(false);
+    expect(readField(model, 'max_context_length', 'opendesign').conflict).toBe(true);
+
+    const draft = { 'max-completion-tokens': 500, 'max-context-length': 9 };
+    const edits = scopeEdits(model, 'opencode', draft);
+    expect(edits).toEqual({ 'max-context-length': 9 });
+    const stored = replaceScope(model.override, 'opencode', edits);
+    expect(stored).toEqual({
+      'max-completion-tokens': 500,
+      channels: { gone: { 'web-search': true }, opencode: { 'max-context-length': 9 } },
+    });
+    expect(readScope(stored, 'opencode')).toEqual(edits);
+    expect(readScope(stored, ALL_CHANNELS)).toEqual({ 'max-completion-tokens': 500 });
+    expect(replaceScope(stored, ALL_CHANNELS, {})).toEqual({ channels: stored!.channels });
+    expect(replaceScope({ channels: { gone: draft } }, 'gone', {})).toBeNull();
   });
 
   test('matches system prompt rules by id or name', () => {

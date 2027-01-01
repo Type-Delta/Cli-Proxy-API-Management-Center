@@ -26,6 +26,17 @@
   color: var(--text-primary);
 }
 
+// The view controls have no background, so what scrolls or pans under them fades out.
+.page::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  height: 84px;
+  background: linear-gradient(var(--bg-secondary) 55px, transparent);
+  pointer-events: none;
+}
+
 .stage {
   position: absolute;
   inset: 0;
@@ -735,7 +746,7 @@
   gap: 8px;
 }
 
-.sourcePicker {
+.scopePicker {
   display: grid;
   gap: 6px;
 

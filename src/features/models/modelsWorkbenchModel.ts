@@ -364,6 +364,65 @@ export function opinionLabel(t: TFunction, { kind, model }: RouteOpinion): strin
 
 // ---------- Metadata that channels report ----------
 
+/** The scope of edits that apply to every channel; any other scope is the name of one. */
+export const ALL_CHANNELS = '';
+
+/**
+ * Channels that can have an override of their own, including ones that still have a stored one.
+ * Empty where a single channel serves the model, because all channels are the same one then.
+ */
+export function overrideScopes(model: InventoryCatalogModel): string[] {
+  const offered = (model.metadata_sources ?? [])
+    .filter((source) => source.inherited)
+    .map((source) => source.channel);
+  const stored = Object.keys(model.override?.channels ?? {});
+  const scopes = [...new Set([...offered, ...stored])].sort();
+  return scopes.length > 1 || stored.length > 0 ? scopes : [];
+}
+
+/** The stored edits of one scope. */
+export function readScope(override: ModelOverride | null, scope: string): ModelOverride {
+  if (scope !== ALL_CHANNELS) return override?.channels?.[scope] ?? {};
+  const shared = { ...override };
+  delete shared.channels;
+  return shared;
+}
+
+/** The stored override with the edits of one scope replaced; null once nothing is left of it. */
+export function replaceScope(
+  override: ModelOverride | null,
+  scope: string,
+  edits: ModelOverride
+): ModelOverride | null {
+  const channels = { ...override?.channels };
+  if (scope !== ALL_CHANNELS) {
+    if (Object.keys(edits).length > 0) channels[scope] = edits;
+    else delete channels[scope];
+  }
+  const shared = scope === ALL_CHANNELS ? edits : readScope(override, ALL_CHANNELS);
+  const next = Object.keys(channels).length > 0 ? { ...shared, channels } : shared;
+  return Object.keys(next).length > 0 ? next : null;
+}
+
+/** Edits of a scope without the ones that only repeat what would apply anyway. */
+export function scopeEdits(
+  model: InventoryCatalogModel,
+  scope: string,
+  draft: ModelOverride
+): ModelOverride {
+  const defaults: Record<string, unknown> = scope === ALL_CHANNELS ? { ...model.defaults } : {};
+  if (scope !== ALL_CHANNELS)
+    for (const key of Object.keys(draft)) {
+      const field = key.replace(/-/g, '_');
+      defaults[field] = readField(model, field as MetadataField, scope).value;
+    }
+  return sparseOverrideDiff(draft, defaults, (field) => {
+    const report = readField(model, field.replace(/-/g, '_') as MetadataField, scope);
+    // Where sources disagree or only one of them answers, repeating the default settles it.
+    return report.conflict || report.borrowed;
+  });
+}
+
 export type MetadataField = Exclude<
   keyof InventoryMetadata,
   'codex_instructions' | 'codex_instructions_source'
@@ -388,18 +447,29 @@ const isUnset = (value: unknown) =>
 
 /**
  * The value that stands for all sources together, and what each of them says. The catalog default
- * wins; a field that it leaves open takes the first answer of a source (`borrowed`).
+ * wins; a field that it leaves open takes the first answer of a source (`borrowed`). For a single
+ * channel the value is what it uses without an override of its own.
  */
-export function readField(model: InventoryCatalogModel, field: MetadataField) {
+export function readField(
+  model: InventoryCatalogModel,
+  field: MetadataField,
+  scope = ALL_CHANNELS
+) {
   const reports: FieldReport[] = [];
-  for (const source of model.metadata_sources ?? []) {
+  const sources = (model.metadata_sources ?? []).filter(
+    (source) => scope === ALL_CHANNELS || source.channel === scope
+  );
+  for (const source of sources) {
     const raw = source.metadata[field];
     const value = isUnset(raw) ? undefined : raw;
     const known = reports.find((report) => comparable(report.value) === comparable(value));
     if (known) known.sources.push(source);
     else reports.push({ value, sources: [source] });
   }
-  const own = model.defaults?.[field];
+  const own =
+    scope === ALL_CHANNELS
+      ? model.defaults?.[field]
+      : sources.map((source) => source.inherited?.[field]).find((value) => !isUnset(value));
   const answers = reports.filter((report) => report.value !== undefined);
   const borrowed = isUnset(own) && answers.length > 0;
   const value = borrowed ? answers[0].value : isUnset(own) ? undefined : own;
@@ -407,7 +477,10 @@ export function readField(model: InventoryCatalogModel, field: MetadataField) {
     value,
     reports,
     borrowed,
-    conflict: answers.some((report) => comparable(report.value) !== comparable(value)),
+    conflict:
+      scope === ALL_CHANNELS
+        ? answers.some((report) => comparable(report.value) !== comparable(value))
+        : answers.length > 1,
   };
 }
 

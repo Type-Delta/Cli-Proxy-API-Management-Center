@@ -2,17 +2,12 @@
 
 .controls {
   position: absolute;
-  top: var(--shell-gutter);
+  top: 16px;
   left: 16px;
   z-index: 4;
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 6px;
-  border: 1px solid color-mix(in srgb, var(--border-color) 68%, transparent);
-  border-radius: 16px;
-  background: var(--floating-surface);
-  box-shadow: var(--floating-shadow);
+  gap: 4px;
 }
 
 .control {
@@ -62,6 +57,34 @@
   }
 }
 
+/* On the canvas itself: bare icons, and a button gets its box while it is in use. */
+.controls .control {
+  min-width: 34px;
+  height: 34px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  transition:
+    color var(--dur-hover) ease,
+    background-color var(--dur-hover) ease,
+    border-color var(--dur-hover) ease;
+
+  &:focus-visible {
+    outline-offset: 2px;
+  }
+
+  &[aria-expanded='true'] {
+    border-color: var(--border-color);
+    background: var(--floating-surface);
+  }
+
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      border-color: var(--border-color);
+      background: var(--floating-surface);
+    }
+  }
+}
+
 .icon {
   position: relative;
   display: inline-flex;
@@ -82,14 +105,11 @@
 @media (max-width: 768px) {
   .controls {
     top: 6px;
-    right: 12px;
-    left: 12px;
+    right: 8px;
+    left: 8px;
     justify-content: space-between;
-    padding: 4px;
-    border-radius: 14px;
   }
 
-  // The header pill is the scarce one on a phone; here there is room for a full touch target.
   .controls .control {
     min-width: 40px;
     height: 40px;

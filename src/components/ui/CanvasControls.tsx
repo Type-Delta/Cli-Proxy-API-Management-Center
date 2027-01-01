@@ -2,8 +2,8 @@ import type { ComponentProps, ReactNode } from 'react';
 import styles from './CanvasControls.module.scss';
 
 /**
- * The floating view controls of a canvas page (Timeline, Models). They sit at the top left and
- * mirror the page header pill at the top right.
+ * The view controls of a canvas page (Timeline, Models): bare icons at the top left. The page keeps
+ * its canvas clear of them, since they have no background of their own.
  */
 export function CanvasControls({
   label,

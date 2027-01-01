@@ -222,13 +222,7 @@ export function ModelsPage() {
   };
 
   const saveOverride = (modelId: string, override: ModelOverride | null) =>
-    save(() => {
-      const all: Record<string, ModelOverride> = {};
-      for (const item of inventory.catalog_models)
-        if (item.id !== modelId && item.override) all[item.id] = item.override;
-      if (override) all[modelId] = override;
-      return modelsApi.saveOverrides(all);
-    });
+    save(() => modelsApi.saveOverride(modelId, override));
 
   const channelAliases = (channel: string) =>
     inventory.channel_defaults[channel]?.model_aliases ?? [];

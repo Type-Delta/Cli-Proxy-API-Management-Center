@@ -7,15 +7,18 @@ import { SheetSection } from '@/components/ui/Sheet';
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
 import { Tooltip } from '@/components/ui/Tooltip';
 import type {
+  CapabilityOverride,
   InventoryCatalogModel,
   InventoryCredential,
   InventoryMetadataSource,
   ModelOverride,
 } from '@/services/api/models';
 import {
+  ALL_CHANNELS,
   credentialName,
   optionDissenters,
   readField,
+  readScope,
   resetOverrideField,
   summarizeNames,
   type MetadataField,
@@ -24,7 +27,6 @@ import styles from './ModelsPage.module.scss';
 
 const THINKING_LEVELS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 const MODALITIES = ['text', 'image', 'audio', 'video', 'file'];
-const ALL_SOURCES = '';
 
 interface Thinking {
   levels?: string[];
@@ -116,27 +118,36 @@ function TextField({
 }
 
 /**
- * Metadata overrides of a model. Credentials can disagree about a model: each field then says so
- * and lists the answers, and a single source can be picked to see everything that it reports.
+ * Metadata overrides of a model, for all channels or for the one that is picked. Credentials can
+ * disagree about a model: each field then says so and lists the answers.
  */
 export function MetadataEditor({
   model,
   credentials,
+  scope,
+  scopes,
+  unsaved,
   draft,
   readOnly,
+  onScope,
   onDraft,
 }: {
   model: InventoryCatalogModel;
   credentials: readonly InventoryCredential[];
+  scope: string;
+  /** Channels that can have an override of their own. */
+  scopes: readonly string[];
+  /** Scopes with edits that are not saved yet. */
+  unsaved: readonly string[];
+  /** The edits of the shown scope. */
   draft: ModelOverride;
   readOnly: boolean;
+  onScope: (scope: string) => void;
   onDraft: (change: (draft: ModelOverride) => ModelOverride) => void;
 }) {
   const { t } = useTranslation();
   const id = useId();
-  const [sourceKey, setSourceKey] = useState(ALL_SOURCES);
-  const sources = model.metadata_sources ?? [];
-  const source: InventoryMetadataSource | undefined = sources[Number(sourceKey || NaN)];
+  const shared = scope === ALL_CHANNELS;
 
   const namesOf = (item: InventoryMetadataSource) =>
     item.credential_ids.map((credentialId) => {
@@ -149,15 +160,14 @@ export function MetadataEditor({
       value === undefined ? resetOverrideField(current, field) : { ...current, [field]: value }
     );
 
-  /** What the controls of a field show: a source's own answer, or the override on the default. */
+  /** What the controls of a field show: the override of this scope on what applies without it. */
   const read = <K extends keyof ModelOverride>(field: K) => {
     const key = field.replace(/-/g, '_') as MetadataField;
-    const report = readField(model, key);
-    const fallback = (source ? source.metadata[key] : report.value) as ModelOverride[K] | undefined;
-    const override = source ? undefined : draft[field];
+    const report = readField(model, key, scope);
+    const fallback = report.value as ModelOverride[K] | undefined;
+    const override = draft[field];
     return { key, report, fallback, override, shown: override ?? fallback };
   };
-  const locked = readOnly || source !== undefined;
 
   const fieldRow = (
     field: keyof ModelOverride,
@@ -168,9 +178,12 @@ export function MetadataEditor({
     const { key, report, fallback, override } = read(field);
     const disputed = report.conflict || report.borrowed;
     const title = t(report.conflict ? 'models.sources_disagree' : 'models.value_borrowed');
-    const canAdopt = source && !readOnly && fallback !== undefined;
-    const answer = field === 'thinking' ? readThinking(fallback) : fallback;
-    const adopted = canAdopt && JSON.stringify(draft[field]) === JSON.stringify(answer);
+    const exceptions = shared
+      ? Object.entries(model.override?.channels ?? {}).flatMap(([channel, edits]) => {
+          const value = edits[field as keyof CapabilityOverride];
+          return value === undefined ? [] : [`${channel}: ${describeValue(t, key, value)}`];
+        })
+      : [];
     return (
       <div
         className={styles.field}
@@ -182,7 +195,7 @@ export function MetadataEditor({
           <label id={`${id}-${field}-label`} htmlFor={options.htmlFor}>
             {label}
           </label>
-          {!source && disputed && (
+          {disputed && (
             <Tooltip
               pinOnClick
               content={
@@ -222,16 +235,6 @@ export function MetadataEditor({
             <span className={styles.cautionBadge}>{t('models.edited')}</span>
           )}
           <span className={styles.fieldAction}>
-            {canAdopt && (
-              <button
-                type="button"
-                className={styles.link}
-                disabled={adopted}
-                onClick={() => set(field, answer as never)}
-              >
-                {t(adopted ? 'models.source_adopted' : 'models.adopt_source')}
-              </button>
-            )}
             {override !== undefined && !readOnly && (
               <button type="button" className={styles.link} onClick={() => set(field, undefined)}>
                 {t('models.reset')}
@@ -243,6 +246,11 @@ export function MetadataEditor({
         {override !== undefined && field !== 'codex-instructions' && (
           <span className={styles.subtle}>
             {t('models.default_value', { value: describeValue(t, key, fallback) })}
+          </span>
+        )}
+        {exceptions.length > 0 && (
+          <span className={styles.subtle}>
+            {t('models.channel_values', { values: exceptions.join(' · ') })}
           </span>
         )}
       </div>
@@ -265,7 +273,7 @@ export function MetadataEditor({
         fallback={fallback ?? ''}
         placeholder={t('models.not_reported')}
         multiline={multiline}
-        disabled={locked}
+        disabled={readOnly}
         onChange={(value) => set(field, value)}
       />,
       { htmlFor: `${id}-${field}`, wide }
@@ -283,7 +291,7 @@ export function MetadataEditor({
         value={override?.toString()}
         fallback={fallback?.toString() ?? ''}
         placeholder={t('models.not_reported')}
-        disabled={locked}
+        disabled={readOnly}
         onChange={(value) => set(field, value === undefined ? undefined : Number(value))}
       />,
       { htmlFor: `${id}-${field}` }
@@ -304,9 +312,7 @@ export function MetadataEditor({
         {/* Options that only a source knows about must not get lost. */}
         {[...new Set([...options, ...known])].map((option) => {
           const active = known.includes(option);
-          const dissenters = source
-            ? []
-            : optionDissenters(report.reports, shown, option, readOptions);
+          const dissenters = optionDissenters(report.reports, shown, option, readOptions);
           const note =
             dissenters.length > 0
               ? t(active ? 'models.option_denied_by' : 'models.option_offered_by', {
@@ -319,7 +325,7 @@ export function MetadataEditor({
               type="button"
               className={styles.chip}
               aria-pressed={active}
-              disabled={locked}
+              disabled={readOnly}
               title={note}
               onClick={() =>
                 onToggle(active ? known.filter((item) => item !== option) : [...known, option])
@@ -358,40 +364,40 @@ export function MetadataEditor({
 
   return (
     <>
-      {sources.length > 1 && (
-        <div className={styles.sourcePicker}>
-          <label id={`${id}-source`}>{t('models.source_label')}</label>
+      {scopes.length > 0 && (
+        <div className={styles.scopePicker}>
+          <label id={`${id}-scope`}>{t('models.scope_label')}</label>
           <Select
-            ariaLabelledBy={`${id}-source`}
-            value={sourceKey}
-            onChange={setSourceKey}
-            options={[
-              {
-                value: ALL_SOURCES,
-                label: t('models.all_sources'),
-                description: t('models.all_sources_hint', { count: sources.length }),
-              },
-              ...sources.map((item, index) => ({
-                value: String(index),
-                label: item.channel,
-                description: summarizeNames(t, namesOf(item), 3),
-              })),
-            ]}
+            ariaLabelledBy={`${id}-scope`}
+            value={scope}
+            onChange={onScope}
+            options={[ALL_CHANNELS, ...scopes].map((name) => {
+              const edits = Object.keys(readScope(model.override, name)).length;
+              return {
+                value: name,
+                label: name || t('models.all_channels'),
+                badge: unsaved.includes(name)
+                  ? t('models.unsaved')
+                  : edits > 0
+                    ? t('models.edited_count', { count: edits })
+                    : undefined,
+              };
+            })}
           />
-          {source && (
-            <p className={styles.subtle}>
-              {t('models.source_readonly', { model: source.upstream_id })}
-            </p>
-          )}
+          <p className={styles.subtle}>
+            {t(shared ? 'models.all_channels_hint' : 'models.channel_hint')}
+          </p>
         </div>
       )}
 
-      <SheetSection title={t('models.section_identity')}>
-        <div className={styles.formGrid}>
-          {textField('display-name', t('models.display_name'))}
-          {textField('description', t('models.description'), 2)}
-        </div>
-      </SheetSection>
+      {shared && (
+        <SheetSection title={t('models.section_identity')}>
+          <div className={styles.formGrid}>
+            {textField('display-name', t('models.display_name'))}
+            {textField('description', t('models.description'), 2)}
+          </div>
+        </SheetSection>
+      )}
 
       <SheetSection title={t('models.section_capabilities')}>
         <div className={styles.formGrid}>
@@ -406,7 +412,7 @@ export function MetadataEditor({
               checked={webSearch.shown === true}
               label={t(webSearch.shown ? 'models.enabled' : 'models.disabled')}
               ariaLabel={t('models.web_search')}
-              disabled={locked}
+              disabled={readOnly}
               onChange={(value) =>
                 set('web-search', value === (webSearch.fallback === true) ? undefined : value)
               }
@@ -445,7 +451,7 @@ export function MetadataEditor({
                     placeholder={t(`models.thinking_${edge}`)}
                     value={thinkingDraft[edge]?.toString()}
                     fallback={thinkingDefault[edge]?.toString() ?? ''}
-                    disabled={locked}
+                    disabled={readOnly}
                     onChange={(value) =>
                       setThinking({ [edge]: value === undefined ? undefined : Number(value) })
                     }
@@ -460,7 +466,7 @@ export function MetadataEditor({
                       key={name}
                       checked={shownThinking[key] === true}
                       label={t(`models.thinking_${name}`)}
-                      disabled={locked}
+                      disabled={readOnly}
                       onChange={(value) =>
                         setThinking({
                           [key]: value === (thinkingDefault[key] === true) ? undefined : value,
@@ -476,7 +482,7 @@ export function MetadataEditor({
         </div>
       </SheetSection>
 
-      {!source && (
+      {shared && (
         <SheetSection
           title={t('models.codex_instructions')}
           hint={t('models.codex_instructions_hint')}

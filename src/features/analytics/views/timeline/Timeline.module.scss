@@ -362,7 +362,7 @@
 
 .jumpForm {
   position: absolute;
-  top: calc(100% + 12px);
+  top: calc(100% + 8px);
   left: 0;
   display: flex;
   align-items: center;
@@ -539,7 +539,7 @@
 
 // In the page header, where a phone needs the room for the field.
 .listButton {
-  @media (max-width: 768px) {
+  @media (max-width: 768px), (max-height: 480px) {
     display: none;
   }
 }
@@ -1047,24 +1047,24 @@
 /* Below this the date no longer fits between the controls and the page header. */
 @container (max-width: 1180px) {
   .host {
-    --stage-top: 148px;
+    --stage-top: 122px;
   }
 
   .hud {
-    top: 84px;
+    top: 58px;
     left: 24px;
     align-items: flex-start;
     transform: none;
   }
 
   .status {
-    top: 130px;
+    top: 104px;
     left: 24px;
     transform: none;
   }
 
   .hint {
-    top: 152px;
+    top: 126px;
     left: 24px;
     transform: none;
   }
@@ -1076,7 +1076,7 @@
     --stage-vertical: 1;
     --stage-top: 0px;
     --stage-bottom: 0px;
-    inset: calc(var(--below-header) + 118px) 0 116px;
+    inset: calc(var(--below-header) + 112px) 0 116px;
     border-block: 1px solid var(--border-color);
   }
 
@@ -1090,7 +1090,7 @@
   }
 
   .hud {
-    top: calc(var(--below-header) + 58px);
+    top: calc(var(--below-header) + 48px);
     left: 50%;
     align-items: center;
     transform: translateX(-50%);
@@ -1106,7 +1106,7 @@
   }
 
   .status {
-    top: calc(var(--below-header) + 102px);
+    top: calc(var(--below-header) + 93px);
     left: 50%;
     z-index: 1;
     transform: translateX(-50%);
@@ -1159,7 +1159,7 @@
   }
 
   .hint {
-    top: calc(var(--below-header) + 130px);
+    top: calc(var(--below-header) + 124px);
     left: 50%;
     transform: translateX(-50%);
   }
@@ -1175,7 +1175,7 @@
 /* A phone while its keyboard is up: the room goes to the results and to the canvas. */
 @mixin typing {
   .host {
-    top: calc(var(--below-header) + 58px);
+    top: calc(var(--below-header) + 52px);
   }
 
   .hud {
@@ -1183,7 +1183,7 @@
   }
 
   .hint {
-    top: calc(var(--below-header) + 66px);
+    top: calc(var(--below-header) + 60px);
   }
 }
 
@@ -1219,6 +1219,11 @@
     align-items: baseline;
     gap: 10px;
     transform: none;
+
+    // Wider than this the page starts behind its header, which the date has to clear.
+    @media (min-width: 769px) {
+      top: 82px;
+    }
   }
 
   .range {
@@ -1250,8 +1255,7 @@
   }
 
   .controls {
-    top: 8px;
-    padding: 2px;
+    gap: 0;
   }
 
   .overview {

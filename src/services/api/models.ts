@@ -19,16 +19,21 @@ export type ModelInactiveReason =
   | 'replaced_by_alias'
   | 'credential_disabled'
   | 'filtered';
-export type ModelOverride = {
-  'display-name'?: string;
-  description?: string;
+/** What channels can differ in, so each of them can have an override of its own. */
+export type CapabilityOverride = {
   'max-context-length'?: number;
   'max-completion-tokens'?: number;
   thinking?: Record<string, unknown>;
   'input-modalities'?: string[];
   'output-modalities'?: string[];
   'web-search'?: boolean;
+};
+export type ModelOverride = CapabilityOverride & {
+  'display-name'?: string;
+  description?: string;
   'codex-instructions'?: string;
+  /** By channel; these win over the fields above. */
+  channels?: Record<string, CapabilityOverride>;
 };
 export type InventoryMetadata = {
   display_name?: string;
@@ -100,6 +105,8 @@ export type InventoryMetadataSource = {
   upstream_id: string;
   credential_ids: string[];
   metadata: InventoryMetadata;
+  /** What the channel uses without an override of its own. Missing from a CPA that has none. */
+  inherited?: InventoryMetadata;
 };
 export type InventoryCatalogModel = {
   id: string;
@@ -297,8 +304,15 @@ export const modelsApi = {
     return client.get<ModelsInventory>('/models/inventory');
   },
 
-  async saveOverrides(overrides: Record<string, ModelOverride>): Promise<void> {
+  /**
+   * Replaces the override of one model. It starts from the configuration, because the inventory
+   * also shows the override of an upstream model on its aliases.
+   */
+  async saveOverride(modelId: string, override: ModelOverride | null): Promise<void> {
     const client = apiClient.captureConnection();
+    const overrides = await getConfigMapOrEmpty(client, '/config/models/overrides');
+    if (override) overrides[modelId] = override;
+    else delete overrides[modelId];
     if (Object.keys(overrides).length === 0) {
       await deleteIgnoreNotFound(client, '/config/models/overrides');
       return;
