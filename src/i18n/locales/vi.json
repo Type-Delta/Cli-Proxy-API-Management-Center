@@ -6022,6 +6022,7 @@
     "view_controls": "Điều khiển khung nhìn",
     "zoom_reset": "Thu phóng về 100%",
     "legend": "Chú giải",
+    "loading": "Đang tải mô hình",
     "load_failed": "Không tải được mô hình",
     "saved": "Đã lưu cấu hình mô hình",
     "save_failed": "Không lưu được cấu hình mô hình",

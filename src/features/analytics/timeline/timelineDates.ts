@@ -1,4 +1,6 @@
 import type { TimelineEvent, TimelineMark } from '@/types/timeline';
+import type { PeriodText } from './timelineBackdrop';
+import type { PeriodUnit } from './timelinePeriods';
 import { DAY, HOUR, MINUTE } from './timelineScale';
 
 /** Every supported browser has it; the ES2020 types do not. */
@@ -22,6 +24,8 @@ export interface TimelineDates {
   /** Two units: "1 hr 50 min". */
   duration: (ms: number) => string;
   tick: (time: number, step: number) => { text: string; major: boolean };
+  /** In capitals: "14" with "MON, DEC 2026", "DEC" with "2026", or "2026". */
+  period: (time: number, unit: PeriodUnit) => PeriodText;
   /** A key that is equal for times on one calendar day. */
   dayKey: (time: number, dateOnly?: boolean) => string;
 }
@@ -44,6 +48,9 @@ export function createTimelineDates(language: string): TimelineDates {
     ...{ hour: '2-digit', minute: '2-digit', second: '2-digit' },
   });
   const month = new Intl.DateTimeFormat(locale, { month: 'short' });
+  const dayNumber = new Intl.DateTimeFormat(locale, { day: 'numeric' });
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short' });
+  const monthYear = new Intl.DateTimeFormat(locale, { month: 'short', year: 'numeric' });
   const thisYear = new Date().getFullYear();
   const pickDay = (time: number) => (new Date(time).getFullYear() === thisYear ? day : dayYear);
   const dayText = (time: number, dateOnly?: boolean) => pickDay(time)(dateOnly).format(time);
@@ -112,6 +119,16 @@ export function createTimelineDates(language: string): TimelineDates {
         return { text: day().format(date), major: step < DAY };
       }
       return { text: (step < 60_000 ? seconds : clock).format(date), major: false };
+    },
+    period: (time, unit) => {
+      const year = String(new Date(time).getFullYear());
+      const capitals = (text: string) => text.toLocaleUpperCase(locale);
+      if (unit === 'year') return { name: year, rest: '' };
+      if (unit === 'month') return { name: capitals(month.format(time)), rest: year };
+      return {
+        name: dayNumber.format(time),
+        rest: capitals(`${weekday.format(time)}, ${monthYear.format(time)}`),
+      };
     },
     dayKey: (time, dateOnly) => {
       const date = new Date(time);

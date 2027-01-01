@@ -31,7 +31,7 @@ export function AnalyticsPage({ kind }: { kind: AnalyticsPageKind }) {
     capabilities.error === INVALID_MANAGEMENT_CAPABILITIES_RESPONSE
       ? t('analytics.invalid_capabilities_response')
       : capabilities.error;
-  if (capabilities.loading && !capabilities.data) return <AnalyticsSkeleton />;
+  if (capabilities.loading && !capabilities.data) return <AnalyticsSkeleton kind={kind} />;
   // A failed refresh keeps the page, so unsaved edits survive a restart of CPA.
   if (!capabilities.data?.analytics.supported)
     return (

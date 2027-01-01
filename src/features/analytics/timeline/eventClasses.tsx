@@ -16,10 +16,10 @@ export const TIMELINE_CLASS_META: Record<
 > = {
   market: { token: '--viz-cat-2', Icon: IconLayers },
   benchmark: { token: '--viz-cat-1', Icon: IconFlaskConical },
-  provider: { token: '--viz-failure', Icon: IconCloud },
+  provider: { token: '--viz-cat-4', Icon: IconCloud },
   cpa: { token: '--viz-cat-3', Icon: IconServer },
   other: { token: '--viz-cat-other', Icon: IconTag },
 };
 
-/** Critical events use this colour instead of their class colour. */
+/** Critical events use this colour instead of their class colour; no class has it. */
 export const TIMELINE_CRITICAL_TOKEN = '--viz-failure';

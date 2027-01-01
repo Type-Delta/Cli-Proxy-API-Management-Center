@@ -64,17 +64,6 @@
 
 /* ---------- Overlays ---------- */
 
-.stageActions {
-  @include overlay;
-  position: absolute;
-  top: var(--shell-gutter);
-  right: var(--shell-gutter);
-  z-index: 4;
-  display: flex;
-  padding: 6px;
-  border-radius: 16px;
-}
-
 // Few enough not to need the whole width of a phone.
 .controls {
   @media (max-width: 768px) {

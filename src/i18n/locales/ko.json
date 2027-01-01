@@ -6022,6 +6022,7 @@
     "view_controls": "보기 조작",
     "zoom_reset": "100%로 확대/축소",
     "legend": "범례",
+    "loading": "모델을 불러오는 중",
     "load_failed": "모델을 불러오지 못했습니다",
     "saved": "모델 설정을 저장했습니다",
     "save_failed": "모델 설정을 저장하지 못했습니다",

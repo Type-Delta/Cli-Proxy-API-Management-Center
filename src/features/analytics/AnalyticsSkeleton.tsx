@@ -1,10 +1,20 @@
 import { useTranslation } from 'react-i18next';
 import { Card } from '@/components/ui/Card';
+import { CanvasLoader } from '@/components/ui/CanvasLoader';
 import { Skeleton } from '@/components/ui/Skeleton';
+import type { AnalyticsPageKind } from './navigation';
 import styles from './Analytics.module.scss';
 
-export function AnalyticsSkeleton({ compact = false }: { compact?: boolean }) {
+/** Stands in for a page until its code and data are there. Timeline is a canvas, not cards. */
+export function AnalyticsSkeleton({
+  kind,
+  compact = false,
+}: {
+  kind?: AnalyticsPageKind;
+  compact?: boolean;
+}) {
   const { t } = useTranslation();
+  if (kind === 'timeline') return <CanvasLoader label={t('analytics.timeline.loading')} />;
   return (
     <Card>
       <div className={styles.loadingState} role="status" aria-busy="true">

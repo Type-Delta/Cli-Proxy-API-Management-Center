@@ -7,6 +7,7 @@ import {
 } from '@/types/timeline';
 import { coveredEdges, moveInside, type Covered } from './timelineArea';
 import { TIMELINE_CLASS_META, TIMELINE_CRITICAL_TOKEN } from './eventClasses';
+import { createBackdrop, type PeriodText } from './timelineBackdrop';
 import {
   CARD_HEIGHT,
   CARD_WIDTH,
@@ -16,6 +17,7 @@ import {
   type TimelineNode,
   type TimelineSource,
 } from './timelineLayout';
+import type { PeriodUnit } from './timelinePeriods';
 import {
   DAY,
   GAP_LIMIT,
@@ -65,6 +67,8 @@ export interface TimelineLabels {
   /** Text of a date tick; `major` ticks start a new month, year or day. */
   tick: (time: number, step: number) => { text: string; major: boolean };
   day: (time: number, dateOnly?: boolean) => string;
+  /** What the background writes on a day, month or year. */
+  period: (time: number, unit: PeriodUnit) => PeriodText;
   now: string;
   recorded: (sources: string[]) => string;
 }
@@ -219,8 +223,10 @@ export function createTimeline({
     return found ? [found.cloneNode(true)] : [];
   };
 
+  const scenery = el('canvas', styles.trunk, host);
   const canvas = el('canvas', styles.trunk, host);
-  canvas.setAttribute('aria-hidden', 'true');
+  for (const element of [scenery, canvas]) element.setAttribute('aria-hidden', 'true');
+  const backdrop = createBackdrop(scenery, (time, unit) => labels.period(time, unit));
   const layer = el('div', styles.cards, host);
   const pen = canvas.getContext('2d') as CanvasRenderingContext2D;
   const strip = el('canvas', styles.overviewCanvas, overview);
@@ -253,6 +259,8 @@ export function createTimeline({
   let height = 0;
   let top = 0;
   let bottom = 0;
+  /** Where the overview strip begins. */
+  let floor = 0;
   let vertical = false;
   let tiers = 1;
   let trunk = 0;
@@ -298,6 +306,7 @@ export function createTimeline({
     const style = getComputedStyle(host);
     top = parseFloat(style.getPropertyValue('--stage-top')) || 0;
     bottom = parseFloat(style.getPropertyValue('--stage-bottom')) || 0;
+    floor = height - (parseFloat(style.getPropertyValue('--stage-strip')) || 0);
     vertical = style.getPropertyValue('--stage-vertical').trim() === '1';
     const room = height - top - bottom - (coverage.length > 0 && !vertical ? 32 : 0);
     tiers = vertical
@@ -308,8 +317,10 @@ export function createTimeline({
           room < TALL ? MAX_TIERS : MAX_TIERS + 1
         );
     trunk = vertical ? DATE_COLUMN : Math.round(top + room / 2);
-    canvas.width = Math.round(width * ratio);
-    canvas.height = Math.round(height * ratio);
+    for (const element of [scenery, canvas]) {
+      element.width = Math.round(width * ratio);
+      element.height = Math.round(height * ratio);
+    }
     host.dataset.vertical = String(vertical);
     measureCovers();
   }
@@ -455,6 +466,11 @@ export function createTimeline({
     for (const name of TIMELINE_CLASSES)
       colors.classes[name] = read(`var(${TIMELINE_CLASS_META[name].token})`);
     font = getComputedStyle(host).fontFamily;
+    backdrop.setStyle({
+      ink: colors.accent,
+      font,
+      mono: getComputedStyle(host).getPropertyValue('--timeline-mono') || 'monospace',
+    });
   }
 
   const markColor = (mark: TimelineMark) =>
@@ -552,7 +568,10 @@ export function createTimeline({
       const a = start + 26;
       const b = stop - 26;
       pen.lineCap = 'butt';
-      line(a, b, trunk, colors.page, 12);
+      // Cut out, so that the background shows in the break.
+      pen.globalCompositeOperation = 'destination-out';
+      line(a, b, trunk, '#000', 12);
+      pen.globalCompositeOperation = 'source-over';
       for (const cut of [a, b]) {
         pen.beginPath();
         if (vertical) {
@@ -616,13 +635,25 @@ export function createTimeline({
     }
   }
 
+  /** Clears the way for a line of text and dims the background under it. */
+  function plate(x: number, y: number, w: number) {
+    pen.clearRect(x, y, w, 15);
+    pen.globalAlpha = 0.8;
+    pen.fillStyle = colors.page;
+    pen.beginPath();
+    pen.roundRect(x, y, w, 15, 5);
+    pen.fill();
+    pen.globalAlpha = 1;
+  }
+
   /** Writes a date beside the trunk where it is clear of stems. Says whether it did. */
   function drawDate(text: string, position: number, major: boolean, from: number, to: number) {
     pen.font = `${major ? 650 : 400} 11px ${font}`;
     pen.fillStyle = major ? colors.strong : colors.text;
     if (vertical) {
       pen.textAlign = 'right';
-      pen.fillText(text, trunk - 14, position);
+      // A day with its year is a little too long for the column.
+      pen.fillText(text, trunk - 14, position, trunk - 18);
       return true;
     }
     const w = pen.measureText(text).width;
@@ -637,8 +668,7 @@ export function createTimeline({
       if (!clear) continue;
       pen.textAlign = 'left';
       const ink = pen.fillStyle;
-      pen.fillStyle = colors.page;
-      pen.fillRect(start - 2, trunk + 16, w + 4, 15);
+      plate(start - 4, trunk + 16, w + 8);
       pen.fillStyle = ink;
       pen.fillText(text, start, trunk + 24);
       return true;
@@ -754,8 +784,7 @@ export function createTimeline({
     // After all lines, so that none of them runs through a text.
     pen.textAlign = 'left';
     for (const { text, x, y, w } of texts) {
-      pen.fillStyle = colors.page;
-      pen.fillRect(x - 3, y - 8, w + 6, 15);
+      plate(x - 5, y - 8, w + 10);
       pen.fillStyle = colors.text;
       pen.fillText(text, x, y);
     }
@@ -1104,6 +1133,16 @@ export function createTimeline({
     const [from, to] = visibleNodes();
     const moving = placeCards(from, to, prefersReducedMotion() ? 1 : 1 - Math.exp(-delta / 55));
 
+    const fading = backdrop.draw(
+      {
+        ...{ scale, camera, width, height, top, floor, ratio, vertical },
+        first: -padding().start,
+        last: contentEnd() + padding().end,
+        cards: trunk - TRUNK_CLEAR - CARD_HEIGHT,
+        column: COLUMN_START,
+      },
+      time
+    );
     pen.setTransform(ratio, 0, 0, ratio, 0, 0);
     pen.clearRect(0, 0, width, height);
     pen.textBaseline = 'middle';
@@ -1117,7 +1156,7 @@ export function createTimeline({
     if (settled || running) askForEvents();
 
     last = running || moving ? time : 0;
-    if (running || moving) invalidate();
+    if (running || moving || fading) invalidate();
   }
 
   function reportView() {
@@ -1546,22 +1585,34 @@ export function createTimeline({
 
   const listeners = new AbortController();
   const { signal } = listeners;
-  host.addEventListener('pointerdown', (event) => {
-    clearHover();
-    onPointerDown(event);
-  }, { signal });
+  host.addEventListener(
+    'pointerdown',
+    (event) => {
+      clearHover();
+      onPointerDown(event);
+    },
+    { signal }
+  );
   host.addEventListener('pointermove', onPointerMove, { signal });
   host.addEventListener('pointerup', onPointerUp, { signal });
   host.addEventListener('pointercancel', onPointerUp, { signal });
-  host.addEventListener('wheel', (event) => {
-    clearHover();
-    onWheel(event);
-  }, { passive: false, signal });
+  host.addEventListener(
+    'wheel',
+    (event) => {
+      clearHover();
+      onWheel(event);
+    },
+    { passive: false, signal }
+  );
   host.addEventListener('keydown', onKeyDown, { signal });
-  host.addEventListener('click', (event) => {
-    clearHover();
-    onClick(event);
-  }, { signal });
+  host.addEventListener(
+    'click',
+    (event) => {
+      clearHover();
+      onClick(event);
+    },
+    { signal }
+  );
   host.addEventListener('focusin', onFocusIn, { signal });
   layer.addEventListener('pointerover', onLayerPointerOver, { signal });
   layer.addEventListener('pointerout', onLayerPointerOut, { signal });
@@ -1664,6 +1715,7 @@ export function createTimeline({
         cards.clear();
         shown.clear();
         pen.clearRect(0, 0, width, height);
+        backdrop.clear();
         nodes = [];
         nodeStarts = new Float64Array(0);
         return;
@@ -1690,6 +1742,7 @@ export function createTimeline({
     refreshCards(next?: TimelineLabels) {
       if (next) {
         labels = next;
+        backdrop.forgetTexts();
         for (const card of cards.values()) card.content = '';
         drawOverview();
       }
@@ -1726,7 +1779,7 @@ export function createTimeline({
       observer.disconnect();
       coverSizes.disconnect();
       themes.disconnect();
-      for (const element of [canvas, layer, strip, brush, probe]) element.remove();
+      for (const element of [scenery, canvas, layer, strip, brush, probe]) element.remove();
     },
   };
 }

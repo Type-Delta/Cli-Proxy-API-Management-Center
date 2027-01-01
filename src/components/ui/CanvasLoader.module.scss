@@ -1,0 +1,74 @@
+/* Frosted glass over the page, with a label and a thin bar. The page itself is blurred instead of
+ * the glass, because browsers without a GPU skip `backdrop-filter`; it sharpens as the loader
+ * lifts. */
+:has(> .loader) > :not(.loader) {
+  transition: filter 450ms ease;
+}
+
+:has(> .loader:not([data-lifting])) > :not(.loader) {
+  filter: blur(12px);
+}
+
+.loader {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 22px;
+  background: color-mix(in srgb, var(--bg-secondary) 62%, transparent);
+  color: var(--text-primary);
+  font-family: $font-mono;
+  font-size: 15px;
+  line-height: 1.5;
+  font-variant-ligatures: none;
+  cursor: default;
+  transition: opacity 450ms ease;
+
+  &[data-lifting] {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  > p {
+    margin: 0;
+    padding: 0 24px;
+    text-align: center;
+    // A quick answer never shows it.
+    animation: appear 350ms 300ms ease both;
+  }
+
+  > b {
+    display: block;
+    width: min(240px, 56vw);
+    height: 5px;
+    border-radius: 9px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--text-primary) 20%, transparent);
+    animation: appear 350ms 300ms ease both;
+  }
+
+  > b > b {
+    display: block;
+    height: 100%;
+    border-radius: 9px;
+    background: var(--text-primary);
+    transform: scaleX(0.82);
+    transform-origin: 0 0;
+    // Most of the way early, then ever slower: it never claims to be done.
+    animation: creep 9s cubic-bezier(0.1, 0.6, 0.2, 1) both;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes creep {
+  from {
+    transform: scaleX(0.02);
+  }
+}

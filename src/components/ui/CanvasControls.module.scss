@@ -57,6 +57,20 @@
   }
 }
 
+.stageActions {
+  position: absolute;
+  top: var(--shell-gutter);
+  right: var(--shell-gutter);
+  z-index: 4;
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  background: var(--floating-surface);
+  box-shadow: var(--floating-shadow);
+}
+
 /* On the canvas itself: bare icons, and a button gets its box while it is in use. */
 .controls .control {
   min-width: 34px;

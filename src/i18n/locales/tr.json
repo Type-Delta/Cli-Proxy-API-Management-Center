@@ -6022,6 +6022,7 @@
     "view_controls": "Görünüm denetimleri",
     "zoom_reset": "%100 yakınlaştır",
     "legend": "Gösterge",
+    "loading": "Modeller yükleniyor",
     "load_failed": "Modeller yüklenemedi",
     "saved": "Model yapılandırması kaydedildi",
     "save_failed": "Model yapılandırması kaydedilemedi",

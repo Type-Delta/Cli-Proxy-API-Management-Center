@@ -34,9 +34,13 @@
 .host {
   --timeline-trunk: color-mix(in srgb, var(--text-tertiary) 58%, var(--bg-secondary));
   --timeline-trunk-strong: color-mix(in srgb, var(--text-tertiary) 88%, var(--text-primary));
+  // For the character art in the background.
+  --timeline-mono: #{$font-mono};
   // Room for the overlays at the top and at the bottom.
   --stage-top: 92px;
   --stage-bottom: 124px;
+  // From the top of the overview strip down. The names in the background are cut off there.
+  --stage-strip: 72px;
 
   position: absolute;
   inset: 0;
@@ -341,21 +345,6 @@
   color: var(--warning-text);
 }
 
-/* Full screen hides the page header, so what the page has in there moves here. */
-.stageActions {
-  position: absolute;
-  top: var(--shell-gutter);
-  right: var(--shell-gutter);
-  z-index: 4;
-  display: flex;
-  gap: 4px;
-  padding: 6px;
-  border: 1px solid var(--border-color);
-  border-radius: 16px;
-  background: var(--floating-surface);
-  box-shadow: var(--floating-shadow);
-}
-
 .jump {
   position: relative;
 }
@@ -522,17 +511,6 @@
   left: 50%;
   width: min(100% - 32px, 520px);
   transform: translate(-50%, -50%);
-}
-
-.loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  color: var(--text-secondary);
-  font-size: 13px;
-  // A quick answer never shows it.
-  animation: appear 200ms ease 300ms backwards;
 }
 
 /* ---------- Search, results and details ---------- */
@@ -1210,6 +1188,7 @@
   .host {
     --stage-top: 122px;
     --stage-bottom: 62px;
+    --stage-strip: 56px;
   }
 
   .hud {
@@ -1265,7 +1244,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .loading,
   .panel {
     animation: none;
   }

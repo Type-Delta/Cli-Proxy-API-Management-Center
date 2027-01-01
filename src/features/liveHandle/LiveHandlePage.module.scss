@@ -47,7 +47,6 @@
 
 /* Overlays read over the map without boxes: text gets a halo of the page colour. */
 .hud,
-.controls,
 .feed,
 .legend,
 .quiet {
@@ -60,7 +59,7 @@
 }
 
 .hud {
-  top: 22px;
+  top: 18px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -95,40 +94,10 @@
   }
 }
 
+// Few enough not to need the whole width of a phone.
 .controls {
-  top: 16px;
-  left: 16px;
-  display: flex;
-  gap: 4px;
-}
-
-.control {
-  @include button-reset;
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  color: var(--text-secondary);
-  transition:
-    color 160ms ease,
-    background-color 160ms ease,
-    border-color 160ms ease;
-
-  &:hover {
-    color: var(--text-primary);
-    background: var(--bg-primary);
-    border-color: var(--border-color);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--primary-color);
-    outline-offset: 2px;
-  }
-
-  &[aria-pressed='true'] {
-    color: var(--text-primary);
+  @media (max-width: 768px) {
+    right: auto;
   }
 }
 

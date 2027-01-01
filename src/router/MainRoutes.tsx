@@ -44,7 +44,7 @@ const analyticsElement = (
 ) => (
   <AnalyticsContentPortal kind={kind}>
     <AnalyticsErrorBoundary>
-      <Suspense fallback={<AnalyticsSkeleton />}>
+      <Suspense fallback={<AnalyticsSkeleton kind={kind} />}>
         <Page />
       </Suspense>
     </AnalyticsErrorBoundary>

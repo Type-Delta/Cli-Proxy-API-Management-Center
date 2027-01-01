@@ -6022,6 +6022,7 @@
     "view_controls": "檢視控制項",
     "zoom_reset": "縮放至 100%",
     "legend": "圖例",
+    "loading": "正在載入模型",
     "load_failed": "無法載入模型",
     "saved": "模型設定已儲存",
     "save_failed": "無法儲存模型設定",

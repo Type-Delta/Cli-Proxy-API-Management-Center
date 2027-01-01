@@ -386,6 +386,14 @@ describe('analytics client contracts', () => {
     expect(skeleton).toContain('aria-busy="true"');
   });
 
+  test('a canvas page loads behind a bar instead of a card skeleton', () => {
+    const loader = renderToStaticMarkup(createElement(AnalyticsSkeleton, { kind: 'timeline' }));
+
+    expect(loader).toContain('data-canvas-loader="true"');
+    expect(loader).toContain('role="status"');
+    expect(loader).not.toContain('class="card"');
+  });
+
   test('formats analytics values for the active locale without raw server notation', () => {
     expect(formatCostValue('51.091013015', 'en-US')).toEqual({
       text: '$51.09',

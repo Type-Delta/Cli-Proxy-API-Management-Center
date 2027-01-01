@@ -6022,6 +6022,7 @@
     "view_controls": "View controls",
     "zoom_reset": "Zoom to 100%",
     "legend": "Legend",
+    "loading": "Loading the models",
     "load_failed": "Could not load the models",
     "saved": "Models configuration saved",
     "save_failed": "Could not save the models configuration",

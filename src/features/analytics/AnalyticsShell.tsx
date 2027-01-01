@@ -237,7 +237,7 @@ export function AnalyticsShell({ pathname, children }: { pathname: string; child
             {!mobileFilters && filterControls}
             <div className={styles.contentHost} data-analytics-content-host>
               <div className={styles.contentBody} ref={setContentHostRef} data-analytics-content>
-                {!hasPortalPayload && !isCanvas && <AnalyticsSkeleton />}
+                {!hasPortalPayload && <AnalyticsSkeleton kind={kind} />}
               </div>
             </div>
           </section>

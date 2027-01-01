@@ -4,10 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { useHeaderActionSlot } from '@/components/layout/headerActionSlot';
 import { Button } from '@/components/ui/Button';
-import { CanvasControl, CanvasControls } from '@/components/ui/CanvasControls';
+import { CanvasControl, CanvasControls, CanvasStageActions } from '@/components/ui/CanvasControls';
+import { CanvasLoader } from '@/components/ui/CanvasLoader';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import {
   IconAlertTriangle,
   IconCalendar,
@@ -318,6 +318,7 @@ export function TimelinePage() {
       duration: dates.roughly,
       tick: dates.tick,
       day: dates.day,
+      period: dates.period,
       now: t('analytics.timeline.now'),
       recorded: (sources) => {
         const names = sources.map((name) =>
@@ -687,11 +688,7 @@ export function TimelinePage() {
             </CanvasControl>
           )}
         </CanvasControls>
-        {fullscreen && (
-          <div ref={setStageActions} className={styles.stageActions}>
-            {addEvent}
-          </div>
-        )}
+        {fullscreen && <CanvasStageActions ref={setStageActions}>{addEvent}</CanvasStageActions>}
 
         {index && (
           <div
@@ -801,9 +798,9 @@ export function TimelinePage() {
           />
         )}
 
-        {(nothing || !index) && (
+        {(nothing || (!index && load.error)) && (
           <div className={styles.notice}>
-            {!index && load.error ? (
+            {!index ? (
               <EmptyState
                 title={t('analytics.timeline.failed_title')}
                 description={load.error}
@@ -813,11 +810,6 @@ export function TimelinePage() {
                   </Button>
                 }
               />
-            ) : !index ? (
-              <span className={styles.loading} role="status">
-                <LoadingSpinner size={18} />
-                {t('analytics.timeline.loading')}
-              </span>
             ) : (
               <EmptyState
                 title={t('analytics.timeline.empty')}
@@ -833,6 +825,8 @@ export function TimelinePage() {
             )}
           </div>
         )}
+
+        <CanvasLoader label={t('analytics.timeline.loading')} loading={!index && !load.error} />
 
         <div ref={iconsRef} hidden>
           {TIMELINE_CLASSES.map((name) => {

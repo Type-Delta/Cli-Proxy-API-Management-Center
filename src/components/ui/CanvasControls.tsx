@@ -2,7 +2,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import styles from './CanvasControls.module.scss';
 
 /**
- * The view controls of a canvas page (Timeline, Models): bare icons at the top left. The page keeps
+ * The view controls of a canvas page (Timeline, Live Handle, Models): bare icons at the top left. The page keeps
  * its canvas clear of them, since they have no background of their own.
  */
 export function CanvasControls({
@@ -16,6 +16,15 @@ export function CanvasControls({
 }) {
   return (
     <div className={`${styles.controls} ${className}`} role="toolbar" aria-label={label}>
+      {children}
+    </div>
+  );
+}
+
+/** Full screen hides the page header, so what the page has in there moves into this. */
+export function CanvasStageActions({ children, ...rest }: ComponentProps<'div'>) {
+  return (
+    <div className={styles.stageActions} {...rest}>
       {children}
     </div>
   );

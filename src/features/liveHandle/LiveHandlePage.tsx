@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { createPortal } from 'react-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { useHeaderActionSlot } from '@/components/layout/headerActionSlot';
-import { Button } from '@/components/ui/Button';
+import { CanvasControl, CanvasControls, CanvasStageActions } from '@/components/ui/CanvasControls';
+import { CanvasLoader } from '@/components/ui/CanvasLoader';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Modal } from '@/components/ui/Modal';
 import { RollingNumber } from '@/components/ui/RollingNumber';
@@ -131,6 +132,8 @@ export function LiveHandlePage() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [viewMoved, setViewMoved] = useState(false);
   const headerActionSlot = useHeaderActionSlot();
+  /** Holds what the page header does while full screen hides that. */
+  const [stageActions, setStageActions] = useState<HTMLElement | null>(null);
 
   const labels = useMemo<LiveMapLabels>(
     () => ({
@@ -307,6 +310,7 @@ export function LiveHandlePage() {
       ? t(hover.open ? 'live_handle.tip.fold' : 'live_handle.tip.unfold')
       : '';
 
+  const settingsSlot = fullscreen ? stageActions : headerActionSlot;
   const toggleFullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
     else void stageRef.current?.requestFullscreen?.();
@@ -332,45 +336,35 @@ export function LiveHandlePage() {
           </div>
         </div>
 
-        <div className={styles.controls}>
-          <button
-            type="button"
-            className={styles.control}
+        <CanvasControls label={t('analytics.timeline.controls')} className={styles.controls}>
+          <CanvasControl
+            label={paused ? t('live_handle.resume') : t('live_handle.pause')}
             aria-pressed={paused}
-            aria-label={paused ? t('live_handle.resume') : t('live_handle.pause')}
-            title={paused ? t('live_handle.resume') : t('live_handle.pause')}
             onClick={() => setPaused((value) => !value)}
           >
             {paused ? <IconPlay size={15} /> : <IconPause size={15} />}
-          </button>
+          </CanvasControl>
           {viewMoved && (
-            <button
-              type="button"
-              className={styles.control}
-              aria-label={t('live_handle.reset_view')}
-              title={t('live_handle.reset_view')}
+            <CanvasControl
+              label={t('live_handle.reset_view')}
               onClick={() => mapRef.current?.resetView()}
             >
               <IconRefreshCw size={15} />
-            </button>
+            </CanvasControl>
           )}
           {typeof document !== 'undefined' && document.fullscreenEnabled && (
-            <button
-              type="button"
-              className={styles.control}
-              aria-label={
-                fullscreen ? t('live_handle.exit_full_screen') : t('live_handle.full_screen')
-              }
-              title={fullscreen ? t('live_handle.exit_full_screen') : t('live_handle.full_screen')}
+            <CanvasControl
+              label={fullscreen ? t('live_handle.exit_full_screen') : t('live_handle.full_screen')}
               onClick={toggleFullscreen}
             >
               {fullscreen ? <IconMinimize2 size={15} /> : <IconMaximize2 size={15} />}
-            </button>
+            </CanvasControl>
           )}
-        </div>
+        </CanvasControls>
+        {fullscreen && <CanvasStageActions ref={setStageActions} />}
 
-        <p className={styles.quiet} data-visible={quiet}>
-          {feed.status === 'loading' ? t('live_handle.connecting') : t('live_handle.listening')}
+        <p className={styles.quiet} data-visible={quiet && feed.status !== 'loading'}>
+          {t('live_handle.listening')}
         </p>
 
         <ol className={styles.feed} aria-live="polite" hidden={!view.feed}>
@@ -426,24 +420,23 @@ export function LiveHandlePage() {
           ))}
           {tipHint && <div className={styles.tipHint}>{tipHint}</div>}
         </div>
+
+        <CanvasLoader label={t('live_handle.connecting')} loading={feed.status === 'loading'} />
       </section>
 
       <LiveRequestSheet request={selected} now={now} onClose={() => setSelected(null)} />
 
-      {headerActionSlot &&
+      {settingsSlot &&
         createPortal(
-          <Button
-            variant="ghost"
-            size="sm"
-            title={t('live_handle.settings.title')}
-            aria-label={t('live_handle.settings.title')}
+          <CanvasControl
+            label={t('live_handle.settings.title')}
             aria-haspopup="dialog"
             aria-expanded={settingsOpen}
             onClick={() => setSettingsOpen(true)}
           >
             <IconSlidersHorizontal size={18} />
-          </Button>,
-          headerActionSlot
+          </CanvasControl>,
+          settingsSlot
         )}
       <Modal
         open={settingsOpen}

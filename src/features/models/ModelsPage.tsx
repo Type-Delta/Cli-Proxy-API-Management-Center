@@ -5,7 +5,8 @@ import { useCredentialSheet } from '@/features/authFiles/hooks/useCredentialShee
 import { useHeaderActionSlot } from '@/components/layout/headerActionSlot';
 import { HeaderSearch } from '@/components/layout/HeaderSearch';
 import { Button } from '@/components/ui/Button';
-import { CanvasControl, CanvasControls } from '@/components/ui/CanvasControls';
+import { CanvasControl, CanvasControls, CanvasStageActions } from '@/components/ui/CanvasControls';
+import { CanvasLoader } from '@/components/ui/CanvasLoader';
 import {
   IconDownload,
   IconEllipsisVertical,
@@ -421,6 +422,7 @@ export function ModelsPage() {
         {t('models.edited_count', { count: model.edited_fields.length })}
       </span>
     );
+  const empty = inventory.catalog_models.length === 0;
   const noMatch = !loading && models.length === 0 && (
     <p className={styles.empty}>{t('models.no_match')}</p>
   );
@@ -725,7 +727,7 @@ export function ModelsPage() {
           </CanvasControl>
         )}
       </CanvasControls>
-      {fullscreen && <div ref={setStageActions} className={styles.stageActions} />}
+      {fullscreen && <CanvasStageActions ref={setStageActions} />}
 
       <HeaderSearch
         target={fullscreen ? stageActions : headerSlot}
@@ -822,6 +824,8 @@ export function ModelsPage() {
           ))}
         </ul>
       )}
+
+      <CanvasLoader label={t('models.loading')} loading={loading && empty} />
 
       <ModelInspectorSheet
         model={selected}
