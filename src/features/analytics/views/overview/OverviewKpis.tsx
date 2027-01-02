@@ -42,23 +42,33 @@ function MetricTrend({ card, label, index }: { card: MetricCard; label: string; 
   const { i18n } = useTranslation();
   const locale = i18n.resolvedLanguage;
   const trend = card.trend;
+  const points = trend?.points;
+  const times = trend?.times;
+  const formatter = trend?.formatter;
   const option = useMemo(() => {
-    if (!trend) return null;
-    const times = trend.times ?? [];
+    if (!points || !formatter) return null;
+    const bucketTimes = times ?? [];
     return sparklineOption({
       animationDelay: index * 100,
-      data: trend.points.map((value, index) => [times[index] ?? String(index), value]),
+      data: points.map((value, pointIndex) => [bucketTimes[pointIndex] ?? String(pointIndex), value]),
       seriesName: card.label,
       color: card.accent,
       // The card owns the value formatter, so the tooltip prints exactly what the tile prints.
       tooltipFormatter: axisTooltipFormatter({
-        format: trend.formatter,
+        format: formatter,
         header: (axisValue) =>
-          times.length ? formatDateTime(axisValue, locale) : String(axisValue),
+          bucketTimes.length ? formatDateTime(axisValue, locale) : String(axisValue),
       }) as (params: unknown) => string,
       axisPointer: snapAxisPointer,
     });
-  }, [card.accent, card.label, index, locale, trend]);
+  }, [card.accent, card.label, formatter, index, locale, points, times]);
+
+  const revealKey = useMemo(() => {
+    if (!points?.length) return '';
+    const first = times?.[0] ?? '';
+    const last = times?.[times.length - 1] ?? '';
+    return `${points.length}:${first}:${last}`;
+  }, [points, times]);
 
   if (!trend) return null;
   return (
@@ -66,7 +76,16 @@ function MetricTrend({ card, label, index }: { card: MetricCard; label: string; 
       {trend.loading || !option ? (
         <Skeleton width="100%" height={50} rounded={6} />
       ) : (
-        <AnalyticsChart option={option} height={50} ariaLabel={label} focusable={false} />
+        <AnalyticsChart
+          option={option}
+          mergeUpdates
+          reveal="wipe"
+          revealDelay={index * 100}
+          revealKey={revealKey}
+          height={50}
+          ariaLabel={label}
+          focusable={false}
+        />
       )}
     </div>
   );
@@ -325,10 +344,17 @@ export function OverviewKpis({
       animatedFormat: (animated) => formatCostValue(animated, locale).text,
     };
   };
-  const numberText = (value: number) => exactNumberValue(value).text;
-  const percentText = (value: number | null) => exactPercent(value, locale).text;
-  const compactText = (value: number | null) => compactOptional(value).text;
-  const costText = (value: number) => formatCostValue(value, locale).text;
+  const unavailableText = t('analytics.unavailable', { defaultValue: 'Unavailable' });
+  const { numberText, percentText, compactText, costText } = useMemo(
+    () => ({
+      numberText: (value: number) => exactNumber(value, locale).text,
+      percentText: (value: number | null) => exactPercent(value, locale).text,
+      compactText: (value: number | null) =>
+        value === null ? unavailableText : formatCompactTokens(value, locale).text,
+      costText: (value: number) => formatCostValue(value, locale).text,
+    }),
+    [locale, unavailableText]
+  );
   const requestTone = toneForSuccessRate(metrics.successRate);
   const cacheTone = toneForCacheRate(metrics.cacheReadRate);
   const trend = (points: Array<number | null>, formatter: (value: number) => string) => ({

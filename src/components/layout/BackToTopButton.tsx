@@ -18,18 +18,27 @@ export function BackToTopButton({
 
   useEffect(() => {
     const container = scrollContainerRef.current;
+    let frameId = 0;
     const update = () => {
       const offset = Math.max(container?.scrollTop ?? 0, window.scrollY);
       setVisible(offset > window.innerHeight * REVEAL_AFTER_VIEWPORTS);
     };
+    const scheduleUpdate = () => {
+      if (frameId) return;
+      frameId = window.requestAnimationFrame(() => {
+        frameId = 0;
+        update();
+      });
+    };
     update();
-    container?.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
+    container?.addEventListener('scroll', scheduleUpdate, { passive: true });
+    window.addEventListener('scroll', scheduleUpdate, { passive: true });
+    window.addEventListener('resize', scheduleUpdate);
     return () => {
-      container?.removeEventListener('scroll', update);
-      window.removeEventListener('scroll', update);
-      window.removeEventListener('resize', update);
+      if (frameId) window.cancelAnimationFrame(frameId);
+      container?.removeEventListener('scroll', scheduleUpdate);
+      window.removeEventListener('scroll', scheduleUpdate);
+      window.removeEventListener('resize', scheduleUpdate);
     };
   }, [scrollContainerRef]);
 

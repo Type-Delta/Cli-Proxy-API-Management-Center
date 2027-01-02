@@ -1,9 +1,12 @@
 import { describe, expect, test } from 'bun:test';
+import { createBackdrop } from '@/features/analytics/timeline/timelineBackdrop';
 import {
   BIOMES,
   WIDE,
   braille,
   eachDot,
+  eachLandscapeDot,
+  eachLetteringDot,
   landscape,
   lettering,
   pickBiomes,
@@ -170,5 +173,120 @@ describe('braille art', () => {
     const dots = [...dotsOf(rows)];
     expect(dots.every((dot) => Number(dot.split(',')[0]) < 20)).toBe(true);
     expect(dotsOf(rows.slice(0, 2)).size).toBeGreaterThan(dotsOf(rows.slice(18)).size * 1.5);
+  });
+
+  test('direct dot streaming matches braille packing for every biome and lettering', () => {
+    BIOMES.forEach((_, biome) => {
+      const packed = dotsOf(landscape(biome, 30));
+      const streamed = new Set<string>();
+      eachLandscapeDot(biome, 30, (x, y) => streamed.add(`${x},${y}`));
+      expect(streamed).toEqual(packed);
+    });
+
+    const cover = (x: number, y: number) => ((x + y) % 5 < 3 ? 0.8 : 0.2);
+    const packedLetters = dotsOf(lettering(12, 10, cover));
+    const streamedLetters = new Set<string>();
+    eachLetteringDot(12, 10, cover, (x, y) => streamedLetters.add(`${x},${y}`));
+    expect(streamedLetters).toEqual(packedLetters);
+  });
+
+  test('backdrop preserves cache on no-op setStyle and reuses cached art while resizing', () => {
+    let createdCanvases = 0;
+    const makeCtx = (owner: { width: number; height: number }) => ({
+      canvas: owner,
+      globalAlpha: 1,
+      globalCompositeOperation: 'source-over',
+      fillStyle: '',
+      strokeStyle: '',
+      font: '',
+      textAlign: 'left',
+      textBaseline: 'alphabetic',
+      lineWidth: 1,
+      lineJoin: 'round',
+      save() {},
+      restore() {},
+      beginPath() {},
+      rect() {},
+      clip() {},
+      scale() {},
+      translate() {},
+      setTransform() {},
+      clearRect() {},
+      fillText() {},
+      strokeText() {},
+      roundRect() {},
+      fill() {},
+      drawImage() {},
+      measureText(text: string) {
+        return { width: text.length * 60, actualBoundingBoxAscent: 80 };
+      },
+      getImageData(_x: number, _y: number, w: number, h: number) {
+        return { data: new Uint8ClampedArray(Math.max(1, w * h * 4)) };
+      },
+    });
+    const makeCanvas = () => {
+      createdCanvases += 1;
+      const canvas = { width: 100, height: 100, getContext: () => ctx };
+      const ctx = makeCtx(canvas);
+      return canvas as unknown as HTMLCanvasElement;
+    };
+
+    const prevDocument = globalThis.document;
+    const prevWindow = globalThis.window;
+    globalThis.document = {
+      createElement: () => makeCanvas(),
+    } as unknown as Document;
+    globalThis.window = {
+      matchMedia: () => ({ matches: false }),
+      setTimeout: () => 0,
+      clearTimeout() {},
+    } as unknown as Window & typeof globalThis;
+
+    try {
+      const target = makeCanvas();
+      const backdrop = createBackdrop(target, () => ({ name: 'DEC', rest: '2026' }));
+      const style = { ink: '#336699', font: 'sans-serif', mono: 'monospace' };
+      backdrop.setStyle(style);
+
+      const scale = createScale(Float64Array.from([at(12, 1), at(12, 20)]), 10 / DAY);
+      const baseView = {
+        scale,
+        camera: 0,
+        width: 1200,
+        height: 600,
+        floor: 520,
+        top: 90,
+        cards: 240,
+        first: 0,
+        last: scale.size,
+        column: 100,
+        ratio: 1,
+        vertical: false,
+      };
+
+      // First draw builds the visible biome + name sprite (art + mask).
+      backdrop.draw({ ...baseView, resizing: false }, 0);
+      const afterFirstDraw = createdCanvases;
+      expect(afterFirstDraw).toBeGreaterThan(2);
+
+      // Re-applying identical style tokens must not invalidate the cache.
+      backdrop.setStyle({ ...style });
+      backdrop.draw({ ...baseView, resizing: false }, 16);
+      expect(createdCanvases).toBe(afterFirstDraw);
+
+      // Resizing with intermediate dimensions reuses cached biome and name sprites without allocating.
+      backdrop.draw({ ...baseView, width: 1050, height: 540, floor: 460, resizing: true }, 32);
+      backdrop.draw({ ...baseView, width: 960, height: 500, floor: 420, resizing: true }, 48);
+      expect(createdCanvases).toBe(afterFirstDraw);
+
+      // Once resize settles, exact art for the final dimensions is built.
+      backdrop.draw({ ...baseView, width: 960, height: 500, floor: 420, resizing: false }, 200);
+      expect(createdCanvases).toBeGreaterThan(afterFirstDraw);
+
+      backdrop.destroy();
+    } finally {
+      globalThis.document = prevDocument;
+      globalThis.window = prevWindow;
+    }
   });
 });

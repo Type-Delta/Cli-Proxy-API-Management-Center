@@ -5,6 +5,7 @@ import {
   type TimelineCoverage,
   type TimelineMark,
 } from '@/types/timeline';
+import { ANALYTICS_THEME_ATTRIBUTES } from '../components/chartTheme';
 import { coveredEdges, moveInside, type Covered } from './timelineArea';
 import { TIMELINE_CLASS_META, TIMELINE_CRITICAL_TOKEN } from './eventClasses';
 import { createBackdrop, type PeriodText } from './timelineBackdrop';
@@ -142,6 +143,7 @@ const DRAG_SLOP = 4;
 const FLIGHT_MS = 440;
 const NEED_DELAY_MS = 120;
 const REGROUP_MS = 90;
+const RESIZE_SETTLE_MS = 120;
 const FILLS_PER_FRAME = 8;
 /** Labels need this much room; ticks are chosen so that neighbours keep it. */
 const TICK_ROOM = { horizontal: 72, vertical: 44 };
@@ -257,6 +259,8 @@ export function createTimeline({
 
   let width = 0;
   let height = 0;
+  let lastOverviewWidth = 0;
+  let lastOverviewHeight = 0;
   let top = 0;
   let bottom = 0;
   /** Where the overview strip begins. */
@@ -268,6 +272,8 @@ export function createTimeline({
   let camera = 0;
   let fitZoom = 1e-9;
   let ready = false;
+  let resizing = false;
+  let resizeSettleTimer = 0;
   /** When the cards are next regrouped; 0 while their groups fit the zoom. */
   let regroupAt = 0;
   let prepared: TimelineNode[] | null = null;
@@ -302,6 +308,8 @@ export function createTimeline({
   function measure() {
     width = host.clientWidth;
     height = host.clientHeight;
+    lastOverviewWidth = overview.clientWidth;
+    lastOverviewHeight = overview.clientHeight;
     ratio = Math.min(window.devicePixelRatio || 1, 3);
     const style = getComputedStyle(host);
     top = parseFloat(style.getPropertyValue('--stage-top')) || 0;
@@ -317,12 +325,14 @@ export function createTimeline({
           room < TALL ? MAX_TIERS : MAX_TIERS + 1
         );
     trunk = vertical ? DATE_COLUMN : Math.round(top + room / 2);
-    for (const element of [scenery, canvas]) {
-      element.width = Math.round(width * ratio);
-      element.height = Math.round(height * ratio);
-    }
-    host.dataset.vertical = String(vertical);
+    const nextVertical = String(vertical);
+    if (host.dataset.vertical !== nextVertical) host.dataset.vertical = nextVertical;
     measureCovers();
+  }
+
+  function syncCanvasSize(element: HTMLCanvasElement, targetWidth: number, targetHeight: number) {
+    if (element.width !== targetWidth) element.width = targetWidth;
+    if (element.height !== targetHeight) element.height = targetHeight;
   }
 
   function measureCovers() {
@@ -447,6 +457,7 @@ export function createTimeline({
     classes: {} as Record<TimelineClass, string>,
   };
   let font = 'sans-serif';
+  const coverageTextWidth = new Map<string, number>();
 
   /** Canvas cannot resolve CSS variables, so an element resolves each one. */
   function readColors() {
@@ -466,6 +477,7 @@ export function createTimeline({
     for (const name of TIMELINE_CLASSES)
       colors.classes[name] = read(`var(${TIMELINE_CLASS_META[name].token})`);
     font = getComputedStyle(host).fontFamily;
+    coverageTextWidth.clear();
     backdrop.setStyle({
       ink: colors.accent,
       font,
@@ -737,7 +749,7 @@ export function createTimeline({
   }
 
   function drawCoverage() {
-    if (vertical) return;
+    if (vertical || coverage.length === 0) return;
     const base = height - bottom - 8;
     const rows: [number, number][][] = [[], []];
     const texts: { text: string; x: number; y: number; w: number }[] = [];
@@ -756,7 +768,11 @@ export function createTimeline({
       const at = position - camera;
       if (at > width) break;
       const text = labels.recorded(names);
-      const w = pen.measureText(text).width;
+      let w = coverageTextWidth.get(text);
+      if (w === undefined) {
+        w = pen.measureText(text).width;
+        coverageTextWidth.set(text, w);
+      }
       // The text goes to the right of its line, to the left where the view or a
       // panel ends it, and across it
       // where neither side has the room.
@@ -928,18 +944,46 @@ export function createTimeline({
     );
   }
 
-  /** Puts a card on every node in view, in time order, and returns whether rows still move. */
-  function placeCards(from: number, to: number, ease: number): boolean {
-    if (Math.abs(camera - origin) > 4000) {
-      origin = Math.round(camera);
-      for (const card of cards.values()) card.place = '';
-    }
+  /**
+   * Computes which cards are in view and advances their eased row/shift positions in pure JS
+   * (no DOM writes) so canvas drawing can read updated stem positions before touching the DOM.
+   */
+  function prepareCards(
+    from: number,
+    to: number,
+    ease: number
+  ): { inView: Map<string, TimelineNode>; moving: boolean } {
     const inView = new Map<string, TimelineNode>();
     for (let index = from; index < to; index += 1) {
       const node = nodes[index];
       const left = node.x - camera + (vertical ? -CARD_HEIGHT / 2 : node.shift);
       const shows = left < length() && left + (vertical ? CARD_HEIGHT : node.width) > 0;
       if (shows) inView.set(marks[node.first].id, node);
+    }
+    for (const [key, card] of cards) {
+      const node = inView.get(key);
+      if (node && card.merged === (node.first !== node.last)) continue;
+      shown.delete(key);
+    }
+    let moving = false;
+    for (const [key, node] of inView) {
+      const goal = { row: vertical ? 0 : rowOf(node), shift: vertical ? 0 : node.shift };
+      const at = shown.get(key) ?? { ...goal };
+      shown.set(key, at);
+      for (const axis of ['row', 'shift'] as const) {
+        const rest = goal[axis] - at[axis];
+        at[axis] = Math.abs(rest) < 0.5 ? goal[axis] : at[axis] + rest * ease;
+        if (at[axis] !== goal[axis]) moving = true;
+      }
+    }
+    return { inView, moving };
+  }
+
+  /** Puts a card on every node in view, in time order, and returns whether any fill was deferred. */
+  function commitCards(inView: Map<string, TimelineNode>): boolean {
+    if (Math.abs(camera - origin) > 4000) {
+      origin = Math.round(camera);
+      for (const card of cards.values()) card.place = '';
     }
     /** Cards whose node left the view or became the other sort of card. */
     const free = new Set<Element>();
@@ -949,10 +993,9 @@ export function createTimeline({
       if (card.root.contains(document.activeElement)) host.focus({ preventScroll: true });
       free.add(card.root);
       cards.delete(key);
-      shown.delete(key);
     }
 
-    let moving = false;
+    let deferred = false;
     /** Regrouped cards get their new texts over a few frames while the zoom still moves. */
     let budget = regroupAt > 0 ? FILLS_PER_FRAME : Infinity;
     let next = layer.firstElementChild;
@@ -982,16 +1025,12 @@ export function createTimeline({
         fillCard(card);
         card.filled = events;
         budget -= 1;
-      } else if (card.filled !== events) moving = true;
+      } else if (card.filled !== events) deferred = true;
 
-      const goal = { row: vertical ? 0 : rowOf(node), shift: vertical ? 0 : node.shift };
-      const at = shown.get(key) ?? { ...goal };
-      shown.set(key, at);
-      for (const axis of ['row', 'shift'] as const) {
-        const rest = goal[axis] - at[axis];
-        at[axis] = Math.abs(rest) < 0.5 ? goal[axis] : at[axis] + rest * ease;
-        if (at[axis] !== goal[axis]) moving = true;
-      }
+      const at = shown.get(key) ?? {
+        row: vertical ? 0 : rowOf(node),
+        shift: vertical ? 0 : node.shift,
+      };
       const x = vertical ? COLUMN_START : Math.round(node.x + at.shift - origin);
       const y = vertical ? Math.round(node.x - origin) - CARD_HEIGHT / 2 : Math.round(at.row);
       const w = vertical ? width - COLUMN_START - EDGE - (merged ? 5 : 0) : node.width;
@@ -1013,7 +1052,7 @@ export function createTimeline({
     }
     const shift = Math.round((origin - camera) * ratio) / ratio;
     layer.style.transform = vertical ? `translate(0, ${shift}px)` : `translate(${shift}px, 0)`;
-    return moving;
+    return deferred;
   }
 
   // ---------- Overview ----------
@@ -1023,6 +1062,8 @@ export function createTimeline({
   function drawOverview() {
     const w = overview.clientWidth;
     const h = overview.clientHeight;
+    lastOverviewWidth = w;
+    lastOverviewHeight = h;
     strip.width = Math.round(w * ratio);
     strip.height = Math.round(h * ratio);
     const ink = strip.getContext('2d');
@@ -1071,7 +1112,8 @@ export function createTimeline({
   }
 
   function placeBrush() {
-    const w = overview.clientWidth;
+    const w = lastOverviewWidth || overview.clientWidth;
+    if (w <= 0) return;
     const at = (pixel: number) =>
       ((overviewScale.toPixel(scale.toTime(pixel)) + 12) / overviewSpan()) * w;
     const start = clamp(at(camera), 0, w - 10);
@@ -1131,11 +1173,22 @@ export function createTimeline({
     const settled = changed;
     changed = false;
     const [from, to] = visibleNodes();
-    const moving = placeCards(from, to, prefersReducedMotion() ? 1 : 1 - Math.exp(-delta / 55));
+    const preparedCards = prepareCards(
+      from,
+      to,
+      prefersReducedMotion() || resizing ? 1 : 1 - Math.exp(-delta / 55)
+    );
 
+    const pixelWidth = Math.round(width * ratio);
+    const pixelHeight = Math.round(height * ratio);
+    syncCanvasSize(scenery, pixelWidth, pixelHeight);
+    syncCanvasSize(canvas, pixelWidth, pixelHeight);
+
+    // Draw all canvases before mutating card/brush DOM styles so setting ctx.font never triggers
+    // a synchronous style recalculation mid-frame.
     const fading = backdrop.draw(
       {
-        ...{ scale, camera, width, height, top, floor, ratio, vertical },
+        ...{ scale, camera, width, height, top, floor, ratio, vertical, resizing },
         first: -padding().start,
         last: contentEnd() + padding().end,
         cards: trunk - TRUNK_CLEAR - CARD_HEIGHT,
@@ -1151,6 +1204,8 @@ export function createTimeline({
     drawBars();
     drawNodes(from, to);
     drawDates(from, to);
+
+    const moving = commitCards(preparedCards.inView) || preparedCards.moving;
     placeBrush();
     reportView();
     if (settled || running) askForEvents();
@@ -1623,20 +1678,58 @@ export function createTimeline({
   overview.addEventListener('pointermove', onOverview, { signal });
 
   function resize() {
-    if (host.clientWidth === 0 || host.clientHeight === 0) return;
+    const nextWidth = host.clientWidth;
+    const nextHeight = host.clientHeight;
+    if (nextWidth === 0 || nextHeight === 0) return;
+    const nextOverviewWidth = overview.clientWidth;
+    const nextOverviewHeight = overview.clientHeight;
+    const hostChanged = nextWidth !== width || nextHeight !== height;
+    const overviewChanged =
+      nextOverviewWidth !== lastOverviewWidth || nextOverviewHeight !== lastOverviewHeight;
+    if (!hostChanged && !overviewChanged) return;
+
+    const hadSize = width > 0 && height > 0;
+    const prevVertical = vertical;
+    const prevTiers = tiers;
+    const prevTrunk = trunk;
     const fitted = showsAll();
     const middle = ready ? scale.toTime(camera + freeAt(0.5)) : 0;
     measure();
-    findFit();
-    scale = createScale(points, Math.max(scale.zoom, fitZoom));
-    for (const card of cards.values()) card.place = '';
-    shown.clear();
-    if (fitted) fitNow();
-    else setView(scale.zoom, middle, freeAt(0.5));
-    relayout();
-    drawOverview();
+    if (hostChanged) {
+      findFit();
+      scale = createScale(points, Math.max(scale.zoom, fitZoom));
+      if (vertical !== prevVertical || tiers !== prevTiers || trunk !== prevTrunk) {
+        for (const card of cards.values()) card.place = '';
+        shown.clear();
+      }
+      if (fitted) fitNow();
+      else setView(scale.zoom, middle, freeAt(0.5));
+      relayout();
+    }
     if (domain) ready = true;
-    invalidate();
+
+    if (hadSize) {
+      resizing = true;
+      window.clearTimeout(resizeSettleTimer);
+      resizeSettleTimer = window.setTimeout(() => {
+        resizeSettleTimer = 0;
+        resizing = false;
+        drawOverview();
+        invalidate();
+      }, RESIZE_SETTLE_MS);
+    } else {
+      drawOverview();
+    }
+
+    if (ready) {
+      // Paint synchronously inside ResizeObserver so resizing the canvas backing store never
+      // leaves a transparent frame before the browser paints.
+      if (frame) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
+      tick(performance.now());
+    }
   }
 
   function makeRoom() {
@@ -1659,7 +1752,10 @@ export function createTimeline({
     drawOverview();
     invalidate();
   });
-  themes.observe(document.documentElement, { attributes: true });
+  themes.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ANALYTICS_THEME_ATTRIBUTES,
+  });
   readColors();
 
   return {
@@ -1742,6 +1838,7 @@ export function createTimeline({
     refreshCards(next?: TimelineLabels) {
       if (next) {
         labels = next;
+        coverageTextWidth.clear();
         backdrop.forgetTexts();
         for (const card of cards.values()) card.content = '';
         drawOverview();
@@ -1775,6 +1872,8 @@ export function createTimeline({
     destroy() {
       cancelAnimationFrame(frame);
       window.clearTimeout(needTimer);
+      window.clearTimeout(resizeSettleTimer);
+      backdrop.destroy();
       listeners.abort();
       observer.disconnect();
       coverSizes.disconnect();

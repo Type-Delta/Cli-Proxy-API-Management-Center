@@ -369,11 +369,21 @@ export function MainLayout() {
 
   // Keep floating header height available to sticky mobile elements and overlays.
   useLayoutEffect(() => {
+    let lastHeight = 0;
+    let frameId = 0;
     const updateHeaderHeight = () => {
       const height = headerRef.current?.offsetHeight;
-      if (height) {
+      if (height && height !== lastHeight) {
+        lastHeight = height;
         document.documentElement.style.setProperty('--header-height', `${height}px`);
       }
+    };
+    const scheduleHeaderHeight = () => {
+      if (frameId) return;
+      frameId = window.requestAnimationFrame(() => {
+        frameId = 0;
+        updateHeaderHeight();
+      });
     };
 
     updateHeaderHeight();
@@ -386,13 +396,14 @@ export function MainLayout() {
       resizeObserver.observe(headerRef.current);
     }
 
-    window.addEventListener('resize', updateHeaderHeight);
+    window.addEventListener('resize', scheduleHeaderHeight);
 
     return () => {
+      if (frameId) window.cancelAnimationFrame(frameId);
       if (resizeObserver) {
         resizeObserver.disconnect();
       }
-      window.removeEventListener('resize', updateHeaderHeight);
+      window.removeEventListener('resize', scheduleHeaderHeight);
     };
   }, []);
 
@@ -425,36 +436,55 @@ export function MainLayout() {
   }, [railTooltip]);
 
   // Keep the content center available to bottom overlays that align with the main area.
+  // Full-bleed canvas pages have no portaled floating action bars, so skipping root CSS variable
+  // writes there avoids invalidating styles across the entire document during sidebar/viewport resize.
   useLayoutEffect(() => {
+    if (isCanvasPage) {
+      document.documentElement.style.removeProperty('--content-center-x');
+      return;
+    }
+
+    let lastCenterX = Number.NaN;
+    let frameId = 0;
     const updateContentCenter = () => {
       const el = contentRef.current;
       if (!el) return;
       const rect = el.getBoundingClientRect();
       const centerX = rect.left + rect.width / 2;
+      if (centerX === lastCenterX) return;
+      lastCenterX = centerX;
       document.documentElement.style.setProperty('--content-center-x', `${centerX}px`);
+    };
+    const scheduleContentCenter = () => {
+      if (frameId) return;
+      frameId = window.requestAnimationFrame(() => {
+        frameId = 0;
+        updateContentCenter();
+      });
     };
 
     updateContentCenter();
 
     const resizeObserver =
       typeof ResizeObserver !== 'undefined' && contentRef.current
-        ? new ResizeObserver(updateContentCenter)
+        ? new ResizeObserver(scheduleContentCenter)
         : null;
 
     if (resizeObserver && contentRef.current) {
       resizeObserver.observe(contentRef.current);
     }
 
-    window.addEventListener('resize', updateContentCenter);
+    window.addEventListener('resize', scheduleContentCenter);
 
     return () => {
+      if (frameId) window.cancelAnimationFrame(frameId);
       if (resizeObserver) {
         resizeObserver.disconnect();
       }
-      window.removeEventListener('resize', updateContentCenter);
+      window.removeEventListener('resize', scheduleContentCenter);
       document.documentElement.style.removeProperty('--content-center-x');
     };
-  }, []);
+  }, [isCanvasPage]);
 
   const closeLanguageMenu = useCallback(() => setLanguageMenuOpen(false), []);
   const closeThemeMenu = useCallback(() => setThemeMenuOpen(false), []);

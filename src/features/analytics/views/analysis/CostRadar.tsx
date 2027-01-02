@@ -268,7 +268,7 @@ export function CostRadar({
 
   return (
     <div className={styles.radar} ref={hostRef}>
-      <AnalyticsChart option={option} height={size} ariaLabel={ariaLabel} />
+      <AnalyticsChart option={option} mergeUpdates height={size} ariaLabel={ariaLabel} />
     </div>
   );
 }

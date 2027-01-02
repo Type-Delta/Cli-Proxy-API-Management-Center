@@ -332,19 +332,33 @@ export const roundToTenth = (value: number) => Math.round(value * 10) / 10;
 /** One heatmap cell: the local day, and its continuous color intensity. */
 export type CalendarDatum = [string, number];
 
+const calendarDayFormats = new Map<string, Intl.DateTimeFormat>();
+
+const calendarDayFormat = (zone: string) => {
+  let format = calendarDayFormats.get(zone);
+  if (!format) {
+    if (calendarDayFormats.size >= 64) {
+      const oldest = calendarDayFormats.keys().next().value;
+      if (oldest !== undefined) calendarDayFormats.delete(oldest);
+    }
+    format = new Intl.DateTimeFormat('en-CA', {
+      timeZone: zone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    calendarDayFormats.set(zone, format);
+  }
+  return format;
+};
+
 /** A local YYYY-MM-DD key; the calendar coordinate matches cells to days by this string. */
 export const calendarDay = (bucket: Pick<ActivityBucket, 'start'>, zone?: string): string => {
   const date = new Date(bucket.start);
   if (Number.isNaN(date.getTime())) return '';
   // The server already emits bucket starts at local midnight, so reading the parts back in the
   // response zone recovers the calendar day the operator is looking at.
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: zone || 'UTC',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(date);
-  return parts;
+  return calendarDayFormat(zone || 'UTC').format(date);
 };
 
 /** Places calendar dates in Sunday-first columns, preserving gaps and year boundaries. */

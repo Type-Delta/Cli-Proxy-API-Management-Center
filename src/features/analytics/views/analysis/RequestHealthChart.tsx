@@ -203,6 +203,9 @@ export function RequestHealthChart({
         <>
           <AnalyticsChart
             option={option}
+            mergeUpdates
+            reveal="wipe"
+            revealKey={`${series?.model ?? OVERALL_KEY}:${data?.start ?? ''}:${data?.end ?? ''}`}
             height={CHART_HEIGHT}
             eventMarkers={{
               axis: { type: 'time' },

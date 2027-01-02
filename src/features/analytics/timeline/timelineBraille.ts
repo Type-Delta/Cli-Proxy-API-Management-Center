@@ -156,15 +156,20 @@ const reeds: Biome = (tall) => {
 /** Neighbours differ most in kind: curves, points, patches, level lines, uprights and so on. */
 export const BIOMES: Biome[] = [dunes, pines, clouds, sea, peaks, contours, reeds];
 
-/** Ordered dithering: thresholds of an 8 by 8 Bayer matrix. */
-function threshold(x: number, y: number): number {
+/** Ordered dithering: precomputed thresholds of an 8 by 8 Bayer matrix. */
+const BAYER_8X8 = Float32Array.from({ length: 64 }, (_, index) => {
+  const x = index & 7;
+  const y = index >> 3;
   let value = 0;
   for (let bit = 0; bit < 3; bit += 1) {
-    const [a, b] = [(x >> bit) & 1, (y >> bit) & 1];
+    const a = (x >> bit) & 1;
+    const b = (y >> bit) & 1;
     value = value * 4 + ((a ^ b) * 2 + b);
   }
   return (value + 0.5) / 64;
-}
+});
+
+const threshold = (x: number, y: number): number => BAYER_8X8[((y & 7) << 3) | (x & 7)];
 
 /** The bit of each dot in a braille character, by row and column. */
 const DOTS = [
@@ -204,6 +209,50 @@ export function eachDot(rows: string[], raise: (x: number, y: number) => void) {
         for (let x = 0; x < 2; x += 1) if (bits & DOTS[y][x]) raise(column * 2 + x, row * 4 + y);
     }
   });
+}
+
+/** Streams raised dots of one biome directly, avoiding intermediate braille string packing. */
+export function eachLandscapeDot(
+  biome: number,
+  rows: number,
+  raise: (x: number, y: number) => void
+) {
+  const tall = rows * 4;
+  if (tall <= 0) return;
+  const bright = BIOMES[biome](tall);
+  for (let y = 0; y < tall; y += 1) {
+    const clear = Math.min(1, Math.max(0, (y / tall - 0.08) * 7));
+    if (clear === 0) continue;
+    const rowOffset = (y & 7) << 3;
+    if (clear === 1) {
+      for (let x = 0; x < WIDE; x += 1) {
+        if (bright(x, y) > BAYER_8X8[rowOffset | (x & 7)]) raise(x, y);
+      }
+    } else {
+      for (let x = 0; x < WIDE; x += 1) {
+        if (bright(x, y) * clear > BAYER_8X8[rowOffset | (x & 7)]) raise(x, y);
+      }
+    }
+  }
+}
+
+/** Streams raised dots of giant lettering directly without intermediate braille string packing. */
+export function eachLetteringDot(
+  columns: number,
+  rows: number,
+  cover: (x: number, y: number) => number,
+  raise: (x: number, y: number) => void
+) {
+  const wide = columns * 2;
+  const tall = rows * 4;
+  if (wide <= 0 || tall <= 0) return;
+  for (let y = 0; y < tall; y += 1) {
+    const shade = 1.02 - (y / tall) * 0.5;
+    const rowOffset = (y & 7) << 3;
+    for (let x = 0; x < wide; x += 1) {
+      if (shade > BAYER_8X8[rowOffset | (x & 7)] && cover(x, y) >= 0.5) raise(x, y);
+    }
+  }
 }
 
 /** One biome, empty at the top where the page has its controls. */

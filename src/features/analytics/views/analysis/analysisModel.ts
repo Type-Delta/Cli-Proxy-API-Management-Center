@@ -144,6 +144,14 @@ const toHex = (rgb: number[]) =>
  */
 export const CELL_INK_CONTRAST = 5.2;
 
+const cellInkCache = new Map<string, string>();
+const MAX_CELL_INK_CACHE = 256;
+
+const quantizedLuminance = (r: number, g: number, b: number) =>
+  0.2126 * linear(Math.round(Math.min(1, Math.max(0, r)) * 255) / 255) +
+  0.7152 * linear(Math.round(Math.min(1, Math.max(0, g)) * 255) / 255) +
+  0.0722 * linear(Math.round(Math.min(1, Math.max(0, b)) * 255) / 255);
+
 /**
  * The label colour for a heatmap cell, derived from the cell's own fill.
  *
@@ -154,20 +162,35 @@ export const CELL_INK_CONTRAST = 5.2;
  * hue, and never a colour the ramp cannot support.
  */
 export function cellInk(fill: string) {
+  const cached = cellInkCache.get(fill);
+  if (cached) return cached;
   const rgb = parseHex(fill);
   if (!rgb) return '#000000';
-  const darker = tokenLuminance(fill) > 0.2;
+  const [r, g, b] = rgb;
+  const fillLum = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+  const darker = fillLum > 0.2;
   // `amount` walks the fill toward the extreme; contrast is monotonic in it, so bisect.
-  const shade = (amount: number) =>
-    toHex(rgb.map((value) => (darker ? value * (1 - amount) : value + (1 - value) * amount)));
   let low = 0;
   let high = 1;
   for (let step = 0; step < 16; step += 1) {
     const mid = (low + high) / 2;
-    if (contrastRatio(shade(mid), fill) >= CELL_INK_CONTRAST) high = mid;
+    const lum = darker
+      ? quantizedLuminance(r * (1 - mid), g * (1 - mid), b * (1 - mid))
+      : quantizedLuminance(r + (1 - r) * mid, g + (1 - g) * mid, b + (1 - b) * mid);
+    const ratio =
+      lum >= fillLum ? (lum + 0.05) / (fillLum + 0.05) : (fillLum + 0.05) / (lum + 0.05);
+    if (ratio >= CELL_INK_CONTRAST) high = mid;
     else low = mid;
   }
-  return shade(high);
+  const result = toHex(
+    rgb.map((value) => (darker ? value * (1 - high) : value + (1 - value) * high))
+  );
+  if (cellInkCache.size >= MAX_CELL_INK_CACHE) {
+    const oldest = cellInkCache.keys().next().value;
+    if (oldest !== undefined) cellInkCache.delete(oldest);
+  }
+  cellInkCache.set(fill, result);
+  return result;
 }
 
 /** The subset of an ECharts tooltip callback parameter the analysis panels read. */

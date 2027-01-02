@@ -6,6 +6,44 @@ export type AnalyticsFormattedValue = {
 };
 
 const DASH = '—';
+const MAX_CACHED_FORMATTERS = 128;
+
+const numberFormats = new Map<string, Intl.NumberFormat>();
+const dateTimeFormats = new Map<string, Intl.DateTimeFormat>();
+const relativeTimeFormats = new Map<string, Intl.RelativeTimeFormat>();
+
+function getCached<T>(cache: Map<string, T>, key: string, create: () => T): T {
+  const hit = cache.get(key);
+  if (hit) return hit;
+  if (cache.size >= MAX_CACHED_FORMATTERS) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  const value = create();
+  cache.set(key, value);
+  return value;
+}
+
+const getNumberFormat = (key: string, locale: string | undefined, options?: Intl.NumberFormatOptions) =>
+  getCached(numberFormats, `${locale ?? ''}|${key}`, () => new Intl.NumberFormat(locale, options));
+
+const getDateTimeFormat = (
+  key: string,
+  locale: string | undefined,
+  options?: Intl.DateTimeFormatOptions
+) =>
+  getCached(
+    dateTimeFormats,
+    `${locale ?? ''}|${key}`,
+    () => new Intl.DateTimeFormat(locale, options)
+  );
+
+const getRelativeTimeFormat = (locale: string | undefined) =>
+  getCached(
+    relativeTimeFormats,
+    locale ?? '',
+    () => new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
+  );
 
 const parseFiniteNumber = (value: number | string | null | undefined) => {
   if (value === null || value === undefined || value === '') return null;
@@ -14,7 +52,7 @@ const parseFiniteNumber = (value: number | string | null | undefined) => {
 };
 
 export const formatNumber = (value: number, locale?: string) =>
-  new Intl.NumberFormat(locale).format(value);
+  getNumberFormat('plain', locale).format(value);
 
 export function formatCostValue(
   value: number | string | null | undefined,
@@ -24,7 +62,7 @@ export function formatCostValue(
   if (amount === null) return { text: DASH };
   const fractionDigits = Math.abs(amount) > 0 && Math.abs(amount) < 0.01 ? 4 : 2;
   return {
-    text: new Intl.NumberFormat(locale, {
+    text: getNumberFormat(`usd:${fractionDigits}`, locale, {
       style: 'currency',
       currency: 'USD',
       minimumFractionDigits: fractionDigits,
@@ -49,7 +87,7 @@ export function formatCompactTokens(
     text:
       Math.abs(value) < 100_000
         ? exact
-        : new Intl.NumberFormat(locale, {
+        : getNumberFormat(roundDown ? 'compact:trunc' : 'compact', locale, {
             notation: 'compact',
             maximumFractionDigits: 1,
             ...(roundDown ? { roundingMode: 'trunc' } : {}),
@@ -61,7 +99,7 @@ export function formatCompactTokens(
 export function formatPercent(value: number | string | null | undefined, locale?: string) {
   const percent = parseFiniteNumber(value);
   if (percent === null) return DASH;
-  return new Intl.NumberFormat(locale, {
+  return getNumberFormat('percent', locale, {
     style: 'percent',
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
@@ -70,12 +108,13 @@ export function formatPercent(value: number | string | null | undefined, locale?
 
 export function formatDuration(milliseconds: number, locale?: string) {
   if (!Number.isFinite(milliseconds)) return DASH;
-  const value = Math.abs(milliseconds) >= 1000 ? milliseconds / 1000 : milliseconds;
-  return new Intl.NumberFormat(locale, {
+  const seconds = Math.abs(milliseconds) >= 1000;
+  const value = seconds ? milliseconds / 1000 : milliseconds;
+  return getNumberFormat(seconds ? 'dur:s' : 'dur:ms', locale, {
     style: 'unit',
-    unit: Math.abs(milliseconds) >= 1000 ? 'second' : 'millisecond',
+    unit: seconds ? 'second' : 'millisecond',
     unitDisplay: 'short',
-    maximumFractionDigits: Math.abs(milliseconds) >= 1000 ? 1 : 0,
+    maximumFractionDigits: seconds ? 1 : 0,
   }).format(value);
 }
 
@@ -91,7 +130,7 @@ export function formatAccumulatedDuration(milliseconds: number, locale?: string)
     ['millisecond', 1],
   ] as const;
   const [unit, divisor] = units.find(([, threshold]) => milliseconds >= threshold) ?? units[5];
-  return new Intl.NumberFormat(locale, {
+  return getNumberFormat(`acc:${unit}`, locale, {
     style: 'unit',
     unit,
     unitDisplay: 'short',
@@ -103,7 +142,7 @@ export function formatAccumulatedDuration(milliseconds: number, locale?: string)
 export function formatSplitDuration(milliseconds: number, locale?: string) {
   if (!Number.isFinite(milliseconds) || milliseconds < 0) return DASH;
   const format = (value: number, unit: Intl.NumberFormatOptions['unit']) =>
-    new Intl.NumberFormat(locale, {
+    getNumberFormat(`split:${unit ?? ''}`, locale, {
       style: 'unit',
       unit,
       unitDisplay: 'narrow',
@@ -134,9 +173,11 @@ const asDate = (value: Date | string | number) => {
 export function formatDateTime(value: Date | string | number, locale?: string, timeZone?: string) {
   const date = asDate(value);
   return date
-    ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(
-        date
-      )
+    ? getDateTimeFormat(`dt:${timeZone ?? ''}`, locale, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+        timeZone,
+      }).format(date)
     : DASH;
 }
 
@@ -148,17 +189,25 @@ export function formatDateTimeRange(
   timeZone?: string,
   dateOnly = false
 ) {
-  const format = new Intl.DateTimeFormat(locale, {
-    dateStyle: 'medium',
-    ...(dateOnly ? { timeZone: 'UTC' } : { timeStyle: 'short', timeZone }),
-  }) as Intl.DateTimeFormat & { formatRange: (from: number, to: number) => string };
+  const format = getDateTimeFormat(
+    dateOnly ? 'range:date' : `range:dt:${timeZone ?? ''}`,
+    locale,
+    {
+      dateStyle: 'medium',
+      ...(dateOnly ? { timeZone: 'UTC' } : { timeStyle: 'short', timeZone }),
+    }
+  ) as Intl.DateTimeFormat & { formatRange: (from: number, to: number) => string };
   return format.formatRange(from, to);
 }
 
 export function formatTime(value: Date | string | number, locale?: string, timeZone?: string) {
   const date = asDate(value);
   return date
-    ? new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', timeZone }).format(date)
+    ? getDateTimeFormat(`time:${timeZone ?? ''}`, locale, {
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone,
+      }).format(date)
     : DASH;
 }
 
@@ -178,7 +227,7 @@ export function formatRelativeDate(
       : absoluteSeconds < 86400
         ? [Math.round(deltaSeconds / 3600), 'hour']
         : [Math.round(deltaSeconds / 86400), 'day'];
-  return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(amount, unit);
+  return getRelativeTimeFormat(locale).format(amount, unit);
 }
 
 const readableEnumFallback = (value: string) => {

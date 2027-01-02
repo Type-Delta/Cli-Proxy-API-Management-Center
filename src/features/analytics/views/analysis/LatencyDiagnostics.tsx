@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EmptyState } from '@/components/ui/EmptyState';
 import type { AnalysisLatency } from '@/types';
@@ -23,6 +23,7 @@ import {
   type TimingMetricKey,
   type TimingMode,
 } from './analysisModel';
+import type { AnalyticsPalette } from '../../components/chartTheme';
 import { useAnalysisPalette } from './useAnalysisPalette';
 import styles from './Analysis.module.scss';
 
@@ -91,6 +92,80 @@ function useLatencyRadarValues(targets: readonly (number | null)[], visible: boo
   return values;
 }
 
+/** Isolates the radar's per-frame rAF state so animating it never re-renders the scatter plot. */
+function LatencyTimingRadar({
+  metrics,
+  mode,
+  labels,
+  unavailableLabel,
+  palette,
+  locale,
+  ariaLabel,
+  description,
+}: {
+  metrics: ReturnType<typeof resolveTimingMetrics>;
+  mode: TimingMode;
+  labels: Record<TimingMetricKey, string>;
+  unavailableLabel: string;
+  palette: AnalyticsPalette;
+  locale?: string;
+  ariaLabel: string;
+  description: ReactNode;
+}) {
+  const transitionLayer = usePageTransitionLayer();
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [intersecting, setIntersecting] = useState(false);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    if (typeof IntersectionObserver !== 'function') {
+      setIntersecting(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => setIntersecting(entries.some((entry) => entry.isIntersecting)),
+      { threshold: 0.1 }
+    );
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, []);
+
+  const visible =
+    intersecting &&
+    (transitionLayer === null || (transitionLayer.isCurrentLayer && !transitionLayer.isAnimating));
+  const targets = useMemo(
+    () => TIMING_METRIC_KEYS.map((key) => timingMetricValue(metrics, key, mode)),
+    [metrics, mode]
+  );
+  const radarValues = useLatencyRadarValues(targets, visible);
+  const radarOption = useMemo(
+    () =>
+      latencyRadarOption({
+        metrics,
+        mode,
+        labels,
+        unavailableLabel,
+        palette,
+        animatedValues: radarValues,
+        formatDuration: (value) => formatDuration(value, locale),
+      }),
+    [labels, locale, metrics, mode, palette, radarValues, unavailableLabel]
+  );
+
+  return (
+    <div className={styles.latencyRadar} ref={hostRef}>
+      <AnalyticsChart
+        option={radarOption}
+        mergeUpdates
+        height={ANALYSIS_CHART_HEIGHT}
+        ariaLabel={ariaLabel}
+        description={description}
+      />
+    </div>
+  );
+}
+
 export function LatencyDiagnostics({
   section,
   loading,
@@ -110,10 +185,7 @@ export function LatencyDiagnostics({
 }) {
   const { t } = useTranslation();
   const palette = useAnalysisPalette();
-  const transitionLayer = usePageTransitionLayer();
   const [mode, setMode] = useState<TimingMode>('p95');
-  const radarHostRef = useRef<HTMLDivElement>(null);
-  const [radarIntersecting, setRadarIntersecting] = useState(false);
   const presentation = useMemo(() => resolveLatencyPresentation(section ?? null), [section]);
   const metrics = useMemo(() => resolveTimingMetrics(section ?? null), [section]);
   const samples = presentation.samples;
@@ -130,11 +202,15 @@ export function LatencyDiagnostics({
     defaultValue: 'Provider latency',
   });
   const unavailableLabel = t('analytics.analysis.unavailable', { defaultValue: 'Unavailable' });
+  const p95Label = t('analytics.analysis.p95', { defaultValue: 'p95' });
+  const maxLabel = t('analytics.analysis.maximum', { defaultValue: 'max' });
+  const medianLabel = t('analytics.analysis.median', { defaultValue: 'median' });
   const modeLabels: Record<TimingMode, string> = {
-    p95: t('analytics.analysis.p95', { defaultValue: 'p95' }),
-    max: t('analytics.analysis.maximum', { defaultValue: 'max' }),
-    median: t('analytics.analysis.median', { defaultValue: 'median' }),
+    p95: p95Label,
+    max: maxLabel,
+    median: medianLabel,
   };
+  const modeLabel = mode === 'p95' ? p95Label : mode === 'max' ? maxLabel : medianLabel;
   const timingValue = (key: TimingMetricKey) => {
     return timingMetricValue(metrics, key, mode);
   };
@@ -195,72 +271,61 @@ export function LatencyDiagnostics({
       }),
     },
   } satisfies Record<TimingMetricKey | 'samples', { definition: string; calculation: string }>;
-  const radarLabels: Record<TimingMetricKey, string> = {
-    e2e: e2eLabel,
-    latency: latencyLabel,
-    ttft: ttftLabel,
-    generation: generationLabel,
-    provider_latency: providerLatencyLabel,
-  };
+  const radarLabels = useMemo<Record<TimingMetricKey, string>>(
+    () => ({
+      e2e: e2eLabel,
+      latency: latencyLabel,
+      ttft: ttftLabel,
+      generation: generationLabel,
+      provider_latency: providerLatencyLabel,
+    }),
+    [e2eLabel, generationLabel, latencyLabel, providerLatencyLabel, ttftLabel]
+  );
   const markerTtft = timingValue('ttft');
   const markerE2e = timingValue('e2e');
   const hasTimingMetrics = Boolean(
     metrics && TIMING_METRIC_KEYS.some((key) => timingMetricValue(metrics, key, mode) != null)
   );
-  const hasRadar =
-    presentation.state !== 'unsupported' &&
-    presentation.state !== 'missing' &&
-    (presentation.state === 'ready' || hasTimingMetrics);
-  const radarVisible =
-    hasRadar &&
-    radarIntersecting &&
-    (transitionLayer === null || (transitionLayer.isCurrentLayer && !transitionLayer.isAnimating));
-
-  useEffect(() => {
-    if (!hasRadar) return;
-    const host = radarHostRef.current;
-    if (!host) return;
-    if (typeof IntersectionObserver !== 'function') {
-      setRadarIntersecting(true);
-      return;
-    }
-    const observer = new IntersectionObserver(
-      (entries) => setRadarIntersecting(entries.some((entry) => entry.isIntersecting)),
-      { threshold: 0.1 }
-    );
-    observer.observe(host);
-    return () => observer.disconnect();
-  }, [hasRadar]);
-
-  const radarValues = useLatencyRadarValues(
-    TIMING_METRIC_KEYS.map((key) => timingValue(key)),
-    radarVisible
+  const succeededLabel = t('analytics.overview.succeeded', { defaultValue: 'Succeeded' });
+  const failedLabel = t('analytics.failures', { defaultValue: 'Failures' });
+  const p95TtftLabel = `${modeLabel} ${ttftLabel}`;
+  const p95LatencyLabel = `${modeLabel} ${e2eLabel}`;
+  const p95Ttft = section?.p95_ttft_ms;
+  const p95Latency = section?.p95_latency_ms;
+  const option = useMemo(
+    () =>
+      latencyOption({
+        samples,
+        p95Ttft,
+        p95Latency,
+        markerTtft,
+        markerLatency: markerE2e,
+        palette,
+        succeededLabel,
+        failedLabel,
+        ttftLabel,
+        latencyLabel: e2eLabel,
+        p95TtftLabel,
+        p95LatencyLabel,
+        formatDuration: (value) => formatDuration(value, locale),
+        formatTimestamp: (value) => formatDateTime(value, locale),
+      }),
+    [
+      e2eLabel,
+      failedLabel,
+      locale,
+      markerE2e,
+      markerTtft,
+      p95Latency,
+      p95LatencyLabel,
+      p95Ttft,
+      p95TtftLabel,
+      palette,
+      samples,
+      succeededLabel,
+      ttftLabel,
+    ]
   );
-  const option = latencyOption({
-    samples,
-    p95Ttft: section?.p95_ttft_ms,
-    p95Latency: section?.p95_latency_ms,
-    markerTtft,
-    markerLatency: markerE2e,
-    palette,
-    succeededLabel: t('analytics.overview.succeeded', { defaultValue: 'Succeeded' }),
-    failedLabel: t('analytics.failures', { defaultValue: 'Failures' }),
-    ttftLabel,
-    latencyLabel: e2eLabel,
-    p95TtftLabel: `${modeLabels[mode]} ${ttftLabel}`,
-    p95LatencyLabel: `${modeLabels[mode]} ${e2eLabel}`,
-    formatDuration: (value) => formatDuration(value, locale),
-    formatTimestamp: (value) => formatDateTime(value, locale),
-  });
-  const radarOption = latencyRadarOption({
-    metrics,
-    mode,
-    labels: radarLabels,
-    unavailableLabel,
-    palette,
-    animatedValues: radarValues,
-    formatDuration: (value) => formatDuration(value, locale),
-  });
   const hasSpecialState = presentation.state === 'unsupported' || presentation.state === 'missing';
   const chartLabel = t('analytics.analysis.e2e_latency_chart_summary', {
     defaultValue:
@@ -389,6 +454,9 @@ export function LatencyDiagnostics({
                   <div className={styles.latencyPlot}>
                     <AnalyticsChart
                       option={option}
+                      mergeUpdates
+                      reveal="fade"
+                      revealKey={`${mode}:${samples.length}:${samples[0]?.requested_at ?? ''}:${samples[samples.length - 1]?.requested_at ?? ''}`}
                       height={ANALYSIS_CHART_HEIGHT}
                       ariaLabel={chartLabel}
                       // The scatter's numbers are already in the page twice — the percentile tiles
@@ -407,22 +475,24 @@ export function LatencyDiagnostics({
                     })}
                   </div>
                 )}
-                <div className={styles.latencyRadar} ref={radarHostRef}>
-                  <AnalyticsChart
-                    option={radarOption}
-                    height={ANALYSIS_CHART_HEIGHT}
-                    ariaLabel={t('analytics.analysis.timing_radar_summary', {
-                      defaultValue:
-                        '{{mode}} timing comparison for E2E latency, latency, TTFT, generation, and provider latency',
-                      mode: modeLabels[mode],
-                    })}
-                    description={
-                      <p>
-                        {stats.map((stat) => `${stat.label} ${formatStatValue(stat)}`).join(', ')}
-                      </p>
-                    }
-                  />
-                </div>
+                <LatencyTimingRadar
+                  metrics={metrics}
+                  mode={mode}
+                  labels={radarLabels}
+                  unavailableLabel={unavailableLabel}
+                  palette={palette}
+                  locale={locale}
+                  ariaLabel={t('analytics.analysis.timing_radar_summary', {
+                    defaultValue:
+                      '{{mode}} timing comparison for E2E latency, latency, TTFT, generation, and provider latency',
+                    mode: modeLabels[mode],
+                  })}
+                  description={
+                    <p>
+                      {stats.map((stat) => `${stat.label} ${formatStatValue(stat)}`).join(', ')}
+                    </p>
+                  }
+                />
               </div>
               <p className={styles.latencyCoverage}>
                 {t('analytics.analysis.timing_coverage', {

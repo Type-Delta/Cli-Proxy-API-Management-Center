@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AnalysisKeyModelMatrix, AnalyticsKey } from '@/types';
 import { AnalyticsChart } from '../../components/AnalyticsChart';
@@ -98,27 +98,36 @@ export function KeyModelHeatmap({
     return () => window.removeEventListener('resize', update);
   }, []);
 
-  useEffect(() => {
+  const hasMatrix = matrix !== null;
+  useLayoutEffect(() => {
     const host = chartWrapRef.current;
     if (!host) return;
-    setChartWidth(host.clientWidth);
-    const resize = new ResizeObserver(() => setChartWidth(host.clientWidth));
+    const syncWidth = () => {
+      const next = host.clientWidth;
+      if (next > 0) setChartWidth((prev) => (prev === next ? prev : next));
+    };
+    syncWidth();
+    const resize = new ResizeObserver(syncWidth);
     resize.observe(host);
     return () => resize.disconnect();
-  }, [matrix]);
+  }, [hasMatrix]);
 
   const option = useMemo(() => {
     if (!matrix) return {};
-    const cells = matrix.rows.flatMap((row, keyIndex) =>
-      visibleModels.map((model, modelIndex) => {
-        const cell = row.cells.find((entry) => entry.model === model)?.value;
+    const cellsByRow = matrix.rows.map(
+      (row) => new Map(row.cells.map((entry) => [entry.model, entry.value]))
+    );
+    const cells = matrix.rows.flatMap((_, keyIndex) => {
+      const rowMap = cellsByRow[keyIndex];
+      return visibleModels.map((model, modelIndex) => {
+        const cell = rowMap?.get(model);
         return [modelIndex, keyIndex, heatmapCellMetricValue(cell, metric)] as [
           number,
           number,
           number | null,
         ];
-      })
-    );
+      });
+    });
     // Scale to the rendered cells so hidden columns never stretch the color range.
     const maxValue = cells.reduce((maximum, [, , value]) => Math.max(maximum, value ?? 0), 0);
     return keyModelHeatmapOption({
@@ -143,7 +152,7 @@ export function KeyModelHeatmap({
           : 96,
       tooltip: (modelIndex, keyIndex) => {
         const model = visibleModels[modelIndex] ?? '';
-        const value = matrix.rows[keyIndex]?.cells.find((cell) => cell.model === model)?.value;
+        const value = cellsByRow[keyIndex]?.get(model);
         const metricValue = heatmapCellMetricValue(value, metric);
         return {
           header: `${keyTooltipLabel(matrix.keys[keyIndex] ?? '')} / ${model}`,
@@ -261,6 +270,9 @@ export function KeyModelHeatmap({
             <div ref={chartWrapRef} className={styles.heatmapChart}>
               <AnalyticsChart
                 option={option}
+                mergeUpdates
+                reveal="fade"
+                revealKey={`${metric}:${matrix.keys.length}:${visibleModels.length}:${matrix.maxTokens}`}
                 height={heatmapChartHeight(matrix.rows.length)}
                 ariaLabel={t('analytics.analysis.heatmap_chart_summary', {
                   defaultValue: '{{keys}} API keys across {{models}} models by {{metric}}',

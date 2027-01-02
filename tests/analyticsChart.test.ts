@@ -1,7 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { AnalyticsChart } from '@/features/analytics/components/AnalyticsChart';
+import { graphic } from 'echarts/core';
+import {
+  AnalyticsChart,
+  resolveChartCssVars,
+} from '@/features/analytics/components/AnalyticsChart';
 import {
   analyticsThemeName,
   axisTooltipFormatter,
@@ -84,6 +88,65 @@ describe('AnalyticsChart', () => {
     expect(markup).toContain('empty-state');
     expect(markup).toContain('No usage yet');
     expect(markup).not.toContain('role="img"');
+  });
+
+  test('resolves CSS custom properties for CanvasRenderer copy-on-write without touching instances', () => {
+    const vars: Record<string, string> = {
+      '--viz-success': '#10b981',
+      '--amber-color': '#f59e0b',
+    };
+    const readVar = (name: string) => vars[name] ?? '';
+    const gradient = new graphic.LinearGradient(0, 0, 1, 0, [
+      { offset: 0, color: '#000000' },
+      { offset: 1, color: '#ffffff' },
+    ]);
+    const formatter = () => 'ok';
+
+    const plainOption = {
+      series: [{ type: 'line', lineStyle: { color: '#123456' }, itemStyle: { color: gradient } }],
+      tooltip: { formatter },
+    };
+    // No CSS vars -> exact same reference returned without cloning.
+    expect(resolveChartCssVars(plainOption, readVar)).toBe(plainOption);
+
+    const varOption = {
+      series: [
+        {
+          type: 'line',
+          lineStyle: { color: 'var(--viz-success)' },
+          areaStyle: { color: 'var(--missing-token, #aabbcc)' },
+          itemStyle: { color: gradient },
+        },
+        {
+          type: 'bar',
+          itemStyle: { color: 'var(--amber-color)' },
+        },
+      ],
+      tooltip: { formatter },
+    };
+    const resolved = resolveChartCssVars(varOption, readVar);
+    expect(resolved).not.toBe(varOption);
+    expect(resolved.series[0].lineStyle?.color).toBe('#10b981');
+    expect(resolved.series[0].areaStyle?.color).toBe('#aabbcc');
+    expect(resolved.series[0].itemStyle.color).toBe(gradient);
+    expect(resolved.series[1].itemStyle.color).toBe('#f59e0b');
+    expect(resolved.tooltip.formatter).toBe(formatter);
+  });
+
+  test('propagates reveal delay custom property when compositor reveal is configured', () => {
+    const markup = renderToStaticMarkup(
+      createElement(AnalyticsChart, {
+        option,
+        reveal: 'wipe',
+        revealDelay: 200,
+        revealKey: '30d',
+        height: 50,
+        ariaLabel: 'Sparkline',
+        focusable: false,
+      })
+    );
+    expect(markup).toContain('--analytics-chart-reveal-delay:200ms');
+    expect(markup).toContain('--analytics-chart-height:50px');
   });
 });
 

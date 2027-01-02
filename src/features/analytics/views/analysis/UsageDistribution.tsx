@@ -294,6 +294,8 @@ export function UsageDistribution({
         <AnalyticsChart
           option={option}
           mergeUpdates
+          reveal="wipe"
+          revealKey={`${active}:${rows.length}:${rows[0]?.value ?? ''}:${rows[0]?.tokens.total ?? 0}`}
           height={distributionChartHeight(
             Math.max(...ANALYSIS_DISTRIBUTIONS.map((dimension) => dimensionRows[dimension].length))
           )}

@@ -33,10 +33,17 @@ import styles from './Overview.module.scss';
  * read back as UTC — formatting the bucket's instant in the browser zone would slide the label
  * onto the neighbouring day for anyone not sitting in the range's zone.
  */
-const formatDay = (day: string, locale?: string) =>
-  new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(
-    new Date(`${day}T00:00:00Z`)
-  );
+const dayFormats = new Map<string, Intl.DateTimeFormat>();
+
+const formatDay = (day: string, locale?: string) => {
+  const key = locale ?? '';
+  let format = dayFormats.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
+    dayFormats.set(key, format);
+  }
+  return format.format(new Date(`${day}T00:00:00Z`));
+};
 
 type ColorRamp = readonly (readonly [color: string, stop: number])[];
 
@@ -356,8 +363,14 @@ function YearHeatmap({
     };
   }, [availableWidth, hasActivity, pageVisible, windowed.cells]);
 
-  const monthFormat = new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' });
-  const weekdayFormat = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' });
+  const monthFormat = useMemo(
+    () => new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' }),
+    [locale]
+  );
+  const weekdayFormat = useMemo(
+    () => new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }),
+    [locale]
+  );
 
   const empty = t('analytics.overview.no_activity_title', {
     defaultValue: 'No activity in this window',
@@ -385,7 +398,30 @@ function YearHeatmap({
           ))}
         </div>
         <div className={styles.heatmapScroller} ref={scrollerRef}>
-          <div className={styles.heatmapChart} role="img" aria-label={summaryLabel} tabIndex={0}>
+          <div
+            className={styles.heatmapChart}
+            role="img"
+            aria-label={summaryLabel}
+            tabIndex={0}
+            onPointerMove={(event) => {
+              const target = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+                '[data-day]'
+              );
+              const day = target?.dataset.day;
+              const bucket = day ? byDay.get(day) : undefined;
+              if (day && bucket) {
+                setHover({
+                  content: tooltip(bucket, day),
+                  x: event.clientX,
+                  y: event.clientY,
+                  visible: true,
+                });
+              }
+            }}
+            onPointerLeave={() =>
+              setHover((previous) => (previous ? { ...previous, visible: false } : null))
+            }
+          >
             {windowed.cells
               .filter((cell, index) => {
                 if (cell.column >= windowed.columnCount - 2) return false;
@@ -403,42 +439,26 @@ function YearHeatmap({
                   {monthFormat.format(new Date(`${cell.day}T00:00:00Z`))}
                 </span>
               ))}
-            {windowed.cells.map((cell) => {
-              const bucket = byDay.get(cell.day);
-
-              return (
-                <span
-                  key={`${cell.day}-${rippleRun ?? 'settled'}`}
-                  data-day={cell.day}
-                  data-ripple={
-                    rippleRun === null ? 'pending' : rippleCells.has(cell.day) ? 'true' : undefined
-                  }
-                  className={`${styles.legendCell} ${styles.activityCell} ${
-                    cell.column === windowed.columnCount - 1 ? styles.activityCellEnd : ''
-                  }`}
-                  style={
-                    {
-                      gridRow: cell.row + 2,
-                      gridColumn: cell.column + 1,
-                      '--activity-ripple-delay': `${activityRippleDelay(cell)}ms`,
-                      background: mixRamp(ramp, cell.intensity),
-                    } as CSSProperties
-                  }
-                  onPointerMove={(event) => {
-                    if (bucket)
-                      setHover({
-                        content: tooltip(bucket, cell.day),
-                        x: event.clientX,
-                        y: event.clientY,
-                        visible: true,
-                      });
-                  }}
-                  onPointerLeave={() =>
-                    setHover((previous) => (previous ? { ...previous, visible: false } : null))
-                  }
-                />
-              );
-            })}
+            {windowed.cells.map((cell) => (
+              <span
+                key={cell.day}
+                data-day={cell.day}
+                data-ripple={
+                  rippleRun === null ? 'pending' : rippleCells.has(cell.day) ? 'true' : undefined
+                }
+                className={`${styles.legendCell} ${styles.activityCell} ${
+                  cell.column === windowed.columnCount - 1 ? styles.activityCellEnd : ''
+                }`}
+                style={
+                  {
+                    gridRow: cell.row + 2,
+                    gridColumn: cell.column + 1,
+                    '--activity-ripple-delay': `${activityRippleDelay(cell)}ms`,
+                    background: mixRamp(ramp, cell.intensity),
+                  } as CSSProperties
+                }
+              />
+            ))}
           </div>
           <div className={styles.srOnly}>
             <MonthTable caption={tableCaption} summary={summary} locale={locale} />
@@ -494,24 +514,37 @@ export function ActivityHeatmaps({
 }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage;
-  const buckets = activity?.buckets ?? [];
+  const buckets = useMemo(() => activity?.buckets ?? [], [activity?.buckets]);
   const zone = activity?.zone;
-  const tokenIntensities = tokenActivityIntensities(buckets.map((bucket) => bucket.total_tokens));
-  const healthIntensities = requestHealthIntensities(buckets);
-  const totals = buckets.reduce(
-    (result, bucket) => ({
-      tokens: result.tokens + bucket.total_tokens,
-      input: result.input + bucket.input_tokens,
-      output: result.output + bucket.output_tokens,
-      succeeded: result.succeeded + bucket.succeeded,
-      failed: result.failed + bucket.failed,
-      healthFailed: result.healthFailed + (bucket.health_failed ?? bucket.failed),
-    }),
-    { tokens: 0, input: 0, output: 0, succeeded: 0, failed: 0, healthFailed: 0 }
+  const tokenIntensities = useMemo(
+    () => tokenActivityIntensities(buckets.map((bucket) => bucket.total_tokens)),
+    [buckets]
+  );
+  const healthIntensities = useMemo(() => requestHealthIntensities(buckets), [buckets]);
+  const totals = useMemo(
+    () =>
+      buckets.reduce(
+        (result, bucket) => ({
+          tokens: result.tokens + bucket.total_tokens,
+          input: result.input + bucket.input_tokens,
+          output: result.output + bucket.output_tokens,
+          succeeded: result.succeeded + bucket.succeeded,
+          failed: result.failed + bucket.failed,
+          healthFailed: result.healthFailed + (bucket.health_failed ?? bucket.failed),
+        }),
+        { tokens: 0, input: 0, output: 0, succeeded: 0, failed: 0, healthFailed: 0 }
+      ),
+    [buckets]
   );
   const successRate = healthSuccessPercent(totals.succeeded, totals.failed, totals.healthFailed);
-  const tokenSummary = summarizeActivityYear(buckets, (bucket) => bucket.total_tokens, zone);
-  const healthSummary = summarizeActivityYear(buckets, (bucket) => bucket.requests, zone);
+  const tokenSummary = useMemo(
+    () => summarizeActivityYear(buckets, (bucket) => bucket.total_tokens, zone),
+    [buckets, zone]
+  );
+  const healthSummary = useMemo(
+    () => summarizeActivityYear(buckets, (bucket) => bucket.requests, zone),
+    [buckets, zone]
+  );
 
   // The tooltip carries the same per-bucket lines the readout used to show, as a panel on the
   // cell; the row markup matches the shared axis tooltip so both panels read alike.

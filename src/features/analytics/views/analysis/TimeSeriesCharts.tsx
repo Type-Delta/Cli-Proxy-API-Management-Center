@@ -113,6 +113,25 @@ export function TokenUsageChart({
     [costLabel, hiddenSeries, locale, palette, points, requestsLabel, t]
   );
 
+  const accessibleDescription = useMemo(
+    () => (
+      <ul>
+        {points.map((point) => (
+          <li key={point.start}>
+            {formatDateTime(point.start, locale)}:{' '}
+            {TOKEN_CATEGORY_KEYS.map(
+              (key) => `${labels[key]} ${formatNumber(point.categories[key], locale)}`
+            ).join(', ')}
+            , {requestsLabel} {formatNumber(point.requests, locale)}, {costLabel}{' '}
+            {formatCostValue(point.knownCost, locale).text}
+          </li>
+        ))}
+      </ul>
+    ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- labels are derived from t/locale.
+    [costLabel, locale, points, requestsLabel, t]
+  );
+
   return (
     <AnalysisCard
       title={t('analytics.analysis.token_usage_title', { defaultValue: 'Token Usage Over Time' })}
@@ -159,6 +178,8 @@ export function TokenUsageChart({
       <AnalyticsChart
         option={option}
         mergeUpdates
+        reveal="wipe"
+        revealKey={`${points.length}:${points[0]?.start ?? ''}:${points[points.length - 1]?.start ?? ''}`}
         eventMarkers={{
           axis: { type: 'category', categories: points.map((point) => point.start), end },
           events: timeline.events,
@@ -169,20 +190,8 @@ export function TokenUsageChart({
             '{{count}} time buckets of classified and unclassified token usage, requests, and known cost',
           count: points.length,
         })}
-      >
-        <ul>
-          {points.map((point) => (
-            <li key={point.start}>
-              {formatDateTime(point.start, locale)}:{' '}
-              {TOKEN_CATEGORY_KEYS.map(
-                (key) => `${labels[key]} ${formatNumber(point.categories[key], locale)}`
-              ).join(', ')}
-              , {requestsLabel} {formatNumber(point.requests, locale)}, {costLabel}{' '}
-              {formatCostValue(point.knownCost, locale).text}
-            </li>
-          ))}
-        </ul>
-      </AnalyticsChart>
+        description={accessibleDescription}
+      />
     </AnalysisCard>
   );
 }
@@ -350,6 +359,9 @@ export function TopModelsChart({
       <div className={styles.topModelsLayout}>
         <AnalyticsChart
           option={option}
+          mergeUpdates
+          reveal="wipe"
+          revealKey={`${metric}:${buckets.length}:${buckets[0] ?? ''}:${buckets[buckets.length - 1] ?? ''}`}
           eventMarkers={{
             axis: { type: 'category', categories: buckets, end },
             events: timeline.events,
