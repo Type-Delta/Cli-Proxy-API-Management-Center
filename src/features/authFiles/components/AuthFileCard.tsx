@@ -243,7 +243,10 @@ export function AuthFileCard(props: AuthFileCardProps) {
       )}
       {(() => {
         const loadStatus = readLoadLimitStatus(file as unknown as Record<string, unknown>);
-        return loadStatus.inFlight !== null || loadStatus.effectiveLimit !== null ? (
+        return loadStatus.inFlight !== null ||
+          loadStatus.effectiveLimit !== null ||
+          loadStatus.rpmUsed !== null ||
+          loadStatus.rpmEffectiveLimit !== null ? (
           <LoadLimitStatusFromFile
             file={file as unknown as Record<string, unknown>}
             files={loadPoolMembers as unknown as Record<string, unknown>[]}

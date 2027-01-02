@@ -24,7 +24,11 @@ import { MAX_CREDENTIAL_WEIGHT } from '@/utils/credentialWeight';
 import { quotaReserveProviderType } from '@/features/quota/quotaReserve';
 import { QuotaReserveEditor } from '@/features/quota/components/QuotaReserveEditor';
 import { LoadLimitEditor } from '@/features/quota/components/LoadLimitEditor';
-import { countLoadPoolMembers, readLoadLimitStatus } from '@/features/quota/loadLimit';
+import {
+  countLoadPoolMembers,
+  countRpmPoolMembers,
+  readLoadLimitStatus,
+} from '@/features/quota/loadLimit';
 import { LoadLimitStatus } from './LoadLimitStatus';
 import { AuthFileExcludedModelsField } from './AuthFileExcludedModelsField';
 import { AuthFilePolicyFields } from './AuthFilePolicyFields';
@@ -141,6 +145,9 @@ export function AuthFileDetailsSheet(props: AuthFileDetailsSheetProps) {
   );
   const loadPoolMemberCount = initialFileInfo
     ? countLoadPoolMembers(initialFileInfo, loadPoolMembers as unknown as Record<string, unknown>[])
+    : 1;
+  const rpmPoolMemberCount = initialFileInfo
+    ? countRpmPoolMembers(initialFileInfo, loadPoolMembers as unknown as Record<string, unknown>[])
     : 1;
   const invalidContentPreview = editor?.invalidContentPreview ?? '';
   const displayInfoText = useMemo(() => {
@@ -420,7 +427,9 @@ export function AuthFileDetailsSheet(props: AuthFileDetailsSheetProps) {
                       <SheetSection title={t('auth_files.section_limits')}>
                         {initialLoadStatus &&
                         (initialLoadStatus.inFlight !== null ||
-                          initialLoadStatus.effectiveLimit !== null) ? (
+                          initialLoadStatus.effectiveLimit !== null ||
+                          initialLoadStatus.rpmUsed !== null ||
+                          initialLoadStatus.rpmEffectiveLimit !== null) ? (
                           <LoadLimitStatus
                             file={{
                               type: editor?.providerKey,
@@ -429,15 +438,22 @@ export function AuthFileDetailsSheet(props: AuthFileDetailsSheetProps) {
                             }}
                             status={initialLoadStatus}
                             poolMemberCount={loadPoolMemberCount}
+                            rpmPoolMemberCount={rpmPoolMemberCount}
                           />
                         ) : null}
                         <LoadLimitEditor
                           providerKey={editor.providerKey}
                           tier={editor.json?.tier}
                           value={editor.loadLimit === '' ? null : Number(editor.loadLimit)}
+                          rpmValue={
+                            editor.loadLimitRpm === '' ? null : Number(editor.loadLimitRpm)
+                          }
                           disabled={disableControls || editor.saving}
                           onChange={(value) =>
                             onChange('loadLimit', value === null ? '' : String(value))
+                          }
+                          onRpmChange={(value) =>
+                            onChange('loadLimitRpm', value === null ? '' : String(value))
                           }
                         />
                         {quotaReserveProviderType(editor.providerKey) && (

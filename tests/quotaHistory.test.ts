@@ -407,3 +407,42 @@ test('drops an invented refill after the stale refill grace period', () => {
     [start + 3 * hour, null],
   ]);
 });
+
+test('antigravity prefers gemini-weekly and falls through expired 3p-weekly without overnight gaps', () => {
+  const samples: QuotaHistorySample[] = [
+    // Older 3p-weekly reading recorded by panel before its reset passed.
+    sample(start, 40, {
+      provider: 'antigravity',
+      credential_id: 'ag-1',
+      window_id: '3p-weekly',
+      plan_id: 'g1-ultra-tier',
+      reset_at: new Date(start + hour).toISOString(),
+      period_hours: 168,
+    }),
+  ];
+  // Hourly server collector samples for gemini-weekly over 10 hours.
+  for (let h = 0; h <= 10; h++) {
+    samples.push(
+      sample(start + h * hour, 90 - h, {
+        provider: 'antigravity',
+        credential_id: 'ag-1',
+        window_id: 'gemini-weekly',
+        plan_id: 'g1-ultra-tier',
+        reset_at: new Date(start + 72 * hour).toISOString(),
+        period_hours: 168,
+        source: 'server',
+      })
+    );
+  }
+  const series = quotaHistorySeries(
+    'antigravity',
+    samples,
+    start,
+    start + 10 * hour,
+    start + 10 * hour
+  );
+  // Every hour should reflect the fresh gemini-weekly reading with zero null gaps.
+  for (let h = 0; h <= 10; h++) {
+    expect(series.actual[h]).toEqual([start + h * hour, 90 - h]);
+  }
+});

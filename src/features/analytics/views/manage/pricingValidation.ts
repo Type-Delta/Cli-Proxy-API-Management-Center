@@ -1,4 +1,5 @@
 import type {
+  AnalyticsJob,
   AnalyticsJobResult,
   AnalyticsRange as AnalyticsResolvedRange,
   AnalyticsRepriceChange,
@@ -496,4 +497,46 @@ export function modelAliasMatches(
       matches.add(entry.model);
   }
   return [...matches].sort((left, right) => left.localeCompare(right));
+}
+
+const TERMINAL_REPRICE_STATES = new Set<AnalyticsJob['state']>(['succeeded', 'failed', 'canceled']);
+
+export const isRepriceJobRunning = (job: AnalyticsJob | null | undefined): boolean =>
+  Boolean(job && !TERMINAL_REPRICE_STATES.has(job.state));
+
+/**
+ * Picks the reprice job to show on the Pricing page: any active job first,
+ * otherwise the most recently created job returned by the server.
+ */
+export function pickLatestRepriceJob(jobs: readonly AnalyticsJob[]): AnalyticsJob | null {
+  const repriceJobs = jobs.filter((job) => job.kind === 'reprice');
+  if (repriceJobs.length === 0) return null;
+  const active = repriceJobs.find((job) => isRepriceJobRunning(job));
+  return active ?? repriceJobs[0] ?? null;
+}
+
+/**
+ * Reconstructs the submitted reprice request from server-stored job params so
+ * reloads, navigation, and other operators can apply a preview or resume.
+ */
+export function repriceRequestFromJob(job: AnalyticsJob | null | undefined): AnalyticsRepriceRequest | null {
+  const params = job?.params;
+  if (!params || typeof params !== 'object') return null;
+  const dryRun = Boolean(params.dry_run);
+  const resume = Boolean(params.resume);
+  const timeZone =
+    typeof params.time_zone === 'string' && params.time_zone.trim() ? params.time_zone : 'UTC';
+  if (params.all_history === true) {
+    return { all_history: true, time_zone: timeZone, dry_run: dryRun, resume };
+  }
+  if (typeof params.start === 'string' && params.start && typeof params.end === 'string' && params.end) {
+    return {
+      start: params.start,
+      end: params.end,
+      time_zone: timeZone,
+      dry_run: dryRun,
+      resume,
+    };
+  }
+  return null;
 }

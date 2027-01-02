@@ -2086,6 +2086,8 @@ upstream's note that the weekly limit does not apply while the 5-hour limit is e
 stripe and lock these rows, and the reserve editor lists them like other providers' bars. A spent
 or locked bucket blocks only its own group.
 
+The Quota summary strip scales Antigravity credentials by plan tier (`pro: 1`, `ultra-lite: 6`, `ultra: 25`, `free: 0`) so Ultra Lite and Ultra bars reflect their relative capacity instead of equal weight, prefers `gemini-weekly` matching CPA's collector (filtering expired refills before window selection to prevent overnight history gaps), and labels the Antigravity weekly window `"Weekly limit"` (without `"remaining"`) to match other providers.
+
 Every quota reset countdown now shows its two most significant units, truncated, with a zero second
 unit dropped: `in 6h 23m`, `in 2d 5h`, `in 23m`. Units come from `Intl.NumberFormat` narrow unit
 style, and new `quota_management.relative_future` / `relative_past` strings supply the `in …` / `… ago`
@@ -2094,10 +2096,11 @@ wrapper in all seven locales. Row, summary, timeline and reset-credit tooltips s
 onto a separate line. Antigravity's own countdown timer and its duration strings were removed.
 
 **Implementation evidence:** `src/features/quota/providers/antigravity/{AntigravityQuotaBody.tsx,data.ts,labels.ts}`,
-`src/features/quota/quotaReserve.ts`, `src/utils/quota/relativeTime.ts`,
+`src/features/quota/{quotaSummary.ts,quotaReserve.ts}`, `src/utils/quota/relativeTime.ts`,
 `src/features/quota/components/{QuotaBody.module.scss,QuotaSummary.tsx,QuotaTimeline.tsx}`,
-`src/types/quota.ts`; tests: `tests/quotaBodyRendering.test.ts`, `tests/quotaReserve.test.ts`,
-`tests/quotaRelativeTime.test.ts`.
+`src/types/quota.ts`; tests: `tests/{quotaSummary,quotaBodyRendering,quotaReserve,quotaRelativeTime}.test.ts`.
+
+**Last updated:** 2027-01-02
 
 **Recorded validation:** On 2026-11-30, `bun run verify` passed. Isolated Chrome checks covered the
 dev tier preview at 1440 and 390 px (no horizontal overflow) and the full-unit row tooltip. They
@@ -2538,29 +2541,27 @@ timeline from real preflight data at desktop light and mobile dark, without hori
 
 ### DL096 — Credential load limits in the panel
 
-Credential cards and the details sheet show live load-limit use from the v8 credential list, such
-as "3 / 10 in use", or "4 in use · unlimited" without a cap. A limit taken from the provider default
+Credential cards and the details sheet show live concurrency and RPM load-limit use from the v8 credential list, such
+as "3 / 10 in use" and "1 / 1 RPM", or "4 in use · unlimited" without a cap. A limit taken from the provider default
 carries an "Auto" badge, with the OpenDesign plan when known ("Auto · Go Plus"). Credentials in a
-shared pool show "shared with N other credentials", counting only the other listed members of
-the same `load_pool`, and a tooltip explains that the budget is shared and how many requests this
-credential holds. The details sheet and API-key provider forms edit `load_limit.max_concurrent`
-through one adapter; an empty value removes the explicit limit so the provider default applies.
+shared pool show "shared with N other credentials" (and "RPM shared with N other credentials" when the RPM pool differs, such as OpenDesign account-scoped RPM across sibling workspaces), counting only the other listed members of
+the same pool, and tooltips explain that the budget is shared and how much this
+credential holds. The details sheet and API-key provider forms edit both `load_limit.max_concurrent` and `load_limit.max_rpm`
+through one adapter; an empty value removes the explicit override so the provider default applies, while `0` sets explicit unlimited.
 Routing traces in the dry run and event details label the `load_limit` gate with the Lucide `scale` icon and the reason "Load limit reached." Plural strings use i18next plural forms in all seven
 locales.
 
 **Implementation evidence:** `src/features/quota/loadLimit.ts`,
 `src/features/quota/components/LoadLimitEditor.tsx`,
 `src/features/authFiles/components/{LoadLimitStatus.tsx,AuthFileCard.tsx,AuthFileDetailsSheet.tsx}`,
-`src/features/providers/sheets/forms/BaseProviderForm.tsx`, `src/services/api/{authFiles.ts,providers.ts,transformers.ts}`,
+`src/features/authFiles/hooks/useAuthFilesPrefixProxyEditor.ts`,
+`src/features/providers/{types.ts,useProviderWorkbench.ts,sheets/forms/BaseProviderForm.tsx}`, `src/services/api/{authFiles.ts,providers.ts,transformers.ts}`,
 `src/features/routing/rules/SectionRouting.tsx`, `src/components/ui/{icons.tsx,routingIcons.ts}`, `src/i18n/locales/*.json`; tests
-`tests/{loadLimit,loadLimitStatus,providerEditingV8}.test.ts`.
+`tests/{loadLimit,loadLimitStatus,providerEditingV8,localeParity}.test.ts`.
 
-**Recorded validation:** On 2026-12-10, `bun run verify` passed 3,709 tests, ESLint, TypeScript
-compilation and the production build. Against a live local CPA the auth-file card showed
-"0 / 10 in use · Auto · Go" for a single OpenDesign credential with no pool-peer note; tests cover
-the single-member pool and singular and plural peer counts. With two busy limit-1 credentials the dry run and event details showed the scale icon on the blocked credential, with the hover text "Routing gate: Load limit reached."
+**Recorded validation:** On 2027-01-02, `tests/loadLimit.test.ts`, `tests/loadLimitStatus.test.ts`, and `tests/localeParity.test.ts` pass, covering OpenDesign Go 1 RPM defaults, account-shared RPM status and tooltips, partial `max_concurrent`/`max_rpm` edits and clears, and 7-locale parity.
 
-**Last updated:** 2026-12-10
+**Last updated:** 2027-01-02
 
 ### DL097 — Theme accent token completion after the upstream panel sync
 
@@ -2624,17 +2625,18 @@ field hide the card.
 
 "Reprice historical usage" becomes "Reprocess history", with an Active range / All history scope;
 saving aliases switches it to All history, which sends `all_history: true`. The before/after table
-shows `before_model → model` for alias moves. Retained history that a reprocess merges is listed
+shows `before_model → model` for alias moves and highlights positive dry-run cost deltas in green
+(negative in red). Retained history that a reprocess merges is listed
 separately with bucket and attempt counts and marked permanent. Applying a preview that merges
 retained buckets, or applying all history without a preview, asks for confirmation first. The
 retained-cutoff message is an informational notice with a formatted date. Event detail shows the
-observed model when an alias recorded the event under another ID.
+observed model when an alias recorded the event under another ID. Reprocess job state (both preview dry-run and apply) hydrates on mount and syncs via a single ordered `GET /v8/management/analytics/pricing/reprice/jobs` polling loop and window focus/visibility refresh (without overwriting the local Preview/Apply form toggle) so progress and results survive reloads, navigation, and multi-user sessions.
 
-**Implementation evidence:** `src/features/analytics/views/{ModelAliases.tsx,Pricing.tsx,Pricing.module.scss}`, `src/features/analytics/views/manage/pricingValidation.ts`, `src/features/analytics/views/events/EventDetailSheet.tsx`, `src/types/analytics.ts`, `src/i18n/locales/**`; tests: `tests/analyticsPricing.test.ts`, `tests/analyticsModelAliases.test.ts`.
+**Implementation evidence:** `src/features/analytics/views/{ModelAliases.tsx,Pricing.tsx,Pricing.module.scss}`, `src/features/analytics/views/manage/pricingValidation.ts`, `src/features/analytics/views/events/EventDetailSheet.tsx`, `src/services/api/analytics.ts`, `src/types/analytics.ts`, `src/i18n/locales/**`; tests: `tests/analyticsPricing.test.ts`, `tests/analyticsModelAliases.test.ts`.
 
-**Recorded validation:** Bun tests (glob matching and precedence parity with CPA, draft validation including chains, match preview, all-history request, rollup report parsing, card rendering), locale parity, ESLint, TypeScript, and the production build pass. Against a loopback CPA with ClickHouse and a fake upstream serving `deepseek-v4.1-flash` and `deepseek-v4.1-flash-eco`: the editor previewed the `-eco` match for `deepseek-v4.1-flash*`, saving switched the scope to All history, a new `-eco` request was stored as `deepseek-v4.1-flash` with `model_original`, the preview listed `deepseek-v4.1-flash-eco → deepseek-v4.1-flash` for 6 events, applying left all 10 events under one model, Missing prices showed one model, and event detail showed the observed model. With an injected rollup report the Retained history section rendered, and declining the permanent-merge confirmation left the preview in place.
+**Recorded validation:** On 2027-01-02, `tests/analyticsPricing.test.ts` covers active/recent job hydration, request parameter recovery, positive green / negative red dry-run delta classes, and locked-price copy across all 7 locales.
 
-**Last updated:** 2026-12-11
+**Last updated:** 2027-01-02
 
 ### DL100 — System page readability across themes
 

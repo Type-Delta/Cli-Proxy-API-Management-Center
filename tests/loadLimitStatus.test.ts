@@ -15,6 +15,11 @@ const status = (overrides: Partial<LoadLimitStatusData> = {}): LoadLimitStatusDa
   effectiveLimit: 10,
   source: 'default',
   pool: 'workspace-a',
+  rpmUsed: null,
+  selfRpmUsed: null,
+  rpmEffectiveLimit: null,
+  rpmSource: '',
+  rpmPool: '',
   ...overrides,
 });
 
@@ -93,5 +98,31 @@ describe('LoadLimitStatus', () => {
       createElement(LoadLimitStatusFromFile, { file: only, files: [only, peer] })
     );
     expect(pair).toContain('shared with 1 other credential<');
+  });
+
+  test('renders account-shared RPM usage for OpenDesign Go workspaces', () => {
+    const ws1 = {
+      name: 'ws1.json',
+      type: 'opendesign',
+      tier: 'go',
+      load_pool: 'opendesign:ws-1',
+      load_in_flight: 0,
+      load_limit_effective: 10,
+      load_limit_source: 'default',
+      load_rpm_pool: 'opendesign:account:user-1',
+      load_rpm_used: 1,
+      load_rpm_used_self: 0,
+      load_rpm_limit_effective: 1,
+      load_rpm_limit_source: 'default',
+    };
+    const ws2 = { ...ws1, name: 'ws2.json', load_pool: 'opendesign:ws-2' };
+    const markup = renderToStaticMarkup(
+      createElement(LoadLimitStatusFromFile, { file: ws1, files: [ws1, ws2] })
+    );
+
+    expect(markup).toContain('0 / 10 in use');
+    expect(markup).toContain('1 / 1 RPM');
+    expect(markup).toContain('RPM shared with 1 other credential');
+    expect(markup).toContain('This credential: 0 RPM');
   });
 });

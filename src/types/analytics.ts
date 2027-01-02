@@ -929,6 +929,7 @@ export type AnalyticsJob = {
   progress_percent: number;
   phase?: string;
   checkpoint?: string;
+  params?: Record<string, unknown>;
   result?: AnalyticsJobResult;
   error?: AnalyticsError;
   cancelable: boolean;

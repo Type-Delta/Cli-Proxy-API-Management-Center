@@ -65,7 +65,8 @@ export type PrefixProxyEditorField =
   | 'headersText'
   | 'quotaReserves'
   | 'quotaReserveBypassKeys'
-  | 'loadLimit';
+  | 'loadLimit'
+  | 'loadLimitRpm';
 
 export type PrefixProxyEditorFieldValue =
   string | boolean | CredentialPolicyValue | Record<string, number> | string[];
@@ -112,6 +113,7 @@ export type PrefixProxyEditorState = {
   quotaReserveBypassKeys: string[];
   quotaReserveBypassKeysTouched: boolean;
   loadLimit: string;
+  loadLimitRpm: string;
   loadLimitTouched: boolean;
 };
 
@@ -448,6 +450,7 @@ export const buildAuthFileFieldsPatch = (
     patch,
     buildLoadLimitPatch({
       limit: editor.loadLimit,
+      rpm: editor.loadLimitRpm,
       touched: editor.loadLimitTouched,
     })
   );
@@ -653,6 +656,7 @@ export function useAuthFilesPrefixProxyEditor(
       quotaReserveBypassKeys: [],
       quotaReserveBypassKeysTouched: false,
       loadLimit: '',
+      loadLimitRpm: '',
       loadLimitTouched: false,
     });
 
@@ -750,6 +754,8 @@ export function useAuthFilesPrefixProxyEditor(
           quotaReserveBypassKeys,
           quotaReserveBypassKeysTouched: false,
           loadLimit: loadLimit.limit === null ? '' : String(loadLimit.limit),
+          loadLimitRpm:
+            loadLimit.rpm === undefined || loadLimit.rpm === null ? '' : String(loadLimit.rpm),
           loadLimitTouched: false,
           error: null,
         };
@@ -839,6 +845,14 @@ export function useAuthFilesPrefixProxyEditor(
         return {
           ...prev,
           loadLimit: limit.trim(),
+          loadLimitTouched: true,
+        };
+      }
+      if (field === 'loadLimitRpm') {
+        const rpm = String(value);
+        return {
+          ...prev,
+          loadLimitRpm: rpm.trim(),
           loadLimitTouched: true,
         };
       }

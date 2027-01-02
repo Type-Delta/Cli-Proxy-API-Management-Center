@@ -118,11 +118,24 @@ const aggregate = (
     groups.set(sample.credential_id, group);
   }
 
-  const records = [...groups.values()].map((group) => ({
-    samples: group.samples,
-    windows: group.samples.map((sample) => toWindow(sample)),
-    planId: group.planId,
-  }));
+  const isExpiredRefill = (sample: QuotaHistorySample): boolean => {
+    if (project) return false;
+    const reset = sample.reset_at ? Date.parse(sample.reset_at) : NaN;
+    const observedAt = Date.parse(sample.observed_at);
+    return Number.isFinite(reset) && reset <= now && observedAt < reset && now - observedAt > REFILL_GRACE;
+  };
+
+  const records = [...groups.values()].flatMap((group) => {
+    const freshSamples = group.samples.filter((sample) => !isExpiredRefill(sample));
+    if (freshSamples.length === 0) return [];
+    return [
+      {
+        samples: freshSamples,
+        windows: freshSamples.map((sample) => toWindow(sample)),
+        planId: group.planId,
+      },
+    ];
+  });
   const claudePrimary =
     provider === 'claude'
       ? selectClaudePrimaryWindow(records.map((record) => record.windows))
@@ -137,7 +150,6 @@ const aggregate = (
     const reset = sample.reset_at ? Date.parse(sample.reset_at) : NaN;
     const observedAt = Date.parse(sample.observed_at);
     const refilled = !project && Number.isFinite(reset) && reset <= now && observedAt < reset;
-    if (refilled && now - observedAt > REFILL_GRACE) return [];
     return [
       {
         windows: [toWindow(sample, project ? project(sample) : refilled ? 100 : undefined)],

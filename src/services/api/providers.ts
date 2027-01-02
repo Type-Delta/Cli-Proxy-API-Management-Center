@@ -90,11 +90,23 @@ const applyPolicyIntent = (
   }
 };
 
-const serializeLoadLimit = (config: { loadLimit?: { maxConcurrent?: number } | null }) => {
+const serializeLoadLimit = (config: {
+  loadLimit?: { maxConcurrent?: number; maxRpm?: number } | null;
+}) => {
   const payload: Record<string, unknown> = {};
   if (config.loadLimit !== undefined) {
-    payload['load-limit'] =
-      config.loadLimit === null ? null : { 'max-concurrent': config.loadLimit.maxConcurrent ?? 0 };
+    if (config.loadLimit === null) {
+      payload['load-limit'] = null;
+    } else {
+      const next: Record<string, number> = {};
+      if (typeof config.loadLimit.maxConcurrent === 'number') {
+        next['max-concurrent'] = config.loadLimit.maxConcurrent;
+      }
+      if (typeof config.loadLimit.maxRpm === 'number') {
+        next['max-rpm'] = config.loadLimit.maxRpm;
+      }
+      payload['load-limit'] = Object.keys(next).length ? next : null;
+    }
   }
   return payload;
 };

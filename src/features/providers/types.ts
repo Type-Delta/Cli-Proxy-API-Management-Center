@@ -259,6 +259,7 @@ export interface ProviderEntryFormInput extends ProviderBehaviorOptions, NativeK
   quotaReserveBypassKeys?: QuotaReserveConfig['quotaReserveBypassKeys'];
   /** undefined preserves an untouched key; null removes it; 0 is explicit unlimited. */
   loadLimit?: LoadLimitConfig['maxConcurrent'] | null;
+  loadLimitRpm?: LoadLimitConfig['maxRpm'] | null;
   apiKeyEntries?: ApiKeyEntryInput[];
   /** APIKEY.FUN stores one grouped key per platform protocol. */
   sponsorKeyEntries?: SponsorKeyEntryInput[];

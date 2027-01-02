@@ -466,6 +466,73 @@ describe('quota summary selection', () => {
     const weekly = windowsFor('antigravity', quota).find((row) => row.id === 'gemini-weekly');
     expect(weekly).toMatchObject({ remainingPercent: 72, disabled: true });
   });
+
+  test('normalizes Antigravity summary label from Weekly Limit Remaining to i18n key and scales Ultra Lite vs Ultra tiers', () => {
+    const ultraGroups = [
+      {
+        id: 'gemini-models',
+        label: 'Gemini Models',
+        buckets: [
+          {
+            id: 'gemini-weekly',
+            label: 'Weekly Limit Remaining',
+            window: 'weekly' as const,
+            remainingFraction: 0.8,
+            resetAtMs: 9000,
+          },
+        ],
+      },
+    ];
+    const ultraLiteGroups = [
+      {
+        id: 'gemini-models',
+        label: 'Gemini Models',
+        buckets: [
+          {
+            id: 'gemini-weekly',
+            label: 'Weekly Limit Remaining',
+            window: 'weekly' as const,
+            remainingFraction: 0.5,
+            resetAtMs: 8000,
+          },
+        ],
+      },
+    ];
+    const entries = [entry('ultra.json', 'antigravity'), entry('ultra-lite.json', 'antigravity')];
+    const quotas = new Map([
+      [
+        'ultra.json',
+        {
+          status: 'success' as const,
+          groups: ultraGroups,
+          windows: buildAntigravityQuotaWindows(ultraGroups),
+          subscription: { plan: 'ultra' as const, tierId: 'g1-ultra-tier', tierName: 'Google AI Ultra' },
+        },
+      ],
+      [
+        'ultra-lite.json',
+        {
+          status: 'success' as const,
+          groups: ultraLiteGroups,
+          windows: buildAntigravityQuotaWindows(ultraLiteGroups),
+          subscription: {
+            plan: 'ultra-lite' as const,
+            tierId: 'g1-ultra-lite-tier',
+            tierName: 'Google AI Ultra Lite',
+          },
+        },
+      ],
+    ]);
+    const [summary] = aggregateQuotaSummaries(entries, (item) => quotas.get(item.file.name));
+    expect(summary.primaryLabel).toBe('antigravity_quota.weekly_limit');
+    expect(summary.tierLabel).toBe('Google AI Ultra');
+    expect(summary.tierCapacityPercent).toBe(124);
+    expect(summary.primaryRemainingPercent).toBe(92);
+    expect(summary.lines.find((line) => line.credential === 'ultra.json')?.capacityPercent).toBe(100);
+    expect(summary.lines.find((line) => line.credential === 'ultra-lite.json')?.capacityPercent).toBe(
+      24
+    );
+  });
 });
 
 describe('plan allowance ratios', () => {
@@ -484,6 +551,13 @@ describe('plan allowance ratios', () => {
     ['claude', 'plan_max20', 10],
     ['claude', 'plan_team', 5],
     ['claude', 'plan_free', 0],
+    ['antigravity', 'free', 0],
+    ['antigravity', 'pro', 1],
+    ['antigravity', 'ultra-lite', 6],
+    ['antigravity', 'ultra', 25],
+    ['antigravity', 'g1-pro-tier', 1],
+    ['antigravity', 'g1-ultra-lite-tier', 6],
+    ['antigravity', 'g1-ultra-tier', 25],
   ] as const)('%s %s has allowance %s', (provider, plan, allowance) => {
     expect(historyPlanValue(provider, plan)).toBe(allowance);
   });

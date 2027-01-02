@@ -53,7 +53,7 @@ export interface QuotaProviderSummary {
 export const LONGEST_RECOVERY_WINDOW_MAP: Readonly<
   Partial<Record<QuotaProviderType, readonly string[]>>
 > = {
-  antigravity: ['weekly', 'monthly', 'daily'],
+  antigravity: ['gemini-weekly', 'weekly', 'monthly', 'daily'],
   codex: ['weekly', 'monthly', 'daily'],
   devin: ['weekly', 'daily'],
   kimi: ['weekly', 'monthly', 'daily'],
@@ -79,6 +79,17 @@ const PLAN_VALUE: Partial<Record<QuotaProviderType, Record<string, number>>> = {
   zai: { lite: 2000, pro: 12000, max: 28000 },
   // OpenDesign Go/Plus/Pro/Max relative weekly request allowances.
   opendesign: { go: 1, plus: 1.33, pro: 3, max: 5 },
+  // Antigravity weekly quota pool relative to Pro: Ultra Lite is 6× Pro and Ultra is 25× Pro.
+  antigravity: {
+    free: 0,
+    freetier: 0,
+    pro: 1,
+    g1protier: 1,
+    ultralite: 6,
+    g1ultralitetier: 6,
+    ultra: 25,
+    g1ultratier: 25,
+  },
 };
 
 const asRecord = (value: unknown): Record<string, unknown> | null =>
@@ -161,10 +172,14 @@ export const windowsFor = (
       const row = asRecord(item);
       if (!row) return [];
       const used = asNumber(row.usedPercent);
+      const labelKey =
+        type === 'antigravity' && typeof row.labelKey === 'string' && row.labelKey.trim()
+          ? `antigravity_quota.${row.labelKey.trim()}`
+          : null;
       return [
         {
           id: String(row.id ?? ''),
-          label: String(row.label ?? row.id ?? ''),
+          label: labelKey ?? String(row.label ?? row.id ?? ''),
           remainingPercent: used === null ? null : clamp(100 - used),
           resetAtMs: asNumber(row.resetAtMs),
           periodHours: asNumber(row.periodHours),

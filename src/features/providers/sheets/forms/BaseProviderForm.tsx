@@ -175,6 +175,7 @@ function buildInitialForm(
       usageProbe: descriptor.supportsUsageProbe ? '' : undefined,
       apiKeyEntries: brand === 'openaiCompatibility' ? [emptyApiKeyEntry()] : undefined,
       loadLimit: undefined,
+      loadLimitRpm: undefined,
     };
   }
 
@@ -230,6 +231,12 @@ function buildInitialForm(
           ? null
           : typeof cfg.loadLimit?.maxConcurrent === 'number'
             ? cfg.loadLimit.maxConcurrent
+            : undefined,
+      loadLimitRpm:
+        cfg.loadLimit === null
+          ? null
+          : typeof cfg.loadLimit?.maxRpm === 'number'
+            ? cfg.loadLimit.maxRpm
             : undefined,
     };
   }
@@ -316,6 +323,12 @@ function buildInitialForm(
         ? null
         : typeof cfg.loadLimit?.maxConcurrent === 'number'
           ? cfg.loadLimit.maxConcurrent
+          : undefined,
+    loadLimitRpm:
+      cfg.loadLimit === null
+        ? null
+        : typeof cfg.loadLimit?.maxRpm === 'number'
+          ? cfg.loadLimit.maxRpm
           : undefined,
   };
 }
@@ -991,8 +1004,10 @@ function ProviderFields({
             providerKey={brand}
             tier={(resource?.raw as { tier?: unknown } | undefined)?.tier}
             value={form.loadLimit}
+            rpmValue={form.loadLimitRpm}
             disabled={mutating}
             onChange={(loadLimit) => updateField('loadLimit', loadLimit)}
+            onRpmChange={(loadLimitRpm) => updateField('loadLimitRpm', loadLimitRpm)}
           />
         ) : null}
 

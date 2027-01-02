@@ -204,7 +204,7 @@ export const buildProviderKeyConfig = (
     next.usageProbe = input.usageProbe;
   }
   const quotaReserveFields = resolveQuotaReserveFields(input, existing);
-  const loadLimit = resolveProviderLoadLimit(input.loadLimit, existing);
+  const loadLimit = resolveProviderLoadLimit(input.loadLimit, existing, input.loadLimitRpm);
   if (loadLimit !== undefined) next.loadLimit = loadLimit;
   if (quotaReserveFields.quotaReserves !== undefined)
     next.quotaReserves = quotaReserveFields.quotaReserves;
@@ -360,8 +360,8 @@ export const buildOpenAIConfig = (
     pricingCatalog: input.pricingCatalog?.trim() || undefined,
     usageProbe: input.usageProbe ?? '',
     ...resolveQuotaReserveFields(input, existing),
-    ...(resolveProviderLoadLimit(input.loadLimit, existing) !== undefined
-      ? { loadLimit: resolveProviderLoadLimit(input.loadLimit, existing) }
+    ...(resolveProviderLoadLimit(input.loadLimit, existing, input.loadLimitRpm) !== undefined
+      ? { loadLimit: resolveProviderLoadLimit(input.loadLimit, existing, input.loadLimitRpm) }
       : {}),
   };
 };

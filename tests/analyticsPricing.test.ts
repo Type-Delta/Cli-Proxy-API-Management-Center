@@ -5,6 +5,8 @@ import {
   draftToPricingRule,
   duplicatePricingMatch,
   filterPricingRules,
+  isRepriceJobRunning,
+  pickLatestRepriceJob,
   pricingDraftForMissing,
   pricingOverrideRule,
   pricingRuleProviders,
@@ -12,6 +14,7 @@ import {
   matchModelPattern,
   modelAliasMatches,
   readRepriceSummary,
+  repriceRequestFromJob,
   resolveModelAlias,
   usdDelta,
   validateModelAliasDraft,
@@ -359,5 +362,58 @@ describe('analytics model aliases', () => {
       { provider: 'od', model: 'flash-eco', target: 'flash', buckets: 2, attempts: 9 },
     ]);
     expect(summary).toMatchObject({ rollupBuckets: 2, rollupsMerged: false, rollupGroups: 1 });
+  });
+
+  test('picks active reprice jobs over finished ones and recovers request params', () => {
+    const finished = {
+      job_id: 'job-2',
+      kind: 'reprice',
+      state: 'succeeded' as const,
+      created_at: '2026-10-01T12:00:00Z',
+      started_at: '2026-10-01T12:00:00Z',
+      finished_at: '2026-10-01T12:01:00Z',
+      progress_percent: 100,
+      cancelable: false,
+      params: { all_history: true, time_zone: 'UTC', dry_run: true, resume: false },
+    };
+    const active = {
+      job_id: 'job-1',
+      kind: 'reprice',
+      state: 'running' as const,
+      created_at: '2026-10-01T11:59:00Z',
+      started_at: '2026-10-01T11:59:00Z',
+      finished_at: null,
+      progress_percent: 42,
+      cancelable: true,
+      params: {
+        start: '2026-09-01T00:00:00Z',
+        end: '2026-10-01T00:00:00Z',
+        time_zone: 'Asia/Bangkok',
+        dry_run: true,
+        resume: false,
+      },
+    };
+    const other = {
+      ...active,
+      job_id: 'job-backup',
+      kind: 'backup',
+    };
+    expect(isRepriceJobRunning(active)).toBe(true);
+    expect(isRepriceJobRunning(finished)).toBe(false);
+    expect(pickLatestRepriceJob([other, finished, active])?.job_id).toBe('job-1');
+    expect(pickLatestRepriceJob([other, finished])?.job_id).toBe('job-2');
+    expect(repriceRequestFromJob(active)).toEqual({
+      start: '2026-09-01T00:00:00Z',
+      end: '2026-10-01T00:00:00Z',
+      time_zone: 'Asia/Bangkok',
+      dry_run: true,
+      resume: false,
+    });
+    expect(repriceRequestFromJob(finished)).toEqual({
+      all_history: true,
+      time_zone: 'UTC',
+      dry_run: true,
+      resume: false,
+    });
   });
 });

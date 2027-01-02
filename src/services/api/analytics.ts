@@ -596,6 +596,19 @@ export const analyticsApi = {
       preview: false,
       confirmed: true,
     }),
+  async repriceJobs(): Promise<AnalyticsJob[]> {
+    const data = await apiClient.get<{ jobs: AnalyticsJob[] | null } | AnalyticsJob[]>(
+      '/analytics/pricing/reprice/jobs'
+    );
+    return Array.isArray(data) ? data : analyticsCollection(data.jobs);
+  },
+  async jobs(kind?: string): Promise<AnalyticsJob[]> {
+    const query = kind ? `?kind=${encodeURIComponent(kind)}` : '';
+    const data = await apiClient.get<{ jobs: AnalyticsJob[] | null } | AnalyticsJob[]>(
+      `/analytics/jobs${query}`
+    );
+    return Array.isArray(data) ? data : analyticsCollection(data.jobs);
+  },
   job: (id: string) => apiClient.get<AnalyticsJob>(`/analytics/jobs/${encodeURIComponent(id)}`),
   cancelJob: (id: string) => apiClient.delete(`/analytics/jobs/${encodeURIComponent(id)}`),
 };

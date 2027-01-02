@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { AnalyticsCard as Card } from '@/features/analytics/components/AnalyticsCard';
@@ -47,12 +47,15 @@ import {
   duplicatePricingMatch,
   filterPricingRules,
   isPricingCatalogRefreshing,
+  isRepriceJobRunning,
+  pickLatestRepriceJob,
   pricingDraftForMissing,
   pricingOverridesForWrite,
   pricingRuleProviders,
   pricingRulesForDisplay,
   pricingRuleToDraft,
   readRepriceSummary,
+  repriceRequestFromJob,
   upsertPricingOverride,
   usdDelta,
   validatePricingRuleDraft,
@@ -849,7 +852,7 @@ function RuleEditor({
   );
 }
 
-const TERMINAL_JOB_STATES = ['succeeded', 'failed', 'canceled'];
+const REPRICE_SYNC_INTERVAL_MS = 5000;
 
 function RepricePanel({
   notify,
@@ -865,38 +868,110 @@ function RepricePanel({
   const { t, i18n } = useTranslation();
   const { range, resolvedRange } = useAnalyticsFilters();
   const [dryRun, setDryRun] = useState(true);
-  const [job, setJob] = useState<AnalyticsJob | null>(null);
-  const [submittedRequest, setSubmittedRequest] = useState<AnalyticsRepriceRequest | null>(null);
+  const [jobState, setJobState] = useState<{
+    job: AnalyticsJob | null;
+    request: AnalyticsRepriceRequest | null;
+  }>({ job: null, request: null });
   const [starting, setStarting] = useState(false);
-  const running = Boolean(job && !TERMINAL_JOB_STATES.includes(job.state));
+  const initializedRef = useRef(false);
+  const syncSeqRef = useRef(0);
+  const lastAppliedJobIdRef = useRef<string | null>(null);
+  const job = jobState.job;
+  const submittedRequest = jobState.request;
+  const running = isRepriceJobRunning(job);
 
+  const commitJob = useCallback((nextJob: AnalyticsJob, fallbackRequest?: AnalyticsRepriceRequest | null) => {
+    const recovered = repriceRequestFromJob(nextJob);
+    setJobState((current) => {
+      const nextRequest =
+        recovered ??
+        fallbackRequest ??
+        (current.job?.job_id === nextJob.job_id ? current.request : null);
+      if (
+        current.job &&
+        current.job.job_id === nextJob.job_id &&
+        current.job.state === nextJob.state &&
+        current.job.progress_percent === nextJob.progress_percent &&
+        current.job.checkpoint === nextJob.checkpoint &&
+        current.job.finished_at === nextJob.finished_at &&
+        current.request === nextRequest
+      ) {
+        return current;
+      }
+      return { job: nextJob, request: nextRequest };
+    });
+  }, []);
+
+  const syncRepriceJobs = useCallback(
+    async (isInitial = false) => {
+      const seq = ++syncSeqRef.current;
+      try {
+        const jobs = await analyticsApi.repriceJobs();
+        if (seq !== syncSeqRef.current) return;
+        const latest = pickLatestRepriceJob(jobs);
+        if (!latest) return;
+        if (isInitial && latest.state === 'succeeded' && !latest.result?.dry_run) {
+          lastAppliedJobIdRef.current = latest.job_id;
+        }
+        commitJob(latest);
+      } catch {
+        // Keep the current view intact if a background sync poll fails.
+      }
+    },
+    [commitJob]
+  );
+
+  // Hydrate any running or recent reprice job on mount and poll on a single ordered loop
+  // (fast while running, slower while idle) so stale responses never overwrite newer jobs
+  // and remote runs never alter this user's local Preview/Apply toggle.
   useEffect(() => {
-    if (!job || TERMINAL_JOB_STATES.includes(job.state)) return;
+    if (!initializedRef.current) {
+      initializedRef.current = true;
+      void syncRepriceJobs(true);
+    }
+    const intervalMs = running ? 2000 : REPRICE_SYNC_INTERVAL_MS;
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void syncRepriceJobs(false);
+      }
+    };
     const timer = window.setInterval(() => {
-      void analyticsApi
-        .job(job.job_id)
-        .then(setJob)
-        .catch(() => undefined);
-    }, 2000);
-    return () => window.clearInterval(timer);
-  }, [job]);
+      if (document.visibilityState === 'visible') {
+        void syncRepriceJobs(false);
+      }
+    }, intervalMs);
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+    };
+  }, [running, syncRepriceJobs]);
 
   // A written reprice changes which models still lack a price.
   const appliedJobId = job?.state === 'succeeded' && !job.result?.dry_run ? job.job_id : null;
   useEffect(() => {
-    if (appliedJobId) onApplied();
+    if (appliedJobId && lastAppliedJobIdRef.current !== appliedJobId) {
+      lastAppliedJobIdRef.current = appliedJobId;
+      onApplied();
+    }
     // onApplied is a fresh closure each render; run once per finished job.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [appliedJobId]);
 
   const submit = async (request: AnalyticsRepriceRequest) => {
+    const seq = ++syncSeqRef.current;
     setStarting(true);
     try {
-      setJob(await analyticsApi.reprice(request));
-      setSubmittedRequest(request);
+      const started = await analyticsApi.reprice(request);
+      if (seq === syncSeqRef.current) {
+        commitJob(started, request);
+      }
       notify(t('analytics.reprice_started'), 'info');
     } catch (error) {
       notify(requestError(error, t), 'error');
+      void syncRepriceJobs(false);
     } finally {
       setStarting(false);
     }

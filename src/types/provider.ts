@@ -71,6 +71,8 @@ export interface ModelAlias {
 export interface LoadLimitConfig {
   /** Zero is an explicit unlimited override. */
   maxConcurrent?: number;
+  /** Requests per minute cap; zero is an explicit unlimited override. */
+  maxRpm?: number;
 }
 
 export interface QuotaReserveConfig {
